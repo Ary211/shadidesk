@@ -1,0 +1,134 @@
+import { useEffect, useMemo, useState } from 'react';
+import { View } from 'react-native';
+import { useTheme } from '@/hooks/useTheme';
+import { editedBooking, validateBooking, type BookingInput, type BookingField, type Errors } from '@/lib/builders';
+import { eventsOf, firstEventDate } from '@/lib/calc';
+import { addDays, todayYMD } from '@/lib/dates';
+import { parsePositiveAmount, rs } from '@/lib/money';
+import { peak, suggestedPrice } from '@/lib/peak';
+import { type Booking, type EventType, EVENT_TYPES, SPLIT_KEYS, type SplitKey } from '@/lib/types';
+import { createBooking, saveBooking } from '@/store/actions';
+import { useStore } from '@/store/useStore';
+import { ChipSelect, DateField, Field } from './form';
+import { Sheet, SheetActions } from './Sheet';
+import { Btn, Note, Txt } from './ui';
+
+function initial(b: Booking | undefined, split: SplitKey): BookingInput {
+  return {
+    client: b?.client ?? '',
+    phone: b?.phone ?? '',
+    city: b?.city ?? '',
+    pkg: b?.package ?? '',
+    total: b ? String(b.total) : '',
+    type: 'Shaadi',
+    date: addDays(todayYMD(), 30),
+    venue: '',
+    split,
+  };
+}
+
+/** New booking (booking undefined) or edit. onSaved gets the booking id. */
+export function BookingForm({
+  visible,
+  booking,
+  onClose,
+  onSaved,
+}: {
+  visible: boolean;
+  booking?: Booking;
+  onClose: () => void;
+  onSaved?: (id: string) => void;
+}) {
+  const { c } = useTheme();
+  const data = useStore((s) => s.data);
+  const isNew = !booking;
+  const [f, setF] = useState<BookingInput>(() => initial(booking, data.settings.split));
+  const [err, setErr] = useState<Errors<BookingField>>({});
+  const [busy, setBusy] = useState(false);
+
+  // Fresh form every time the sheet opens.
+  useEffect(() => {
+    if (visible) {
+      setF(initial(booking, data.settings.split));
+      setErr({});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, booking?.id]);
+
+  const set = <K extends keyof BookingInput>(k: K, v: BookingInput[K]) => setF((p) => ({ ...p, [k]: v }));
+
+  // Muhurat pricing hint for the (first) event date.
+  const hintDate = isNew ? f.date : booking ? firstEventDate(eventsOf(data, booking.id), booking.created) : undefined;
+  const hint = useMemo(() => {
+    if (!hintDate) return null;
+    const p = peak(data, hintDate);
+    if (!p.muh && !p.markup) return null;
+    const total = parsePositiveAmount(f.total) ?? 0;
+    return { p, total, sug: suggestedPrice(total, p.markup) };
+  }, [data, hintDate, f.total]);
+
+  const submit = async () => {
+    const e = validateBooking(f, isNew);
+    setErr(e);
+    if (Object.keys(e).length) return;
+    setBusy(true);
+    let id: string | null = null;
+    if (booking) id = (await saveBooking(editedBooking(booking, f))) ? booking.id : null;
+    else id = await createBooking(f);
+    setBusy(false);
+    if (id) {
+      onClose();
+      onSaved?.(id);
+    }
+  };
+
+  return (
+    <Sheet visible={visible} onClose={onClose} title={isNew ? 'Nayi booking' : 'Booking edit'}>
+      <Field label="Client (dulha-dulhan)" placeholder="Simran & Aditya" value={f.client} onChangeText={(v) => set('client', v)} error={err.client} />
+      <Field label="Phone" keyboardType="phone-pad" placeholder="98765 43210" value={f.phone} onChangeText={(v) => set('phone', v)} error={err.phone} />
+      <Field label="Shehar" value={f.city} onChangeText={(v) => set('city', v)} />
+      <Field label="Package" placeholder="Gold: 3 din, album, film" value={f.pkg} onChangeText={(v) => set('pkg', v)} />
+      <Field label="Total amount (₹)" keyboardType="number-pad" value={f.total} onChangeText={(v) => set('total', v)} error={err.total} />
+
+      {isNew ? (
+        <>
+          <ChipSelect<EventType> label="Pehla event" options={EVENT_TYPES} value={f.type ?? 'Shaadi'} onChange={(v) => set('type', v)} scroll />
+          <DateField label="Date" value={f.date ?? ''} onChange={(v) => set('date', v)} error={err.date} />
+        </>
+      ) : null}
+
+      {hint ? (
+        <View style={{ backgroundColor: c.goldBg, borderRadius: 12, padding: 12, gap: 8 }}>
+          <Txt w="semibold" color={c.goldText}>
+            {hint.p.muh ? 'Yeh muhurat date hai.' : 'Is din pehle se 2+ events hain.'} Us din tumhare {hint.p.ev} event pehle se hain,{' '}
+            {hint.p.free}/{hint.p.totalCrew} crew free{hint.p.leads ? `, aur ${hint.p.leads} aur inquiry isi date ki` : ''}.{' '}
+            {hint.total ? `Suggested price: ${rs(hint.sug)} (+${hint.p.markup}%)` : `Price ${hint.p.markup}% zyada rakho.`}
+          </Txt>
+          {hint.p.free === 0 ? (
+            <Txt w="bold" color={c.red}>
+              Koi crew free nahi — pehle crew dekho.
+            </Txt>
+          ) : null}
+          {hint.total && hint.sug !== hint.total ? (
+            <View style={{ alignItems: 'flex-start' }}>
+              <Btn small label="Yeh price lagao" onPress={() => set('total', String(hint.sug))} />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
+      {isNew ? (
+        <>
+          <Field label="Venue" value={f.venue} onChangeText={(v) => set('venue', v)} />
+          <ChipSelect<SplitKey> label="Payment split" options={SPLIT_KEYS} value={f.split ?? '30-40-30'} onChange={(v) => set('split', v)} />
+          <Note>Advance aaj due, beech wali payment pehle event se 7 din pehle, last wali aakhri event ke 30 din baad. Baad mein badal sakte ho.</Note>
+        </>
+      ) : null}
+
+      <SheetActions>
+        <Btn label="Cancel" onPress={onClose} />
+        <Btn label={isNew ? 'Booking banao' : 'Save'} kind="primary" disabled={busy} onPress={submit} />
+      </SheetActions>
+    </Sheet>
+  );
+}

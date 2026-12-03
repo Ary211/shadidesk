@@ -1,0 +1,98 @@
+/**
+ * Everything the screens can change. Each action writes to SQLite (via store.run) and the
+ * store reloads from SQLite, so what you see is always what is saved.
+ */
+import { newId } from '@/db';
+import * as M from '@/db/mutations';
+import { replaceAll, saveSettings as saveSettingsRow, setMuhurat as setMuhuratRows } from '@/db/repo';
+import { leadToBooking, newBookingRecords, type BookingInput } from '@/lib/builders';
+import { baakiAmount, msOf, stageAfterUnpay } from '@/lib/calc';
+import { todayYMD } from '@/lib/dates';
+import type { Booking, Crew, Data, EventType, Lead, Milestone, PaymentMode, Settings, YMD } from '@/lib/types';
+import { useStore } from './useStore';
+
+const run = (fn: Parameters<ReturnType<typeof useStore.getState>['run']>[0]) => useStore.getState().run(fn);
+const data = () => useStore.getState().data;
+
+/* bookings */
+
+export async function createBooking(input: BookingInput): Promise<string | null> {
+  const r = newBookingRecords(input, todayYMD(), newId);
+  const ok = await run((db) => M.createBooking(db, r.booking, r.events, r.milestones));
+  return ok ? r.booking.id : null;
+}
+
+export const saveBooking = (b: Booking) => run((db) => M.upsertBooking(db, b));
+export const deleteBooking = (id: string) => run((db) => M.deleteBooking(db, id));
+export const setNotes = (id: string, notes: string) => run((db) => M.patchBooking(db, id, { notes }));
+export const setLock = (id: string, lock: boolean) => run((db) => M.patchBooking(db, id, { lock }));
+export const setStage = (id: string, stage: number) => run((db) => M.patchBooking(db, id, { stage }));
+
+/* events */
+
+export const addEvent = (bookingId: string, e: { type: EventType; date: YMD; time: string; venue: string }) =>
+  run((db) => M.upsertEventRow(db, { id: newId(), bookingId, ...e, venue: e.venue.trim(), crew: [] }));
+export const deleteEvent = (eventId: string) => run((db) => M.deleteEvent(db, eventId));
+export const assignCrew = (eventId: string, crewId: string) => run((db) => M.assignCrew(db, eventId, crewId));
+export const unassignCrew = (eventId: string, crewId: string) => run((db) => M.unassignCrew(db, eventId, crewId));
+
+/* milestones */
+
+export const addMilestone = (bookingId: string, m: { label: string; amount: number; due: YMD }) =>
+  run((db) =>
+    M.upsertMilestone(db, { id: newId(), bookingId, label: m.label.trim(), amount: m.amount, due: m.due, paid: false, paidOn: '', mode: '' }),
+  );
+
+export const deleteMilestone = (id: string) => run((db) => M.softDelete(db, 'milestones', id));
+
+export const markPaid = (m: Milestone, mode: PaymentMode, date: YMD) =>
+  run((db) => M.upsertMilestone(db, { ...m, paid: true, paidOn: date, mode }));
+
+/** Undo a payment. If the booking was Delivered + locked, it drops back to Album print. */
+export async function markUnpaid(m: Milestone): Promise<boolean> {
+  const d = data();
+  const b = d.bookings.find((x) => x.id === m.bookingId);
+  return run(async (db) => {
+    await db.withTransactionAsync(async () => {
+      await M.upsertMilestone(db, { ...m, paid: false, paidOn: '', mode: '' });
+      if (b) {
+        const after = msOf(d, b.id).map((x) => (x.id === m.id ? { ...x, paid: false } : x));
+        const stage = stageAfterUnpay(b, baakiAmount(b.total, after));
+        if (stage !== b.stage) await M.patchBooking(db, b.id, { stage });
+      }
+    });
+  });
+}
+
+/* crew */
+
+export const saveCrew = (c: Omit<Crew, 'id'> & { id?: string }) => run((db) => M.upsertCrew(db, { ...c, id: c.id ?? newId() }));
+export const deleteCrew = (id: string) => run((db) => M.deleteCrew(db, id));
+export const recordPayout = (crewId: string, amount: number, date: YMD, bookingId: string | null = null) =>
+  run((db) => M.insertPayout(db, { id: newId(), crewId, bookingId, amount, date }));
+
+/* leads */
+
+export const saveLead = (l: Omit<Lead, 'id'> & { id?: string }) => run((db) => M.upsertLead(db, { ...l, id: l.id ?? newId() }));
+export const deleteLead = (id: string) => run((db) => M.softDelete(db, 'leads', id));
+export const moveLead = (l: Lead, dir: 1 | -1) => run((db) => M.upsertLead(db, { ...l, stage: Math.min(3, Math.max(0, l.stage + dir)) }));
+
+/** "Booking banao": create a booking from the lead and mark the lead converted. Returns the new booking id. */
+export async function convertLead(l: Lead): Promise<string | null> {
+  const r = leadToBooking(l, data().settings.split, todayYMD(), newId);
+  const ok = await run(async (db) => {
+    await db.withTransactionAsync(async () => {
+      await M.upsertBooking(db, r.booking);
+      for (const e of r.events) await M.upsertEventRow(db, e);
+      for (const m of r.milestones) await M.upsertMilestone(db, m);
+      await M.upsertLead(db, r.lead);
+    });
+  });
+  return ok ? r.booking.id : null;
+}
+
+/* studio */
+
+export const saveSettings = (s: Settings) => run((db) => saveSettingsRow(db, s));
+export const saveMuhurat = (dates: YMD[]) => run((db) => setMuhuratRows(db, dates));
+export const restoreData = (d: Data) => run((db) => replaceAll(db, d));

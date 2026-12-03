@@ -2,6 +2,8 @@
  * App state. SQLite is the source of truth: actions write to the DB first, then reload.
  * If a write fails, the screen keeps showing what is really saved (nothing "looks" saved that isn't).
  */
+import type { SQLiteDatabase } from 'expo-sqlite';
+import { Alert } from 'react-native';
 import { create } from 'zustand';
 import { bootstrap, getDb, newId } from '@/db';
 import { getMeta, loadAll, replaceAll } from '@/db/repo';
@@ -19,6 +21,8 @@ interface State {
   reload: () => Promise<void>;
   loadSample: () => Promise<void>;
   clearAll: () => Promise<void>;
+  /** Run a DB write, then reload. Returns false (and shows an alert) if it failed. */
+  run: (fn: (db: SQLiteDatabase) => Promise<void>) => Promise<boolean>;
 }
 
 export const useStore = create<State>((set, get) => ({
@@ -53,5 +57,18 @@ export const useStore = create<State>((set, get) => ({
     const { settings } = get().data;
     await replaceAll(await getDb(), emptyData({ ...settings, isSample: false }), { keepMuhurat: true });
     await get().reload();
+  },
+
+  run: async (fn) => {
+    try {
+      const db = await getDb();
+      await fn(db);
+      await get().reload();
+      return true;
+    } catch (e) {
+      Alert.alert('Save nahi hua', e instanceof Error ? e.message : String(e));
+      await get().reload().catch(() => undefined);
+      return false;
+    }
   },
 }));

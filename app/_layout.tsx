@@ -6,7 +6,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { MAROON } from '@/constants/theme';
+import { DialogHost } from '@/components/Dialog';
+import { fonts, MAROON } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { useStore } from '@/store/useStore';
 
@@ -46,7 +47,19 @@ export default function RootLayout() {
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="booking/[id]"
+          options={{
+            headerShown: true,
+            title: 'Booking',
+            headerBackTitle: 'Bookings',
+            headerStyle: { backgroundColor: c.rail },
+            headerTintColor: c.onRail,
+            headerTitleStyle: { fontFamily: fonts.semibold },
+          }}
+        />
       </Stack>
+      <DialogHost />
     </SafeAreaProvider>
   );
 }
