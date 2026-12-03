@@ -141,7 +141,7 @@ export function Btn({
 }) {
   const { c } = useTheme();
   const look: Record<BtnKind, { bg: string; fg: string; border: string }> = {
-    primary: { bg: c.rail, fg: c.onRail, border: c.rail },
+    primary: { bg: c.primary, fg: c.onRail, border: c.primary },
     plain: { bg: c.bg, fg: c.ink, border: c.line },
     whatsapp: { bg: c.wa, fg: '#fff', border: c.wa },
     ghost: { bg: 'transparent', fg: c.ink, border: 'transparent' },

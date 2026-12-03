@@ -212,7 +212,12 @@ export function ToggleRow({ label, value, onChange }: { label: string; value: bo
       accessibilityState={{ checked: value }}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: TOUCH }}
     >
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: c.gold, false: c.line }} thumbColor={value ? c.rail : undefined} />
+      <Switch
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ true: c.gold, false: c.line }}
+        thumbColor={value ? c.primary : undefined}
+      />
       <Txt w="semibold" style={{ flex: 1 }}>
         {label}
       </Txt>

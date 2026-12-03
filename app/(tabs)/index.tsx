@@ -56,6 +56,16 @@ export default function Aaj() {
         <Btn label="+ Nayi booking" kind="primary" onPress={() => setNewOpen(true)} />
       </View>
 
+      {data.bookings.length === 0 ? (
+        <Card>
+          <Title size={22}>Shuru kaise karein</Title>
+          <Txt>1. Studio tab mein apna studio naam, phone aur UPI ID daalo.</Txt>
+          <Txt>2. Crew tab mein apne photographers / video wale add karo.</Txt>
+          <Txt>3. "+ Nayi booking" se pehli shaadi daalo — payment schedule apne aap ban jayega.</Txt>
+          <Note>Purana data hai? Studio tab → "Backup file se wapas lao".</Note>
+        </Card>
+      ) : null}
+
       <Card>
         <Txt w="semibold" muted>
           Season mein abhi baaki

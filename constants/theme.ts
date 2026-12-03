@@ -9,6 +9,8 @@ export const light = {
   mut: '#6a535d',
   line: '#ecdfe2',
   rail: MAROON,
+  /** Primary buttons/switches. Same as rail in light; brighter in dark so it stands out on the dark ground. */
+  primary: MAROON,
   onRail: '#ffffff',
   gold: GOLD,
   onGold: '#2a0a14',
@@ -30,6 +32,7 @@ export const dark: Colors = {
   mut: '#b7a1aa',
   line: '#3b2330',
   rail: '#2b0a18',
+  primary: '#a3224f',
   onRail: '#ffffff',
   gold: GOLD,
   onGold: '#2a0a14',

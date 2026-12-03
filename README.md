@@ -17,6 +17,28 @@ npx expo start
 
 Scan the QR code with Expo Go. If the phone can't connect (office/hotel WiFi often blocks it), try `npx expo start --tunnel`.
 
+## Android APK banao (EAS)
+
+One-time setup. You need a free Expo account (https://expo.dev/signup).
+
+```bash
+npm install -g eas-cli
+eas login
+eas init
+```
+
+`eas init` links the project to your Expo account (it adds a project id to `app.json`; commit that change).
+
+Build an APK you can install directly on any Android phone:
+
+```bash
+eas build --platform android --profile preview
+```
+
+It builds in Expo's cloud (~10-20 min) and gives you a download link + QR code. Open it on the phone and install (allow "install from unknown sources" once).
+
+For the Play Store later, use `--profile production` (makes an .aab bundle). Before every new release, increase `version` and `android.versionCode` in `app.json`.
+
 ## Checks
 
 ```bash

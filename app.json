@@ -17,7 +17,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.shaadidesk.app"
+      "package": "com.shaadidesk.app",
+      "versionCode": 1
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -27,11 +28,22 @@
       "expo-sqlite",
       "expo-sharing",
       "expo-font",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#6b0f2e"
+        }
+      ]
     ],
     "scheme": "shaadidesk",
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "backgroundColor": "#6b0f2e",
+    "description": "Booking aur paisa wasooli app for wedding photographers"
   }
 }
