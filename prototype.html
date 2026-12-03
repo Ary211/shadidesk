@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ShaadiDesk</title>
+<meta name="theme-color" content="#6b0f2e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for a wedding photo studio, warm but businesslike
+   IDEA the studio's season khata: a ledger of shaadis, each with its events and its paisa
+   PICTURE the season money bar (collected / baaki / overdue) and the wasooli list under it
+   COLOUR maroon band (sindoor), marigold accent, white ground; red only for overdue, green for paid
+   TYPE Rozha One for titles and big figures + Mukta for everything else
+   LAYOUT laptop: maroon side rail + work area; phone: rail becomes a top strip, sections stack */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#170910);--panel:light-dark(#faf5f2,#221119);--ink:light-dark(#1d0d14,#f6ebe8);--mut:light-dark(#6a535d,#b7a1aa);--line:light-dark(#ecdfe2,#3b2330);--rail:light-dark(#6b0f2e,#2b0a18);--gold:#f2a900;--goldt:light-dark(#8a5d00,#ffc94d);--red:light-dark(#c0262d,#ff7575);--redb:light-dark(#fde8e8,#3d1218);--green:light-dark(#1d7447,#62d69c);--greenb:light-dark(#e6f5ec,#10301f);--goldb:light-dark(#fff3d1,#3a2c08)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Mukta,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Rozha One",Georgia,serif;font-weight:400;letter-spacing:-.01em;line-height:1.08}
+h1{font-size:clamp(30px,4vw,44px);margin:0}
+h2{font-size:24px;margin:0 0 12px}
+h3{font-size:17px;margin:0 0 8px;font-weight:700}
+a{color:inherit}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100%}
+.rail{background:var(--rail);color:#fff;padding:22px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+.brand{font-family:"Rozha One",Georgia,serif;font-size:28px;padding:0 10px 14px;line-height:1}
+.brand small{display:block;font-family:Mukta,sans-serif;font-size:13px;opacity:.75;margin-top:6px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;text-decoration:none;font-weight:600;color:#fff;opacity:.82;min-height:44px}
+.nav a:hover{opacity:1;background:rgba(255,255,255,.08)}
+.nav a.on{opacity:1;background:var(--gold);color:#2a0a14}
+.nav .ct{font-size:13px;background:rgba(255,255,255,.18);border-radius:20px;padding:0 8px}
+.nav a.on .ct{background:rgba(0,0,0,.15)}
+.railfoot{margin-top:auto;font-size:13px;opacity:.85;padding:10px;display:grid;gap:8px}
+.railfoot button{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+main{padding:28px max(3vw,16px) 60px;max-width:1240px;width:100%}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px;margin-bottom:22px}
+.top p{margin:4px 0 0;color:var(--mut)}
+button,.btn{font:600 15px Mukta,sans-serif;min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap}
+button:hover,.btn:hover{border-color:var(--mut)}
+button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.pri{background:var(--rail);color:#fff;border-color:var(--rail)}
+.pri:hover{border-color:var(--gold)}
+.wa{background:#1f9d55;color:#fff;border-color:#1f9d55}
+.sm{min-height:36px;padding:4px 12px;font-size:14px}
+.ghost{border-color:transparent;background:transparent}
+input,select,textarea{font:16px Mukta,sans-serif;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+textarea{min-height:90px;resize:vertical}
+label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mut)}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px;margin-top:16px}
+.kpi{border-top:3px solid var(--line);padding-top:8px}
+.kpi span{display:block;font-size:14px;color:var(--mut);font-weight:600}
+.kpi b{font-family:"Rozha One",serif;font-weight:400;font-size:clamp(22px,2.6vw,30px);white-space:nowrap}
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:stretch;margin-bottom:20px}
+.money .big{font-size:clamp(40px,6vw,64px);white-space:nowrap}
+.bar{display:flex;height:34px;border-radius:10px;overflow:hidden;margin:18px 0 10px;background:var(--line)}
+.bar i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}
+.legend span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;background:var(--c);vertical-align:-1px}
+.list{display:grid}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .t{font-weight:700}
+.row .s{font-size:14px;color:var(--mut)}
+.acts{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.chip{display:inline-block;font-size:13px;font-weight:700;padding:1px 9px;border-radius:20px;white-space:nowrap;background:var(--line);color:var(--ink)}
+.c-red{background:var(--redb);color:var(--red)}
+.c-green{background:var(--greenb);color:var(--green)}
+.c-gold{background:var(--goldb);color:var(--goldt)}
+.c-maroon{background:var(--rail);color:#fff}
+.sched{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:4px 14px;align-items:start}
+.sched .d{font-family:"Rozha One",serif;font-size:22px;line-height:1.1;white-space:nowrap}
+.sched .d small{display:block;font-family:Mukta;font-size:13px;color:var(--mut)}
+.sched .e{padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mut);font-weight:700;padding:8px 10px;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.click{cursor:pointer}
+tr.click:hover td{background:var(--panel)}
+.steps{display:flex;flex-wrap:wrap;gap:6px}
+.steps button{border-radius:30px}
+.steps .done{background:var(--greenb);color:var(--green);border-color:transparent}
+.steps .cur{background:var(--gold);color:#2a0a14;border-color:var(--gold)}
+.kan{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.col{background:var(--panel);border-radius:14px;padding:12px;border:1px solid var(--line)}
+.lcard{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.cal div{border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-height:96px;padding:6px;font-size:13px}
+.cal .hd{min-height:0;font-weight:700;color:var(--mut);background:var(--panel)}
+.cal .out{opacity:.4}
+.cal .td{background:var(--goldb)}
+.cal .num{font-weight:700}
+.cal .mh{box-shadow:inset 0 0 0 2px var(--gold)}
+.mlab{display:block;font-size:11px;font-weight:700;color:var(--goldt)}
+.ev{display:block;width:100%;text-align:left;border:0;border-radius:6px;padding:2px 6px;margin-top:3px;font:600 12px Mukta;min-height:0;background:var(--rail);color:#fff;white-space:normal}
+.ev.x{background:var(--red)}
+.note{font-size:13px;color:var(--mut);margin-top:10px}
+.warn{background:var(--redb);color:var(--red);border-radius:12px;padding:10px 14px;font-weight:600;margin:10px 0}
+.ok{background:var(--greenb);color:var(--green);border-radius:12px;padding:10px 14px;font-weight:600;margin:10px 0}
+.ov{position:fixed;inset:0;background:rgba(20,5,10,.55);display:grid;place-items:center;padding:16px;z-index:9}
+.modal{background:var(--bg);border-radius:18px;padding:22px;width:min(560px,100%);max-height:90vh;overflow:auto;border:1px solid var(--line)}
+.modal pre{white-space:pre-wrap;font:15px/1.5 Mukta;background:var(--panel);padding:14px;border-radius:12px;border:1px solid var(--line)}
+.form{display:grid;gap:12px}
+.fr{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
+.empty{color:var(--mut);padding:16px 0}
+.sec{margin-top:22px}
+.inline{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:8px;align-items:end;margin-top:12px}
+@media(max-width:900px){.hero{grid-template-columns:1fr}.kan{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.app{grid-template-columns:1fr}.rail{position:sticky;top:0;height:auto;flex-direction:row;align-items:center;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) 16px 10px;z-index:5}.brand{font-size:22px;padding:0}.brand small{display:none}.railfoot{display:flex;margin:0;padding:0;font-size:12px}.railfoot #inst{display:none}.nav{position:fixed;left:0;right:0;bottom:0;flex-direction:row;background:var(--rail);padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:2px;z-index:6;box-shadow:0 -1px 0 rgba(255,255,255,.12)}.nav a{flex:1;flex-direction:column;justify-content:center;gap:2px;padding:6px 2px;font-size:13px;min-height:54px;text-align:center}.nav .ct{font-size:11px;padding:0 6px}.g2,.g3,.g4{grid-template-columns:1fr}main{padding-top:18px;padding-bottom:110px}.ov{align-items:end;padding:0}.modal{border-radius:20px 20px 0 0;max-height:88vh;padding-bottom:calc(22px + env(safe-area-inset-bottom))}}
+@media(max-width:600px){.kan{grid-template-columns:1fr}.row{grid-template-columns:1fr}.acts{justify-content:flex-start}table{font-size:13px}th,td{padding:6px 4px}.cal div{min-height:64px;padding:3px}.ev{font-size:11px;padding:1px 3px}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .5s ease}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand">ShaadiDesk<small>Booking aur paisa wasooli</small></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="railfoot"><span id="sync">Is browser mein saved</span><span id="inst"></span></div>
+  </aside>
+  <main id="main"><p>Load ho raha hai…</p></main>
+</div>
+<div id="ovl"></div>
+<script>
+{
+const KEY='shaadidesk.v1';
+const EVT=['Roka','Engagement','Haldi','Mehendi','Sangeet','Shaadi','Reception','Pre-wedding'];
+const STG=['Shoot ho gaya','Editing','Client selection','Album design','Album print','Delivered'];
+const LST=['Naya','Quote bheja','Pakka','Haath se gaya'];
+const MUH=['2026-12-02','2026-12-03','2026-12-04','2026-12-05','2026-12-06','2026-12-11','2026-12-12','2027-01-15','2027-01-18','2027-01-19','2027-01-20','2027-01-24','2027-01-26','2027-01-27','2027-01-30','2027-01-31','2027-02-02','2027-02-10','2027-02-12','2027-02-15','2027-02-16','2027-02-20','2027-02-21','2027-02-27','2027-02-28','2027-03-01','2027-03-02','2027-03-10','2027-03-11','2027-03-12','2027-03-14','2027-12-02','2027-12-07','2027-12-08','2027-12-09','2027-12-12','2027-12-13','2027-12-14'];
+const SPLITS={'30-40-30':[30,40,30],'50-50':[50,50],'25-50-25':[25,50,25],'100':[100]};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const z=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate());
+const pd=s=>{const[a,b,c]=String(s).split('-').map(Number);return new Date(a,(b||1)-1,c||1)};
+const T=()=>ymd(new Date());
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const diff=(a,b)=>Math.round((pd(a)-pd(b))/864e5);
+const rs=n=>'₹'+Math.round(+n||0).toLocaleString('en-IN');
+const fd=s=>s?pd(s).toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'';
+const wd=s=>pd(s).toLocaleDateString('en-IN',{weekday:'short'});
+const uid=()=>Math.random().toString(36).slice(2,9);
+const num=v=>Math.max(0,Math.round(+String(v).replace(/[^\d.]/g,'')||0));
+
+function seed(){
+  const t=T(),d=n=>addD(t,n);
+  const crew=[{id:'c1',name:'Rohit Sharma',role:'Candid photographer',rate:6000,phone:'9876500011',paid:6000},{id:'c2',name:'Simran Kaur',role:'Cinematographer',rate:8000,phone:'9876500012',paid:8000},{id:'c3',name:'Aman Verma',role:'Drone operator',rate:5000,phone:'9876500013',paid:0},{id:'c4',name:'Faiz Khan',role:'Traditional photographer',rate:4000,phone:'9876500014',paid:4000},{id:'c5',name:'Neha Joshi',role:'Video editor',rate:3000,phone:'9876500015',paid:0}];
+  const ev=(type,date,time,venue,cr)=>({id:uid(),type,date,time,venue,crew:cr});
+  const m=(label,amt,due,paidOn,mode)=>({id:uid(),label,amt,due,paid:!!paidOn,paidOn:paidOn||'',mode:mode||''});
+  const bookings=[
+    {id:'b1',client:'Ananya Mehra & Kabir Kapoor',phone:'9810011223',city:'Chandigarh',pkg:'Gold: 4 din, 2 album, film',total:320000,created:d(-60),notes:'Sangeet pe drone chahiye. Dulhan ki side se contact: Mrs. Mehra.',stage:0,lock:true,events:[ev('Haldi',d(6),'10:00','Mehra residence, Sector 8','c4'.split(',')),ev('Sangeet',d(7),'19:00','Hotel Mountview',['c1','c2','c3']),ev('Shaadi',d(8),'18:00','Forest Hill Resort',['c1','c2','c4']),ev('Reception',d(9),'20:00','Taj Chandigarh',['c2','c4'])],ms:[m('Advance (30%)',96000,d(-60),d(-58),'UPI'),m('Shaadi se pehle (40%)',128000,d(1)),m('Delivery pe (30%)',96000,d(40))]},
+    {id:'b2',client:'Harpreet & Jaskaran Gill',phone:'9814022334',city:'Mohali',pkg:'Silver: 2 din, 1 album',total:185000,created:d(-90),notes:'Album mein family photos zyada chahiye.',stage:2,lock:true,events:[ev('Roka',d(-20),'12:00','Gill farmhouse',['c4']),ev('Shaadi',d(-12),'11:00','Gurdwara Sahib, Phase 3B2',['c1','c2','c4'])],ms:[m('Advance (30%)',55500,d(-90),d(-89),'UPI'),m('Shaadi se pehle (40%)',74000,d(-19),d(-18),'Cash'),m('Delivery pe (30%)',55500,d(-5))]},
+    {id:'b3',client:'Sneha Reddy & Arjun Rao',phone:'9849033445',city:'Hyderabad',pkg:'Destination: 2 din, film, album',total:260000,created:d(-30),notes:'Travel aur stay client ki taraf se.',stage:0,lock:true,events:[ev('Mehendi',d(20),'16:00','Taj Falaknuma',['c1']),ev('Shaadi',d(21),'07:00','Taj Falaknuma',['c1','c2','c3'])],ms:[m('Advance (30%)',78000,d(-30),d(-29),'Bank'),m('Shaadi se pehle (40%)',104000,d(5)),m('Delivery pe (30%)',78000,d(51))]},
+    {id:'b4',client:'Riya Arora & Dev Malhotra',phone:'9876044556',city:'Kasauli',pkg:'Pre-wedding shoot',total:45000,created:d(-14),notes:'',stage:0,lock:false,events:[ev('Pre-wedding',d(3),'06:30','Kasauli hills',['c1','c3'])],ms:[m('Advance (50%)',22500,d(-14),d(-14),'UPI'),m('Shoot ke din (50%)',22500,d(3))]},
+    {id:'b5',client:'Manpreet & Gurleen Sandhu',phone:'9815055667',city:'Zirakpur',pkg:'Silver: 1 din, 1 album',total:140000,created:d(-45),notes:'Same din Mehra shaadi hai, crew dekhna.',stage:0,lock:true,events:[ev('Shaadi',d(8),'12:00','Royal Palace, Zirakpur',['c1','c5'])],ms:[m('Advance (30%)',42000,d(-45),d(-44),'UPI'),m('Shaadi se pehle (40%)',56000,d(-2)),m('Delivery pe (30%)',42000,d(38))]},
+    {id:'b6',client:'Pooja & Nikhil Bansal',phone:'9872066778',city:'Panchkula',pkg:'Gold: 3 din, 2 album, film',total:275000,created:d(-120),notes:'Album lab se aa gaya, delivery baaki.',stage:4,lock:true,events:[ev('Mehendi',d(-41),'15:00','Bansal residence',['c1','c4']),ev('Shaadi',d(-40),'19:00','Hotel Shivalikview',['c1','c2','c4'])],ms:[m('Advance (30%)',82500,d(-120),d(-119),'UPI'),m('Shaadi se pehle (40%)',110000,d(-47),d(-46),'Bank'),m('Delivery pe (30%)',82500,d(-3),d(-3),'UPI')]}
+  ];
+  const nm=n=>MUH.find(x=>x>=d(n))||d(n);
+  const leads=[{id:uid(),name:'Tanvi Bhatia',phone:'9888011122',date:nm(40),events:'Haldi, Shaadi',budget:150000,src:'Instagram',stage:0},{id:uid(),name:'Karan Sethi',phone:'9888022233',date:nm(55),events:'Sangeet, Shaadi, Reception',budget:250000,src:'Referral (Mehra family)',stage:1},{id:uid(),name:'Ishita Goyal',phone:'9888033344',date:d(110),events:'Destination, 3 din',budget:400000,src:'WedMeGood',stage:1},{id:uid(),name:'Rahul Chopra',phone:'9888044455',date:d(35),events:'Shaadi',budget:90000,src:'Walk-in',stage:2},{id:uid(),name:'Meher Anand',phone:'9888055566',date:d(30),events:'Engagement',budget:40000,src:'Instagram',stage:3}];
+  return {v:1,settings:{studio:'Lens & Lights Studio',owner:'Aryan',phone:'9800000000',upi:'lensandlights@upi',split:'30-40-30',markup:20,tmpl:'Namaste {client} ji, {studio} ki taraf se ek chhota sa reminder: {label} ki payment {amount} ki due date {due} hai. UPI ID: {upi}. Payment karke screenshot bhej dijiye. Dhanyavaad!',qtmpl:'Namaste {name} ji, {studio} se baat kar rahe hain. {events} ({date}) ke liye hamare packages {budget} ke aas-paas se shuru hote hain. Portfolio aur detail quote bhej dein?'},bookings,crew,leads,sample:true,muhurat:MUH.slice()};
+}
+
+function mig(){if(!Array.isArray(S.muhurat))S.muhurat=MUH.slice();if(S.settings.markup==null)S.settings.markup=20}
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
+if(!S||!S.bookings)S=seed();
+mig();
+let view='aaj',sel=null,calY=new Date().getFullYear(),calM=new Date().getMonth(),q='';
+let dbRef=null,saving=false,pend=false,tmr=null;
+
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  clearTimeout(tmr);tmr=setTimeout(push,800);
+}
+async function push(){
+  if(!dbRef)return;
+  if(saving){pend=true;return}
+  saving=true;
+  try{await dbRef.set(JSON.parse(JSON.stringify(S)));$('#sync').textContent='Cloud mein saved'}catch(e){$('#sync').textContent='Cloud save nahi hua, browser mein saved'}
+  saving=false;if(pend){pend=false;push()}
+}
+
+const B=id=>S.bookings.find(b=>b.id===id);
+const C=id=>S.crew.find(c=>c.id===id);
+const paid=b=>b.ms.filter(m=>m.paid).reduce((a,m)=>a+m.amt,0);
+const baaki=b=>Math.max(0,b.total-paid(b));
+const msSt=m=>m.paid?'paid':(m.due<T()?'overdue':(diff(m.due,T())<=7?'soon':'later'));
+const firstD=b=>b.events.map(e=>e.date).sort()[0]||b.created;
+const lastD=b=>b.events.map(e=>e.date).sort().slice(-1)[0]||b.created;
+function clashes(){
+  const map={};
+  S.bookings.forEach(b=>b.events.forEach(e=>(e.crew||[]).forEach(c=>{const k=e.date+'|'+c;(map[k]=map[k]||[]).push({b,e})})));
+  return Object.entries(map).filter(([k,v])=>v.length>1&&v[0].e.date>=T()).map(([k,v])=>({date:k.split('|')[0],crew:k.split('|')[1],items:v}));
+}
+function crewStats(c){
+  let done=0,up=0;
+  S.bookings.forEach(b=>b.events.forEach(e=>{if((e.crew||[]).includes(c.id)){e.date<=T()?done++:up++}}));
+  const earned=done*c.rate;return{done,up,earned,due:Math.max(0,earned-(c.paid||0))};
+}
+function peak(date){
+  const busy=new Set();let ev=0;
+  S.bookings.forEach(b=>b.events.forEach(e=>{if(e.date===date){ev++;(e.crew||[]).forEach(c=>busy.add(c))}}));
+  const muh=S.muhurat.includes(date),leads=S.leads.filter(l=>l.date===date&&l.stage<3).length;
+  const mk=muh?(+S.settings.markup||0)+(ev>0?10:0):(ev>=2?10:0);
+  return{muh,ev,free:Math.max(0,S.crew.length-busy.size),leads,mk};
+}
+const peakChip=d=>{const p=peak(d);return p.muh?`<span class="chip c-gold">Muhurat · +${p.mk}%</span>`:''};
+const chipSt=m=>{const s=msSt(m);return s==='paid'?`<span class="chip c-green">Paid ${esc(fd(m.paidOn))}</span>`:s==='overdue'?`<span class="chip c-red">${diff(T(),m.due)} din overdue</span>`:s==='soon'?`<span class="chip c-gold">${diff(m.due,T())===0?'Aaj due':diff(m.due,T())+' din mein'}</span>`:`<span class="chip">${esc(fd(m.due))}</span>`};
+function waNum(p){let d=String(p||'').replace(/\D/g,'');if(d.length===10)d='91'+d;return d}
+function fill(t,o){return String(t).replace(/\{(\w+)\}/g,(x,k)=>o[k]??x)}
+function remindLink(b,m){
+  const txt=fill(S.settings.tmpl,{client:b.client.split(' ')[0],studio:S.settings.studio,label:m.label,amount:rs(m.amt),due:fd(m.due),upi:S.settings.upi});
+  return 'https://wa.me/'+waNum(b.phone)+'?text='+encodeURIComponent(txt);
+}
+
+const VIEWS=[['aaj','Aaj'],['bookings','Bookings'],['calendar','Calendar'],['crew','Crew'],['leads','Leads'],['studio','Studio']];
+function nav(){
+  const od=S.bookings.reduce((a,b)=>a+b.ms.filter(m=>msSt(m)==='overdue').length,0);
+  const ct={aaj:od||'',bookings:S.bookings.length,leads:S.leads.filter(l=>l.stage<2).length||'',crew:clashes().length?'!':''};
+  $('#nav').innerHTML=VIEWS.map(([k,n])=>`<a href="#${k}" class="${view===k?'on':''}">${n}${ct[k]!==undefined&&ct[k]!==''?`<span class="ct">${ct[k]}</span>`:''}</a>`).join('');
+}
+
+function vAaj(){
+  const t=T(),tot=S.bookings.reduce((a,b)=>a+b.total,0),col=S.bookings.reduce((a,b)=>a+paid(b),0);
+  const ums=S.bookings.flatMap(b=>b.ms.filter(m=>!m.paid).map(m=>({b,m}))).sort((x,y)=>x.m.due<y.m.due?-1:1);
+  const od=ums.filter(x=>msSt(x.m)==='overdue').reduce((a,x)=>a+x.m.amt,0),pend=tot-col-od;
+  const p=v=>tot?(v/tot*100).toFixed(1):0;
+  const up=S.bookings.flatMap(b=>b.events.filter(e=>e.date>=t&&diff(e.date,t)<=14).map(e=>({b,e}))).sort((x,y)=>(x.e.date+x.e.time)<(y.e.date+y.e.time)?-1:1);
+  const cl=clashes(),clk=new Set(cl.flatMap(c=>c.items.map(i=>i.e.id)));
+  const locked=S.bookings.filter(b=>b.lock&&b.stage>=4&&b.stage<5&&baaki(b)>0);
+  const wasooli=ums.filter(x=>diff(x.m.due,t)<=14).slice(0,8);
+  return `<div class="top"><div><h1>Aaj ka hisaab</h1><p>${esc(pd(t).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))} · ${esc(S.settings.studio)}</p></div><button class="pri" data-act="newb">+ Nayi booking</button></div>
+  <div class="hero">
+   <section class="card money"><div class="s" style="color:var(--mut);font-weight:600">Season mein abhi baaki</div><div class="big">${rs(tot-col)}</div><div style="font-weight:600">${od?`<span style="color:var(--red)">${rs(od)} overdue hai</span> · `:''}${rs(col)} aa chuka, total ${rs(tot)}</div>
+   <div class="bar" role="img" aria-label="Collected ${p(col)} percent, overdue ${p(od)} percent"><i style="width:${p(col)}%;background:var(--green)"></i><i style="width:${p(pend)}%;background:var(--gold)"></i><i style="width:${p(od)}%;background:var(--red)"></i></div>
+   <div class="legend"><span style="--c:var(--green)">Aa gaya ${p(col)}%</span><span style="--c:var(--gold)">Aane wala ${p(pend)}%</span><span style="--c:var(--red)">Overdue ${p(od)}%</span></div>
+   <div class="kpis"><div class="kpi"><span>Bookings</span><b>${S.bookings.length}</b></div><div class="kpi"><span>Agle 14 din events</span><b>${up.length}</b></div><div class="kpi"><span>Crew clash</span><b style="color:${cl.length?'var(--red)':'inherit'}">${cl.length}</b></div><div class="kpi"><span>Naye leads</span><b>${S.leads.filter(l=>l.stage<2).length}</b></div></div></section>
+   <section class="card"><h2>Paisa wasooli</h2><div class="list">${wasooli.length?wasooli.map(({b,m})=>`<div class="row"><div><div class="t">${esc(b.client)}</div><div class="s">${esc(m.label)} · <b style="color:var(--ink)">${rs(m.amt)}</b> ${chipSt(m)}</div></div><div class="acts"><a class="btn sm wa" href="${esc(remindLink(b,m))}" target="_blank" rel="noopener">WhatsApp</a><button class="sm" data-act="paid" data-b="${b.id}" data-m="${m.id}">Paid</button></div></div>`).join(''):'<p class="empty">Agle 14 din mein koi payment due nahi. Badhiya!</p>'}</div></section>
+  </div>
+  ${cl.length?`<div class="warn">Crew clash: ${cl.map(c=>`${esc(C(c.crew)?.name||'?')} ek hi din (${esc(fd(c.date))}) ${c.items.length} jagah: ${c.items.map(i=>esc(i.b.client.split(' ')[0]))
+.join(' aur ')}`).join('; ')}. Crew tab mein badlo.</div>`:''}
+  ${locked.length?`<div class="warn">Album ready hai par paisa baaki: ${locked.map(b=>`${esc(b.client.split(' ')[0])} (${rs(baaki(b))})`).join(', ')}. Delivery lock lagi hai.</div>`:''}
+  <section class="card sec"><h2>Agle 14 din ke events</h2>${up.length?`<div class="sched">${up.map(({b,e})=>`<div class="d">${esc(fd(e.date))}<small>${esc(wd(e.date))} ${esc(e.time||'')}</small></div><div class="e"><b>${esc(e.type)}</b> · <a href="#bookings" data-act="open" data-b="${b.id}">${esc(b.client)}</a> ${clk.has(e.id)?'<span class="chip c-red">Crew clash</span>':''}<div class="s" style="color:var(--mut);font-size:14px">${esc(e.venue)} · Crew: ${(e.crew||[]).map(c=>esc(C(c)?.name.split(' ')[0]||'?')).join(', ')||'<span style="color:var(--red)">koi assign nahi</span>'}</div></div>`).join('')}</div>`:'<p class="empty">Agle 14 din koi event nahi.</p>'}</section>
+  <section class="card sec"><h2>Agle muhurat — yahan zyada kamaai hai</h2>${(()=>{const md=S.muhurat.filter(x=>x>=t&&diff(x,t)<=90).sort().slice(0,8);return md.length?`<div class="scroll"><table><thead><tr><th>Date</th><th class="n">Tumhare events</th><th class="n">Crew free</th><th class="n">Open leads</th><th class="n">Price badhao</th></tr></thead><tbody>${md.map(x=>{const p=peak(x);return `<tr><td><b>${esc(fd(x))}</b> <span style="color:var(--mut)">${esc(wd(x))}</span></td><td class="n">${p.ev}</td><td class="n" style="color:${p.free?'inherit':'var(--red)'}">${p.free}/${S.crew.length}</td><td class="n">${p.leads}</td><td class="n"><span class="chip c-gold">+${p.mk}%</span></td></tr>`}).join('')}</tbody></table></div><p class="note">Muhurat dates pe har koi shaadi karna chahta hai aur har photographer busy hota hai. In dates ki inquiry pe quote ${S.settings.markup}% zyada rakho; agar us din pehle se event hai toh +10% aur. Dates Studio tab mein badal sakte ho.</p>`:'<p class="empty">Agle 90 din mein koi muhurat date list mein nahi. Studio tab mein dates daalo.</p>'})()}</section>
+  ${S.sample?'<p class="note">Yeh sample data hai taaki app chalta hua dikhe. Studio tab se reset karke apna data daalo.</p>':''}`;
+}
+
+function vBookings(){
+  if(sel&&B(sel))return vDetail(B(sel));
+  const t=T(),ql=q.toLowerCase();
+  const list=S.bookings.filter(b=>!ql||(b.client+b.city+b.phone).toLowerCase().includes(ql)).sort((a,b)=>firstD(a)<firstD(b)?1:-1);
+  return `<div class="top"><div><h1>Bookings</h1><p>${S.bookings.length} shaadiyan · ${rs(S.bookings.reduce((a,b)=>a+baaki(b),0))} baaki</p></div><button class="pri" data-act="newb">+ Nayi booking</button></div>
+  <input id="q" placeholder="Naam, shehar ya phone se dhoondho" value="${esc(q)}" aria-label="Search" style="max-width:420px;margin-bottom:14px">
+  <div class="scroll"><table><thead><tr><th>Client</th><th>Events</th><th class="n">Total</th><th class="n">Baaki</th><th>Status</th></tr></thead><tbody>
+  ${list.map(b=>{const od=b.ms.some(m=>msSt(m)==='overdue'),bk=baaki(b);return `<tr class="click" data-act="open" data-b="${b.id}"><td><b>${esc(b.client)}</b><div style="color:var(--mut);font-size:13px">${esc(b.city)} · ${esc(b.pkg)}</div></td><td>${b.events.length} · ${esc(fd(firstD(b)))}${firstD(b)!==lastD(b)?' – '+esc(fd(lastD(b))):''}</td><td class="n">${rs(b.total)}</td><td class="n" style="color:${od?'var(--red)':'inherit'}">${bk?rs(bk):'—'}</td><td>${bk===0?'<span class="chip c-green">Poora paid</span>':od?'<span class="chip c-red">Overdue</span>':lastD(b)<t?`<span class="chip c-gold">${esc(STG[b.stage])}</span>`:'<span class="chip">Upcoming</span>'}</td></tr>`}).join('')||'<tr><td colspan="5" class="empty">Kuch nahi mila.</td></tr>'}
+  </tbody></table></div>`;
+}
+
+function vDetail(b){
+  const t=T(),sum=b.ms.reduce((a,m)=>a+m.amt,0),cl=new Set(clashes().flatMap(c=>c.items.map(i=>i.e.id)));
+  const crewOpts=e=>S.crew.filter(c=>!(e.crew||[]).includes(c.id)).map(c=>`<option value="${c.id}">${esc(c.name)} (${esc(c.role)})</option>`).join('');
+  return `<button class="ghost sm" data-act="back">← Saari bookings</button>
+  <div class="top"><div><h1>${esc(b.client)}</h1><p>${esc(b.city)} · ${esc(b.pkg)} · <a href="https://wa.me/${waNum(b.phone)}" target="_blank" rel="noopener">${esc(b.phone)}</a></p></div><div class="acts"><button data-act="rcpt" data-b="${b.id}">Receipt</button><button data-act="editb" data-b="${b.id}">Edit</button><button data-act="delb" data-b="${b.id}" style="color:var(--red)">Delete</button></div></div>
+  <div class="kpis" style="margin:0 0 18px"><div class="kpi"><span>Total</span><b>${rs(b.total)}</b></div><div class="kpi" style="border-color:var(--green)"><span>Aa gaya</span><b>${rs(paid(b))}</b></div><div class="kpi" style="border-color:${baaki(b)?'var(--gold)':'var(--green)'}"><span>Baaki</span><b>${rs(baaki(b))}</b></div><div class="kpi"><span>Events</span><b>${b.events.length}</b></div></div>
+  <div class="grid g2">
+  <section class="card"><h2>Events</h2>${b.events.slice().sort((x,y)=>x.date<y.date?-1:1).map(e=>`<div class="row"><div><div class="t">${esc(e.type)} · ${esc(fd(e.date))} ${esc(e.time||'')} ${cl.has(e.id)?'<span class="chip c-red">Crew clash</span>':''}</div><div class="s">${esc(e.venue)}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${(e.crew||[]).map(c=>`<button class="sm" data-act="unassign" data-b="${b.id}" data-e="${e.id}" data-c="${c}" title="Hatao">${esc(C(c)?.name||'?')} ×</button>`).join('')}${crewOpts(e)?`<select class="sm" data-chg="assign" data-b="${b.id}" data-e="${e.id}" aria-label="Crew add karo" style="width:auto;min-height:36px;padding:4px 8px"><option value="">+ Crew</option>${crewOpts(e)}</select>`:''}</div></div><div class="acts"><button class="sm ghost" data-act="delev" data-b="${b.id}" data-e="${e.id}" aria-label="Event hatao">Hatao</button></div></div>`).join('')||'<p class="empty">Koi event nahi.</p>'}
+  <form data-form="event" data-b="${b.id}" class="inline"><select name="type" aria-label="Event">${EVT.map(x=>`<option>${x}</option>`).join('')}</select><input name="date" type="date" required value="${esc(lastD(b))}" aria-label="Date"><input name="time" type="time" value="18:00" aria-label="Time"><input name="venue" placeholder="Venue" aria-label="Venue"><button>+ Event</button></form></section>
+  <section class="card"><h2>Payment schedule</h2>${sum!==b.total?`<div class="warn">Milestones ka total ${rs(sum)} hai, booking total ${rs(b.total)} se ${sum>b.total?'zyada':'kam'}.</div>`:''}
+  ${b.ms.map(m=>`<div class="row"><div><div class="t">${esc(m.label)} · ${rs(m.amt)}</div><div class="s">Due ${esc(fd(m.due))} ${chipSt(m)} ${m.paid&&m.mode?esc(m.mode):''}</div></div><div class="acts">${m.paid?`<button class="sm ghost" data-act="unpaid" data-b="${b.id}" data-m="${m.id}">Undo</button>`:`<a class="btn sm wa" href="${esc(remindLink(b,m))}" target="_blank" rel="noopener">Reminder</a><button class="sm pri" data-act="paid" data-b="${b.id}" data-m="${m.id}">Paid</button>`}<button class="sm ghost" data-act="delms" data-b="${b.id}" data-m="${m.id}" aria-label="Milestone hatao">×</button></div></div>`).join('')}
+  <form data-form="ms" data-b="${b.id}" class="inline"><input name="label" placeholder="Jaise: Album pe" required aria-label="Label"><input name="amt" inputmode="numeric" placeholder="Amount ₹" required aria-label="Amount"><input name="due" type="date" required value="${esc(t)}" aria-label="Due date"><button>+ Milestone</button></form></section>
+  </div>
+  <section class="card sec"><h2>Delivery</h2><div class="steps">${STG.map((s,i)=>`<button class="sm ${i<b.stage?'done':i===b.stage?'cur':''}" data-act="stage" data-b="${b.id}" data-s="${i}">${i===5&&b.lock&&baaki(b)>0?'Locked: ':''}${s}</button>`).join('')}</div>
+  <label style="display:flex;gap:10px;align-items:center;margin-top:14px;font-weight:600;color:var(--ink)"><input type="checkbox" data-chg="lock" data-b="${b.id}" ${b.lock?'checked':''} style="width:22px;min-height:22px"> Pehle paisa, phir delivery (poora paid hone tak "Delivered" nahi hoga)</label>
+  ${b.lock&&baaki(b)>0&&b.stage>=3?`<div class="warn">${rs(baaki(b))} baaki hai. Client ko watermark wali preview bhejo, final files payment ke baad.</div>`:''}</section>
+  <section class="card sec"><h2>Notes</h2><textarea data-chg="notes" data-b="${b.id}" aria-label="Notes">${esc(b.notes)}</textarea></section>`;
+}
+
+function vCal(){
+  const first=new Date(calY,calM,1),start=new Date(first);start.setDate(1-((first.getDay()+6)%7));
+  const cl=new Set(clashes().flatMap(c=>c.items.map(i=>i.e.id))),t=T();
+  const evs={};S.bookings.forEach(b=>b.events.forEach(e=>(evs[e.date]=evs[e.date]||[]).push({b,e})));
+  let cells='';for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const k=ymd(d);const mh=S.muhurat.includes(k);cells+=`<div class="${d.getMonth()!==calM?'out':''} ${k===t?'td':''} ${mh?'mh':''}"><span class="num">${d.getDate()}</span>${mh?'<span class="mlab">Muhurat</span>':''}${(evs[k]||[]).map(({b,e})=>`<button class="ev ${cl.has(e.id)?'x':''}" data-act="open" data-b="${b.id}">${esc(e.type)}: ${esc(b.client.split(' ')[0])}</button>`).join('')}</div>`}
+  const mc=S.bookings.reduce((a,b)=>a+b.events.filter(e=>{const d=pd(e.date);return d.getMonth()===calM&&d.getFullYear()===calY}).length,0);
+  return `<div class="top"><div><h1>${first.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</h1><p>${mc} events is mahine · peeli border matlab muhurat date · laal matlab crew clash</p></div><div class="acts"><button data-act="calp" aria-label="Pichhla mahina">←</button><button data-act="calt">Aaj</button><button data-act="caln" aria-label="Agla mahina">→</button></div></div>
+  <div class="scroll"><div class="cal" style="min-width:560px">${['Som','Mangal','Budh','Guru','Shukra','Shani','Ravi'].map(x=>`<div class="hd">${x}</div>`).join('')}${cells}</div></div>`;
+}
+
+function vCrew(){
+  const cl=clashes(),rows=S.crew.map(c=>({c,...crewStats(c)}));
+  return `<div class="top"><div><h1>Crew aur freelancers</h1><p>${S.crew.length} log · ${rs(rows.reduce((a,r)=>a+r.due,0))} payout baaki</p></div></div>
+  ${cl.length?cl.map(x=>`<div class="warn">${esc(C(x.crew)?.name)} ${esc(fd(x.date))} ko ${x.items.length} jagah assigned hai: ${x.items.map(i=>`${esc(i.b.client.split(' ')[0])} (${esc(i.e.type)} ${esc(i.e.time)})`).join(', ')}</div>`).join(''):'<div class="ok">Koi crew clash nahi.</div>'}
+  <div class="scroll"><table><thead><tr><th>Naam</th><th>Kaam</th><th class="n">Rate/event</th><th class="n">Ho gaye</th><th class="n">Aane wale</th><th class="n">Kamaya</th><th class="n">Baaki payout</th><th></th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td><b>${esc(r.c.name)}</b><div style="font-size:13px;color:var(--mut)">${esc(r.c.phone)}</div></td><td>${esc(r.c.role)}</td><td class="n">${rs(r.c.rate)}</td><td class="n">${r.done}</td><td class="n">${r.up}</td><td class="n">${rs(r.earned)}</td><td class="n" style="color:${r.due?'var(--red)':'inherit'}">${r.due?rs(r.due):'—'}</td><td><div class="acts">${r.due?`<button class="sm" data-act="payout" data-c="${r.c.id}">Payout</button>`:''}<button class="sm ghost" data-act="delcrew" data-c="${r.c.id}">Hatao</button></div></td></tr>`).join('')}
+  </tbody></table></div>
+  <form data-form="crew" class="card sec form"><h2>Naya crew member</h2><div class="grid g4"><label>Naam<input name="name" required></label><label>Kaam<input name="role" placeholder="Candid photographer" required></label><label>Rate per event (₹)<input name="rate" inputmode="numeric" required></label><label>Phone<input name="phone" inputmode="tel"></label></div><div class="fr"><button class="pri">Add karo</button></div></form>`;
+}
+
+function vLeads(){
+  return `<div class="top"><div><h1>Leads</h1><p>Inquiry se booking tak · ${S.leads.filter(l=>l.stage===2).length} pakke</p></div><button class="pri" data-act="newlead">+ Naya lead</button></div>
+  <div class="kan">${LST.map((s,i)=>`<div class="col"><h3>${s} <span class="chip">${S.leads.filter(l=>l.stage===i).length}</span></h3>${S.leads.filter(l=>l.stage===i).map(l=>{const qt=fill(S.settings.qtmpl,{name:l.name.split(' ')[0],studio:S.settings.studio,events:l.events,date:fd(l.date),budget:rs(l.budget)});return `<div class="lcard"><b>${esc(l.name)}</b><div style="font-size:14px;color:var(--mut)">${esc(l.events)} · ${esc(fd(l.date))}<br>${rs(l.budget)} · ${esc(l.src)}</div>${(()=>{const p=peak(l.date);return p.muh?`<div style="margin-top:6px">${peakChip(l.date)} <b>Peak quote ${rs(l.budget*(1+p.mk/100))}</b></div>`:''})()}<div class="acts" style="justify-content:flex-start;margin-top:8px">${i<2?`<a class="btn sm wa" href="https://wa.me/${waNum(l.phone)}?text=${encodeURIComponent(qt)}" target="_blank" rel="noopener">Quote</a>`:''}${i>0?`<button class="sm" data-act="lmove" data-l="${l.id}" data-d="-1" aria-label="Peeche">←</button>`:''}${i<3?`<button class="sm" data-act="lmove" data-l="${l.id}" data-d="1" aria-label="Aage">→</button>`:''}${i===2?`<button class="sm pri" data-act="lbook" data-l="${l.id}">Booking banao</button>`:''}<button class="sm ghost" data-act="ldel" data-l="${l.id}">×</button></div></div>`}).join('')}</div>`).join('')}</div>`;
+}
+
+function vStudio(){
+  const st=S.settings;
+  return `<div class="top"><div><h1>Studio settings</h1><p id="ssync">${esc($('#sync').textContent)}</p></div><div class="acts" id="instb"></div></div>
+  <form data-form="studio" class="card form"><div class="grid g2"><label>Studio ka naam<input name="studio" value="${esc(st.studio)}" required></label><label>Aapka naam<input name="owner" value="${esc(st.owner)}"></label><label>Phone<input name="phone" value="${esc(st.phone)}" inputmode="tel"></label><label>UPI ID<input name="upi" value="${esc(st.upi)}"></label><label>Default payment split<select name="split">${Object.keys(SPLITS).map(k=>`<option ${k===st.split?'selected':''}>${k}</option>`).join('')}</select></label><label>Muhurat date pe price kitna badhao (%)<input name="markup" inputmode="numeric" value="${esc(st.markup)}"></label></div>
+  <label>Muhurat dates <span style="font-weight:400">(YYYY-MM-DD, comma ya nayi line se. Sample list North India ki hai — apne pandit/panchang se milao)</span><textarea name="mdates" style="min-height:120px">${esc(S.muhurat.join(', '))}</textarea></label>
+  <label>Payment reminder message <span style="font-weight:400">({client} {amount} {label} {due} {studio} {upi})</span><textarea name="tmpl">${esc(st.tmpl)}</textarea></label>
+  <label>Lead quote message <span style="font-weight:400">({name} {events} {date} {budget} {studio})</span><textarea name="qtmpl">${esc(st.qtmpl)}</textarea></label><div class="fr"><button class="pri">Save karo</button></div></form>
+  <section class="card sec"><h2>Backup</h2><p style="margin-top:0">Poora data copy karke kahin safe rakh lo, ya purana backup paste karke wapas lao.</p><div class="acts" style="justify-content:flex-start"><button data-act="export">Backup copy karo</button><button data-act="import">Backup paste karo</button><button data-act="reset" style="color:var(--red)">Sab khaali karo</button><button data-act="demo">Sample data wapas lao</button></div></section>`;
+}
+
+function render(){
+  const h=location.hash.slice(1);view=VIEWS.some(v=>v[0]===h)?h:'aaj';
+  nav();
+  const f={aaj:vAaj,bookings:vBookings,calendar:vCal,crew:vCrew,leads:vLeads,studio:vStudio}[view];
+  $('#main').innerHTML=f();
+  if(view==='studio')instBtn();
+}
+
+function modal(html){$('#ovl').innerHTML=`<div class="ov" data-act="ovl"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;const i=$('#ovl input,#ovl textarea,#ovl select');if(i)i.focus()}
+function close(){$('#ovl').innerHTML=''}
+function ask(msg,fn){modal(`<h2>Pakka?</h2><p>${msg}</p><div class="fr"><button data-act="close">Nahi</button><button class="pri" id="yes">Haan</button></div>`);$('#yes').onclick=()=>{fn();close();save();render()}}
+function toast(m){$('#sync').textContent=m;setTimeout(()=>$('#sync').textContent=dbRef?'Cloud mein saved':'Is browser mein saved',2500)}
+
+function bookingForm(b){
+  const e=b?null:true;
+  modal(`<h2>${b?'Booking edit':'Nayi booking'}</h2><form data-form="booking" data-b="${b?b.id:''}" class="form">
+  <label>Client (dulha-dulhan)<input name="client" required value="${esc(b?.client||'')}" placeholder="Simran & Aditya"></label>
+  <div class="grid g2"><label>Phone<input name="phone" inputmode="tel" required value="${esc(b?.phone||'')}"></label><label>Shehar<input name="city" value="${esc(b?.city||'')}"></label></div>
+  <div class="grid g2"><label>Package<input name="pkg" value="${esc(b?.pkg||'')}" placeholder="Gold: 3 din, album, film"></label><label>Total amount (₹)<input name="total" inputmode="numeric" required value="${b?b.total:''}"></label></div>${b?`<input type="hidden" name="pdate" value="${esc(firstD(b))}">`:''}<div id="phint"></div>
+  ${e?`<div class="grid g3"><label>Pehla event<select name="type">${EVT.map(x=>`<option ${x==='Shaadi'?'selected':''}>${x}</option>`).join('')}</select></label><label>Date<input name="date" type="date" required value="${esc(addD(T(),30))}"></label><label>Venue<input name="venue"></label></div>
+  <label>Payment split<select name="split">${Object.keys(SPLITS).map(k=>`<option ${k===S.settings.split?'selected':''}>${k}</option>`).join('')}</select></label><p class="note" style="margin:0">Advance aaj due, beech wali payment pehle event se 7 din pehle, last wali aakhri event ke 30 din baad. Baad mein badal sakte ho.</p>`:''}
+  <div class="fr"><button type="button" data-act="close">Cancel</button><button class="pri">${b?'Save':'Booking banao'}</button></div></form>`);
+  ph($('[data-form=booking]'));
+}
+function ph(f){
+  const box=$('#phint');if(!f||!box)return;const dt=f.elements.date?.value||f.elements.pdate?.value;if(!dt){box.innerHTML='';return}
+  const p=peak(dt),tot=num(f.elements.total.value),sug=Math.round(tot*(1+p.mk/100)/500)*500;
+  box.innerHTML=p.muh||p.mk?`<div class="ok" style="background:var(--goldb);color:var(--goldt)">${p.muh?'Yeh muhurat date hai.':'Is din pehle se 2+ events hain.'} Us din tumhare ${p.ev} event pehle se hain, ${p.free}/${S.crew.length} crew free${p.leads?`, aur ${p.leads} aur inquiry isi date ki`:''}. ${tot?`Suggested price: <b>${rs(sug)}</b> (+${p.mk}%) <button type="button" class="sm" data-act="applyp" data-v="${sug}">Yeh price lagao</button>`:`Price ${p.mk}% zyada rakho.`}${p.free?'':' <b>Koi crew free nahi — pehle crew dekho.</b>'}</div>`:'';
+}
+function makeMs(total,split,first,last){
+  const p=SPLITS[split]||[100],n=p.length;let used=0;
+  return p.map((x,i)=>{const amt=i===n-1?total-used:Math.round(total*x/100);used+=amt;const label=n===1?'Poori payment':i===0?`Advance (${x}%)`:i===n-1?`Delivery pe (${x}%)`:`Shaadi se pehle (${x}%)`;const due=i===0?T():i===n-1?addD(last,30):addD(first,-7);return{id:uid(),label,amt,due,paid:false,paidOn:'',mode:''}});
+}
+
+document.addEventListener('click',ev=>{
+  const el=ev.target.closest('[data-act]');if(!el)return;
+  const a=el.dataset.act,b=el.dataset.b?B(el.dataset.b):null;
+  if(a==='ovl'){if(ev.target===el)close();return}
+  if(a==='close')return close();
+  if(a==='open'){ev.preventDefault();sel=el.dataset.b;if(location.hash!=='#bookings')location.hash='bookings';else render();scrollTo(0,0);return}
+  if(a==='back'){sel=null;return render()}
+  if(a==='newb')return bookingForm();
+  if(a==='editb')return bookingForm(b);
+  if(a==='newlead')return modal(`<h2>Naya lead</h2><form data-form="lead" class="form"><label>Naam<input name="name" required></label><div class="grid g2"><label>Phone<input name="phone" inputmode="tel" required></label><label>Shaadi ki date<input name="date" type="date" value="${esc(addD(T(),60))}"></label></div><label>Events<input name="events" placeholder="Haldi, Sangeet, Shaadi"></label><div class="grid g2"><label>Budget (₹)<input name="budget" inputmode="numeric"></label><label>Kahan se aaya<select name="src"><option>Instagram</option><option>Referral</option><option>WedMeGood</option><option>Google</option><option>Walk-in</option></select></label></div><div class="fr"><button type="button" data-act="close">Cancel</button><button class="pri">Add karo</button></div></form>`);
+  if(a==='paid'){const m=b.ms.find(x=>x.id===el.dataset.m);return modal(`<h2>Payment aayi</h2><p><b>${esc(b.client)}</b><br>${esc(m.label)} · ${rs(m.amt)}</p><form data-form="pay" data-b="${b.id}" data-m="${m.id}" class="form"><div class="grid g2"><label>Kaise aayi<select name="mode"><option>UPI</option><option>Cash</option><option>Bank</option><option>Cheque</option></select></label><label>Date<input name="date" type="date" value="${esc(T())}" required></label></div><div class="fr"><button type="button" data-act="close">Cancel</button><button class="pri">Paid mark karo</button></div></form>`)}
+  if(a==='unpaid'){const m=b.ms.find(x=>x.id===el.dataset.m);m.paid=false;m.paidOn='';m.mode='';if(b.stage===5&&b.lock)b.stage=4}
+  if(a==='delms'){const m=b.ms.find(x=>x.id===el.dataset.m);return ask(`"${esc(m.label)}" (${rs(m.amt)}) hatana hai?`,()=>{b.ms=b.ms.filter(x=>x.id!==m.id)})}
+  if(a==='delev'){const e=b.events.find(x=>x.id===el.dataset.e);return ask(`${esc(e.type)} (${esc(fd(e.date))}) hatana hai?`,()=>{b.events=b.events.filter(x=>x.id!==e.id)})}
+  if(a==='unassign'){const e=b.events.find(x=>x.id===el.dataset.e);e.crew=e.crew.filter(c=>c!==el.dataset.c)}
+  if(a==='stage'){const s=+el.dataset.s;if(s===5&&b.lock&&baaki(b)>0){return modal(`<h2>Delivery lock hai</h2><p>${esc(b.client)} ka ${rs(baaki(b))} abhi baaki hai. Pehle payment lo, ya lock hatao.</p><div class="fr">${(()=>{const m=b.ms.find(x=>!x.paid);return m?`<a class="btn wa" href="${esc(remindLink(b,m))}" target="_blank" rel="noopener">Reminder bhejo</a>`:''})()}<button class="pri" data-act="close">Theek hai</button></div>`)}b.stage=s}
+  if(a==='rcpt'){const lines=[S.settings.studio,'Receipt · '+fd(T()),'','Client: '+b.client,'Package: '+b.pkg,'Events: '+b.events.map(e=>e.type+' '+fd(e.date)).join(', '),'','Payments mili:',...b.ms.filter(m=>m.paid).map(m=>'  '+fd(m.paidOn)+'  '+m.label+'  '+rs(m.amt)+' ('+m.mode+')'),'','Total: '+rs(b.total),'Mila: '+rs(paid(b)),'Baaki: '+rs(baaki(b)),'',S.settings.owner+' · '+S.settings.phone+' · UPI '+S.settings.upi];return modal(`<h2>Receipt</h2><pre id="rc">${esc(lines.join('\n'))}</pre><div class="fr"><button data-act="close">Band karo</button><a class="btn wa" href="https://wa.me/${waNum(b.phone)}?text=${encodeURIComponent(lines.join('\n'))}" target="_blank" rel="noopener">WhatsApp pe bhejo</a><button class="pri" data-act="copy" data-t="rc">Copy</button></div>`)}
+  if(a==='copy'){const t=$('#'+el.dataset.t);const v=t.value??t.textContent;navigator.clipboard?.writeText(v).then(()=>{el.textContent='Copy ho gaya'},()=>{el.textContent='Copy nahi hua, select karke copy karo'});return}
+  if(a==='delb')return ask(`${esc(b.client)} ki booking poori hatani hai?`,()=>{S.bookings=S.bookings.filter(x=>x.id!==b.id);sel=null});
+  if(a==='calp'||a==='caln'){calM+=a==='calp'?-1:1;if(calM<0){calM=11;calY--}if(calM>11){calM=0;calY++}}
+  if(a==='calt'){calY=new Date().getFullYear();calM=new Date().getMonth()}
+  if(a==='payout'){const c=C(el.dataset.c),st=crewStats(c);return modal(`<h2>${esc(c.name)} ko payout</h2><p>Baaki: <b>${rs(st.due)}</b> (${st.done} events × ${rs(c.rate)} − ${rs(c.paid)} diya)</p><form data-form="payout" data-c="${c.id}" class="form"><label>Kitna diya (₹)<input name="amt" inputmode="numeric" value="${st.due}" required></label><div class="fr"><button type="button" data-act="close">Cancel</button><button class="pri">Save</button></div></form>`)}
+  if(a==='delcrew'){const c=C(el.dataset.c);return ask(`${esc(c.name)} ko hatana hai? Events se bhi hat jayenge.`,()=>{S.crew=S.crew.filter(x=>x.id!==c.id);S.bookings.forEach(bk=>bk.events.forEach(e=>e.crew=(e.crew||[]).filter(x=>x!==c.id)))})}
+  if(a==='lmove'){const l=S.leads.find(x=>x.id===el.dataset.l);l.stage=Math.min(3,Math.max(0,l.stage+(+el.dataset.d)))}
+  if(a==='ldel'){const l=S.leads.find(x=>x.id===el.dataset.l);return ask(`${esc(l.name)} ka lead hatana hai?`,()=>{S.leads=S.leads.filter(x=>x.id!==l.id)})}
+  if(a==='lbook'){const l=S.leads.find(x=>x.id===el.dataset.l);const nb={id:uid(),client:l.name,phone:l.phone,city:'',pkg:l.events,total:l.budget,created:T(),notes:'Lead se aaya: '+l.src,stage:0,lock:true,events:[{id:uid(),type:EVT.find(x=>l.events.includes(x))||'Shaadi',date:l.date,time:'18:00',venue:'',crew:[]}],ms:[]};nb.ms=makeMs(nb.total,S.settings.split,l.date,l.date);S.bookings.push(nb);S.leads=S.leads.filter(x=>x.id!==l.id);sel=nb.id;save();location.hash='bookings';render();return}
+  if(a==='export')return modal(`<h2>Backup</h2><textarea id="bk" readonly style="min-height:220px">${esc(JSON.stringify(S))}</textarea><div class="fr"><button data-act="close">Band karo</button><button class="pri" data-act="copy" data-t="bk">Copy</button></div>`);
+  if(a==='import')return modal(`<h2>Backup paste karo</h2><form data-form="import" class="form"><textarea name="json" required style="min-height:220px" placeholder="Yahan backup paste karo"></textarea><div class="fr"><button type="button" data-act="close">Cancel</button><button class="pri">Restore karo</button></div></form>`);
+  if(a==='reset')return ask('Saari bookings, crew aur leads hat jayenge. Pehle backup le lo.',()=>{S={...S,bookings:[],crew:[],leads:[],sample:false,muhurat:S.muhurat};sel=null});
+  if(a==='demo')return ask('Abhi ka data hata ke sample data wapas aayega.',()=>{S=seed();mig();sel=null});
+  if(a==='applyp'){const f=$('[data-form=booking]');f.elements.total.value=el.dataset.v;ph(f);return}
+  if(a==='install'){instApi?.install?.request?.();return}
+  if(a==='instopen'){instApi?.install?.open?.();return}
+  save();render();
+});
+document.addEventListener('change',ev=>{
+  const el=ev.target.closest('[data-chg]');if(!el)return;const b=B(el.dataset.b);
+  if(el.dataset.chg==='assign'&&el.value){const e=b.events.find(x=>x.id===el.dataset.e);e.crew=[...(e.crew||[]),el.value]}
+  if(el.dataset.chg==='lock')b.lock=el.checked;
+  if(el.dataset.chg==='notes'){b.notes=el.value;save();return}
+  save();render();
+});
+document.addEventListener('input',ev=>{const pf=ev.target.form;if(pf&&pf.dataset.form==='booking'){ph(pf);return}if(ev.target.id==='q'){q=ev.target.value;const p=ev.target.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(p,p)}});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape')close()});
+document.addEventListener('submit',ev=>{
+  const f=ev.target.closest('[data-form]');if(!f)return;ev.preventDefault();
+  const d=Object.fromEntries(new FormData(f)),k=f.dataset.form,b=f.dataset.b?B(f.dataset.b):null;
+  if(k==='booking'){
+    if(b){Object.assign(b,{client:d.client.trim(),phone:d.phone.trim(),city:d.city.trim(),pkg:d.pkg.trim(),total:num(d.total)})}
+    else{const nb={id:uid(),client:d.client.trim(),phone:d.phone.trim(),city:d.city.trim(),pkg:d.pkg.trim(),total:num(d.total),created:T(),notes:'',stage:0,lock:true,events:[{id:uid(),type:d.type,date:d.date,time:'18:00',venue:d.venue.trim(),crew:[]}],ms:[]};nb.ms=makeMs(nb.total,d.split,d.date,d.date);S.bookings.push(nb);sel=nb.id;S.sample=S.sample&&true;close();save();if(location.hash!=='#bookings'){location.hash='bookings';return}render();return}
+  }
+  if(k==='event')b.events.push({id:uid(),type:d.type,date:d.date,time:d.time,venue:d.venue.trim(),crew:[]});
+  if(k==='ms')b.ms.push({id:uid(),label:d.label.trim(),amt:num(d.amt),due:d.due,paid:false,paidOn:'',mode:''});
+  if(k==='pay'){const m=b.ms.find(x=>x.id===f.dataset.m);m.paid=true;m.paidOn=d.date;m.mode=d.mode}
+  if(k==='crew')S.crew.push({id:uid(),name:d.name.trim(),role:d.role.trim(),rate:num(d.rate),phone:d.phone.trim(),paid:0});
+  if(k==='payout'){const c=C(f.dataset.c);c.paid=(c.paid||0)+num(d.amt)}
+  if(k==='lead')S.leads.push({id:uid(),name:d.name.trim(),phone:d.phone.trim(),date:d.date||addD(T(),60),events:d.events.trim()||'Shaadi',budget:num(d.budget),src:d.src,stage:0});
+  if(k==='studio'){const{mdates,...rest}=d;Object.assign(S.settings,rest);S.settings.markup=num(rest.markup);S.muhurat=[...new Set(String(mdates).split(/[\s,]+/).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)))].sort();toast('Settings save ho gayi')}
+  if(k==='import'){try{const o=JSON.parse(d.json);if(!o.bookings||!o.settings)throw 0;S=o;mig();sel=null}catch(e){f.insertAdjacentHTML('beforeend','<div class="warn">Yeh backup sahi nahi lag raha.</div>');return}}
+  close();save();render();
+});
+window.addEventListener('hashchange',()=>{if(location.hash!=='#bookings')sel=null;render();scrollTo(0,0)});
+
+let instApi=null;
+async function instBtn(){
+  const box=$('#instb'),side=$('#inst');if(!instApi)return;
+  try{const st=await instApi.install?.state?.();const h=st==='available'?'<button class="sm" data-act="install">Desktop app install karo</button>':st==='installed'?'<button class="sm" data-act="instopen">Desktop app kholo</button>':'';if(box)box.innerHTML=h;if(side)side.innerHTML=h}catch(e){}
+}
+async function cloud(){
+  if(!window.claude?.use)return;
+  try{
+    const [db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
+    if(db&&user){const id=await user.id();if(id){dbRef=db.collection('data/users/'+id).doc('state');
+      const to=setTimeout(()=>{},10000);
+      try{const snap=await dbRef.get();clearTimeout(to);const got=snap&&typeof snap.data==='function'?snap.data():snap;
+        if(got&&got.bookings&&got.settings){S=got;mig();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render()}else push();
+        $('#sync').textContent='Cloud mein saved'}catch(e){clearTimeout(to);$('#sync').textContent='Is browser mein saved'}}}
+  }catch(e){}
+  try{instApi=await window.claude.use('desktop');instBtn()}catch(e){}
+}
+render();cloud();
+}
+</script>
+</body>
+</html>
