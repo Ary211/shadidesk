@@ -75,7 +75,17 @@ function PickerButton({ text, onPress, error, a11y }: { text: string; onPress: (
 }
 
 /** Date input storing local 'YYYY-MM-DD'. Android: native dialog. iOS: compact native picker. */
-export function DateField({ label, value, onChange, error }: { label: string; value: string; onChange: (v: string) => void; error?: string }) {
+export function DateField({
+  label,
+  value,
+  onChange,
+  error,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  error?: string;
+}) {
   const date = isValidYMD(value) ? parseYMD(value) : new Date();
   return (
     <View style={{ gap: 4 }}>
@@ -104,7 +114,17 @@ export function DateField({ label, value, onChange, error }: { label: string; va
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-export function TimeField({ label, value, onChange, error }: { label: string; value: string; onChange: (v: string) => void; error?: string }) {
+export function TimeField({
+  label,
+  value,
+  onChange,
+  error,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  error?: string;
+}) {
   const [h, m] = (value || '18:00').split(':').map(Number);
   const d = new Date();
   d.setHours(h ?? 18, m ?? 0, 0, 0);

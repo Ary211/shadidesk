@@ -13,7 +13,17 @@ export async function upsertBooking(db: SQLiteDatabase, x: Booking): Promise<voi
      ON CONFLICT(id) DO UPDATE SET client=excluded.client, phone=excluded.phone, city=excluded.city,
        package=excluded.package, total=excluded.total, created=excluded.created, notes=excluded.notes,
        stage=excluded.stage, lock=excluded.lock, updated_at=excluded.updated_at, deleted_at=NULL`,
-    x.id, x.client, x.phone, x.city, x.package, x.total, x.created, x.notes, x.stage, x.lock ? 1 : 0, now(),
+    x.id,
+    x.client,
+    x.phone,
+    x.city,
+    x.package,
+    x.total,
+    x.created,
+    x.notes,
+    x.stage,
+    x.lock ? 1 : 0,
+    now(),
   );
 }
 
@@ -38,7 +48,13 @@ export async function upsertEventRow(db: SQLiteDatabase, x: WeddingEvent): Promi
     `INSERT INTO events (id, booking_id, type, date, time, venue, updated_at) VALUES (?,?,?,?,?,?,?)
      ON CONFLICT(id) DO UPDATE SET booking_id=excluded.booking_id, type=excluded.type, date=excluded.date,
        time=excluded.time, venue=excluded.venue, updated_at=excluded.updated_at, deleted_at=NULL`,
-    x.id, x.bookingId, x.type, x.date, x.time, x.venue, now(),
+    x.id,
+    x.bookingId,
+    x.type,
+    x.date,
+    x.time,
+    x.venue,
+    now(),
   );
 }
 
@@ -46,7 +62,9 @@ export async function assignCrew(db: SQLiteDatabase, eventId: string, crewId: st
   await db.runAsync(
     `INSERT INTO event_crew (event_id, crew_id, updated_at) VALUES (?,?,?)
      ON CONFLICT(event_id, crew_id) DO UPDATE SET deleted_at=NULL, updated_at=excluded.updated_at`,
-    eventId, crewId, now(),
+    eventId,
+    crewId,
+    now(),
   );
 }
 
@@ -54,7 +72,10 @@ export async function unassignCrew(db: SQLiteDatabase, eventId: string, crewId: 
   const t = now();
   await db.runAsync(
     'UPDATE event_crew SET deleted_at = ?, updated_at = ? WHERE event_id = ? AND crew_id = ? AND deleted_at IS NULL',
-    t, t, eventId, crewId,
+    t,
+    t,
+    eventId,
+    crewId,
   );
 }
 
@@ -64,7 +85,15 @@ export async function upsertMilestone(db: SQLiteDatabase, x: Milestone): Promise
      ON CONFLICT(id) DO UPDATE SET booking_id=excluded.booking_id, label=excluded.label, amount=excluded.amount,
        due=excluded.due, paid=excluded.paid, paid_on=excluded.paid_on, mode=excluded.mode,
        updated_at=excluded.updated_at, deleted_at=NULL`,
-    x.id, x.bookingId, x.label, x.amount, x.due, x.paid ? 1 : 0, x.paidOn, x.mode, now(),
+    x.id,
+    x.bookingId,
+    x.label,
+    x.amount,
+    x.due,
+    x.paid ? 1 : 0,
+    x.paidOn,
+    x.mode,
+    now(),
   );
 }
 
@@ -73,14 +102,24 @@ export async function upsertCrew(db: SQLiteDatabase, x: Crew): Promise<void> {
     `INSERT INTO crew (id, name, role, rate_per_event, phone, updated_at) VALUES (?,?,?,?,?,?)
      ON CONFLICT(id) DO UPDATE SET name=excluded.name, role=excluded.role, rate_per_event=excluded.rate_per_event,
        phone=excluded.phone, updated_at=excluded.updated_at, deleted_at=NULL`,
-    x.id, x.name, x.role, x.rate, x.phone, now(),
+    x.id,
+    x.name,
+    x.role,
+    x.rate,
+    x.phone,
+    now(),
   );
 }
 
 export async function insertPayout(db: SQLiteDatabase, x: CrewPayout): Promise<void> {
   await db.runAsync(
     `INSERT INTO crew_payouts (id, crew_id, booking_id, amount, date, updated_at) VALUES (?,?,?,?,?,?)`,
-    x.id, x.crewId, x.bookingId, x.amount, x.date, now(),
+    x.id,
+    x.crewId,
+    x.bookingId,
+    x.amount,
+    x.date,
+    now(),
   );
 }
 
@@ -91,7 +130,16 @@ export async function upsertLead(db: SQLiteDatabase, x: Lead): Promise<void> {
      ON CONFLICT(id) DO UPDATE SET name=excluded.name, phone=excluded.phone, date=excluded.date,
        events_text=excluded.events_text, budget=excluded.budget, source=excluded.source, stage=excluded.stage,
        converted_booking_id=excluded.converted_booking_id, updated_at=excluded.updated_at, deleted_at=NULL`,
-    x.id, x.name, x.phone, x.date, x.events, x.budget, x.source, x.stage, x.convertedBookingId, now(),
+    x.id,
+    x.name,
+    x.phone,
+    x.date,
+    x.events,
+    x.budget,
+    x.source,
+    x.stage,
+    x.convertedBookingId,
+    now(),
   );
 }
 
@@ -118,7 +166,9 @@ export async function deleteBooking(db: SQLiteDatabase, bookingId: string): Prom
     await db.runAsync(
       `UPDATE event_crew SET deleted_at = ?, updated_at = ?
        WHERE deleted_at IS NULL AND event_id IN (SELECT id FROM events WHERE booking_id = ?)`,
-      t, t, bookingId,
+      t,
+      t,
+      bookingId,
     );
     await db.runAsync('UPDATE events SET deleted_at = ?, updated_at = ? WHERE booking_id = ? AND deleted_at IS NULL', t, t, bookingId);
     await db.runAsync('UPDATE milestones SET deleted_at = ?, updated_at = ? WHERE booking_id = ? AND deleted_at IS NULL', t, t, bookingId);

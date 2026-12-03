@@ -40,5 +40,9 @@ export function fillTemplate(tmpl: string, vars: Record<string, string | number>
 
 /** First word of the client name: 'Ananya Mehra & Kabir' -> 'Ananya'. */
 export function firstName(name: string): string {
-  return String(name ?? '').trim().split(/\s+/)[0] ?? '';
+  return (
+    String(name ?? '')
+      .trim()
+      .split(/\s+/)[0] ?? ''
+  );
 }

@@ -8,7 +8,11 @@ export async function openWhatsApp(phone: string, text?: string): Promise<void> 
   try {
     await Linking.openURL(waLink(phone, text));
   } catch {
-    showDialog({ title: 'WhatsApp nahi khula', message: 'Phone mein WhatsApp install hai? Message copy kar diya hai, khud paste kar lo.', buttons: [{ label: 'Theek hai', kind: 'primary' }] });
+    showDialog({
+      title: 'WhatsApp nahi khula',
+      message: 'Phone mein WhatsApp install hai? Message copy kar diya hai, khud paste kar lo.',
+      buttons: [{ label: 'Theek hai', kind: 'primary' }],
+    });
     if (text) await Clipboard.setStringAsync(text).catch(() => undefined);
   }
 }

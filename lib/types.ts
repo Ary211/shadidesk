@@ -6,27 +6,11 @@
 
 export type YMD = string;
 
-export const EVENT_TYPES = [
-  'Roka',
-  'Engagement',
-  'Haldi',
-  'Mehendi',
-  'Sangeet',
-  'Shaadi',
-  'Reception',
-  'Pre-wedding',
-] as const;
+export const EVENT_TYPES = ['Roka', 'Engagement', 'Haldi', 'Mehendi', 'Sangeet', 'Shaadi', 'Reception', 'Pre-wedding'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 /** Delivery stages, index = booking.stage (0-5). */
-export const STAGES = [
-  'Shoot ho gaya',
-  'Editing',
-  'Client selection',
-  'Album design',
-  'Album print',
-  'Delivered',
-] as const;
+export const STAGES = ['Shoot ho gaya', 'Editing', 'Client selection', 'Album design', 'Album print', 'Delivered'] as const;
 export const STAGE_ALBUM_PRINT = 4;
 export const STAGE_DELIVERED = 5;
 

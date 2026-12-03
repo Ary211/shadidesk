@@ -25,8 +25,7 @@ export function makeMilestones(
     const isLast = i === n - 1;
     const amount = isLast ? total - used : Math.round((total * p) / 100);
     used += amount;
-    const label =
-      n === 1 ? 'Poori payment' : i === 0 ? `Advance (${p}%)` : isLast ? `Delivery pe (${p}%)` : `Shaadi se pehle (${p}%)`;
+    const label = n === 1 ? 'Poori payment' : i === 0 ? `Advance (${p}%)` : isLast ? `Delivery pe (${p}%)` : `Shaadi se pehle (${p}%)`;
     const due = i === 0 ? today : isLast ? addDays(lastEvent, 30) : addDays(firstEvent, -7);
     return { id: newId(), bookingId, label, amount, due, paid: false, paidOn: '', mode: '' };
   });

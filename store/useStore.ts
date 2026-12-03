@@ -67,7 +67,9 @@ export const useStore = create<State>((set, get) => ({
       return true;
     } catch (e) {
       Alert.alert('Save nahi hua', e instanceof Error ? e.message : String(e));
-      await get().reload().catch(() => undefined);
+      await get()
+        .reload()
+        .catch(() => undefined);
       return false;
     }
   },

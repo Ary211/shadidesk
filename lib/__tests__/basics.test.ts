@@ -106,16 +106,12 @@ describe('phone + whatsapp', () => {
   });
 
   test('waLink encodes text', () => {
-    expect(waLink('9810011223', 'Namaste ji & ₹500')).toBe(
-      'https://wa.me/919810011223?text=' + encodeURIComponent('Namaste ji & ₹500'),
-    );
+    expect(waLink('9810011223', 'Namaste ji & ₹500')).toBe('https://wa.me/919810011223?text=' + encodeURIComponent('Namaste ji & ₹500'));
     expect(waLink('9810011223')).toBe('https://wa.me/919810011223');
   });
 
   test('fillTemplate keeps unknown placeholders', () => {
-    expect(fillTemplate('Hi {client}, {amount} due. {oops}', { client: 'Ananya', amount: '₹500' })).toBe(
-      'Hi Ananya, ₹500 due. {oops}',
-    );
+    expect(fillTemplate('Hi {client}, {amount} due. {oops}', { client: 'Ananya', amount: '₹500' })).toBe('Hi Ananya, ₹500 due. {oops}');
     expect(fillTemplate('{a}{a}', { a: 1 })).toBe('11');
     expect(fillTemplate('', { a: 1 })).toBe('');
   });

@@ -24,9 +24,7 @@ export function msOf(data: Pick<Data, 'milestones'>, bookingId: string): Milesto
 }
 
 export function eventsOf(data: Pick<Data, 'events'>, bookingId: string): WeddingEvent[] {
-  return data.events
-    .filter((e) => e.bookingId === bookingId)
-    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  return data.events.filter((e) => e.bookingId === bookingId).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 }
 
 /** Sum of paid milestones ("Aa gaya"). */

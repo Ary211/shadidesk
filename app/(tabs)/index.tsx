@@ -64,7 +64,11 @@ export default function Aaj() {
           {rs(v.s.baaki)}
         </Title>
         <Txt w="semibold">
-          {v.s.overdue > 0 ? <Txt w="semibold" color={c.red}>{rs(v.s.overdue)} overdue hai · </Txt> : null}
+          {v.s.overdue > 0 ? (
+            <Txt w="semibold" color={c.red}>
+              {rs(v.s.overdue)} overdue hai ·{' '}
+            </Txt>
+          ) : null}
           {rs(v.s.collected)} aa chuka, total {rs(v.s.total)}
         </Txt>
         <MoneyBar s={v.s} />
@@ -83,7 +87,17 @@ export default function Aaj() {
         ) : (
           <View>
             {dueList.map(({ booking: b, milestone: m }, i) => (
-              <Row key={m.id} last={i === dueList.length - 1} onPress={() => openBooking(b.id)}>
+              <Row
+                key={m.id}
+                last={i === dueList.length - 1}
+                onPress={() => openBooking(b.id)}
+                actions={
+                  <>
+                    <Btn small kind="whatsapp" label="WhatsApp" onPress={() => sendReminder(b, m)} />
+                    <Btn small label="Paid" onPress={() => setPay({ b, m })} />
+                  </>
+                }
+              >
                 <Txt w="bold">{b.client}</Txt>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
                   <Txt size={14} muted>
@@ -93,10 +107,6 @@ export default function Aaj() {
                     {rs(m.amount)}
                   </Txt>
                   <MsChip m={m} today={today} />
-                </View>
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-                  <Btn small kind="whatsapp" label="WhatsApp" onPress={() => sendReminder(b, m)} />
-                  <Btn small label="Paid" onPress={() => setPay({ b, m })} />
                 </View>
               </Row>
             ))}
@@ -115,14 +125,18 @@ export default function Aaj() {
         <Banner>
           Crew clash:{' '}
           {v.cl
-            .map((x) => `${crewName(x.crewId)} ek hi din (${fmtShort(x.date)}) ${x.items.length} jagah: ${x.items.map((i) => firstName(i.booking.client)).join(' aur ')}`)
+            .map(
+              (x) =>
+                `${crewName(x.crewId)} ek hi din (${fmtShort(x.date)}) ${x.items.length} jagah: ${x.items.map((i) => firstName(i.booking.client)).join(' aur ')}`,
+            )
             .join('; ')}
           . Crew tab mein badlo.
         </Banner>
       ) : null}
       {v.locked.length ? (
         <Banner>
-          Album ready hai par paisa baaki: {v.locked.map((x) => `${firstName(x.booking.client)} (${rs(x.baaki)})`).join(', ')}. Delivery lock lagi hai.
+          Album ready hai par paisa baaki: {v.locked.map((x) => `${firstName(x.booking.client)} (${rs(x.baaki)})`).join(', ')}. Delivery
+          lock lagi hai.
         </Banner>
       ) : null}
 
@@ -149,7 +163,11 @@ export default function Aaj() {
                   </View>
                   <Txt size={14} muted>
                     {[e.venue, 'Crew: ' + (e.crew.map((x) => crewName(x).split(' ')[0]).join(', ') || '')].filter(Boolean).join(' · ')}
-                    {e.crew.length === 0 ? <Txt size={14} color={c.red}>koi assign nahi</Txt> : null}
+                    {e.crew.length === 0 ? (
+                      <Txt size={14} color={c.red}>
+                        koi assign nahi
+                      </Txt>
+                    ) : null}
                   </Txt>
                 </View>
               </View>
@@ -172,7 +190,11 @@ export default function Aaj() {
                       {fmtShort(d)} <Txt muted>{fmtWeekday(d)}</Txt>
                     </Txt>
                     <Txt size={14} muted>
-                      {p.ev} event · <Txt size={14} color={p.free ? c.mut : c.red}>{p.free}/{p.totalCrew} crew free</Txt> · {p.leads} leads
+                      {p.ev} event ·{' '}
+                      <Txt size={14} color={p.free ? c.mut : c.red}>
+                        {p.free}/{p.totalCrew} crew free
+                      </Txt>{' '}
+                      · {p.leads} leads
                     </Txt>
                   </View>
                   <Chip tone="gold" label={`+${p.markup}%`} />
@@ -180,14 +202,16 @@ export default function Aaj() {
               </Row>
             ))}
             <Note>
-              Muhurat dates pe har koi shaadi karna chahta hai aur har photographer busy hota hai. In dates ki inquiry pe quote {data.settings.markup}% zyada
-              rakho; agar us din pehle se event hai toh +10% aur. Dates Studio tab mein badal sakte ho.
+              Muhurat dates pe har koi shaadi karna chahta hai aur har photographer busy hota hai. In dates ki inquiry pe quote{' '}
+              {data.settings.markup}% zyada rakho; agar us din pehle se event hai toh +10% aur. Dates Studio tab mein badal sakte ho.
             </Note>
           </>
         )}
       </Card>
 
-      {data.settings.isSample ? <Note>Yeh sample data hai taaki app chalta hua dikhe. Studio tab se reset karke apna data daalo.</Note> : null}
+      {data.settings.isSample ? (
+        <Note>Yeh sample data hai taaki app chalta hua dikhe. Studio tab se reset karke apna data daalo.</Note>
+      ) : null}
 
       <BookingForm visible={newOpen} onClose={() => setNewOpen(false)} onSaved={openBooking} />
       <PaySheet target={pay} onClose={() => setPay(null)} />

@@ -58,7 +58,10 @@ describe('db', () => {
     const raw = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) n FROM bookings WHERE deleted_at IS NOT NULL');
     expect(raw?.n).toBe(6);
 
-    await replaceAll(db, buildSampleData(TODAY, () => 'x' + Math.random().toString(36).slice(2)));
+    await replaceAll(
+      db,
+      buildSampleData(TODAY, () => 'x' + Math.random().toString(36).slice(2)),
+    );
     expect((await loadAll(db))!.bookings).toHaveLength(6);
   });
 

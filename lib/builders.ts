@@ -123,9 +123,7 @@ export function leadToBooking(
     stage: 0,
     lock: true,
   };
-  const events: WeddingEvent[] = [
-    { id: newId(), bookingId: id, type: guessEventType(l.events), date, time: '18:00', venue: '', crew: [] },
-  ];
+  const events: WeddingEvent[] = [{ id: newId(), bookingId: id, type: guessEventType(l.events), date, time: '18:00', venue: '', crew: [] }];
   const milestones = total > 0 ? makeMilestones(total, split, date, date, today, id, newId) : [];
   return { booking, events, milestones, lead: { ...l, stage: 2, convertedBookingId: id } };
 }
@@ -156,7 +154,12 @@ export function validateCrew(i: { name: string; role: string; rate: string; phon
   return e;
 }
 
-export function validateLead(i: { name: string; phone: string; date: string; budget: string }): Errors<'name' | 'phone' | 'date' | 'budget'> {
+export function validateLead(i: {
+  name: string;
+  phone: string;
+  date: string;
+  budget: string;
+}): Errors<'name' | 'phone' | 'date' | 'budget'> {
   const e: Errors<'name' | 'phone' | 'date' | 'budget'> = {};
   if (!i.name.trim()) e.name = 'Naam daalo';
   if (!normalizeIndianMobile(i.phone)) e.phone = '10 digit mobile number daalo';

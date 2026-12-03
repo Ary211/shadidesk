@@ -3,29 +3,48 @@
  * so it always looks alive: some payments overdue, a crew clash, a locked album, etc.
  */
 import { addDays } from './dates';
-import type {
-  Booking,
-  Crew,
-  CrewPayout,
-  Data,
-  EventType,
-  IdGen,
-  Lead,
-  Milestone,
-  PaymentMode,
-  Settings,
-  WeddingEvent,
-  YMD,
-} from './types';
+import type { Booking, Crew, CrewPayout, Data, EventType, IdGen, Lead, Milestone, PaymentMode, Settings, WeddingEvent, YMD } from './types';
 
 /** Muhurat dates from the prototype (North India list — users should check with their pandit/panchang). */
 export const DEFAULT_MUHURAT: YMD[] = [
-  '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-11', '2026-12-12',
-  '2027-01-15', '2027-01-18', '2027-01-19', '2027-01-20', '2027-01-24', '2027-01-26', '2027-01-27',
-  '2027-01-30', '2027-01-31', '2027-02-02', '2027-02-10', '2027-02-12', '2027-02-15', '2027-02-16',
-  '2027-02-20', '2027-02-21', '2027-02-27', '2027-02-28', '2027-03-01', '2027-03-02', '2027-03-10',
-  '2027-03-11', '2027-03-12', '2027-03-14', '2027-12-02', '2027-12-07', '2027-12-08', '2027-12-09',
-  '2027-12-12', '2027-12-13', '2027-12-14',
+  '2026-12-02',
+  '2026-12-03',
+  '2026-12-04',
+  '2026-12-05',
+  '2026-12-06',
+  '2026-12-11',
+  '2026-12-12',
+  '2027-01-15',
+  '2027-01-18',
+  '2027-01-19',
+  '2027-01-20',
+  '2027-01-24',
+  '2027-01-26',
+  '2027-01-27',
+  '2027-01-30',
+  '2027-01-31',
+  '2027-02-02',
+  '2027-02-10',
+  '2027-02-12',
+  '2027-02-15',
+  '2027-02-16',
+  '2027-02-20',
+  '2027-02-21',
+  '2027-02-27',
+  '2027-02-28',
+  '2027-03-01',
+  '2027-03-02',
+  '2027-03-10',
+  '2027-03-11',
+  '2027-03-12',
+  '2027-03-14',
+  '2027-12-02',
+  '2027-12-07',
+  '2027-12-08',
+  '2027-12-09',
+  '2027-12-12',
+  '2027-12-13',
+  '2027-12-14',
 ];
 
 export const DEFAULT_REMINDER_TEMPLATE =
@@ -73,11 +92,7 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
 
   type Ev = [EventType, number, string, string, number[]];
   type Ms = [string, number, number, number?, PaymentMode?];
-  const add = (
-    b: Omit<Booking, 'id' | 'created'> & { createdDay: number },
-    evs: Ev[],
-    mss: Ms[],
-  ): string => {
+  const add = (b: Omit<Booking, 'id' | 'created'> & { createdDay: number }, evs: Ev[], mss: Ms[]): string => {
     const id = newId();
     const { createdDay, ...rest } = b;
     bookings.push({ id, created: d(createdDay), ...rest });
@@ -101,7 +116,17 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
   };
 
   add(
-    { client: 'Ananya Mehra & Kabir Kapoor', phone: '9810011223', city: 'Chandigarh', package: 'Gold: 4 din, 2 album, film', total: 320000, createdDay: -60, notes: 'Sangeet pe drone chahiye. Dulhan ki side se contact: Mrs. Mehra.', stage: 0, lock: true },
+    {
+      client: 'Ananya Mehra & Kabir Kapoor',
+      phone: '9810011223',
+      city: 'Chandigarh',
+      package: 'Gold: 4 din, 2 album, film',
+      total: 320000,
+      createdDay: -60,
+      notes: 'Sangeet pe drone chahiye. Dulhan ki side se contact: Mrs. Mehra.',
+      stage: 0,
+      lock: true,
+    },
     [
       ['Haldi', 6, '10:00', 'Mehra residence, Sector 8', [4]],
       ['Sangeet', 7, '19:00', 'Hotel Mountview', [1, 2, 3]],
@@ -115,7 +140,17 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
     ],
   );
   const b2 = add(
-    { client: 'Harpreet & Jaskaran Gill', phone: '9814022334', city: 'Mohali', package: 'Silver: 2 din, 1 album', total: 185000, createdDay: -90, notes: 'Album mein family photos zyada chahiye.', stage: 2, lock: true },
+    {
+      client: 'Harpreet & Jaskaran Gill',
+      phone: '9814022334',
+      city: 'Mohali',
+      package: 'Silver: 2 din, 1 album',
+      total: 185000,
+      createdDay: -90,
+      notes: 'Album mein family photos zyada chahiye.',
+      stage: 2,
+      lock: true,
+    },
     [
       ['Roka', -20, '12:00', 'Gill farmhouse', [4]],
       ['Shaadi', -12, '11:00', 'Gurdwara Sahib, Phase 3B2', [1, 2, 4]],
@@ -127,7 +162,17 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
     ],
   );
   add(
-    { client: 'Sneha Reddy & Arjun Rao', phone: '9849033445', city: 'Hyderabad', package: 'Destination: 2 din, film, album', total: 260000, createdDay: -30, notes: 'Travel aur stay client ki taraf se.', stage: 0, lock: true },
+    {
+      client: 'Sneha Reddy & Arjun Rao',
+      phone: '9849033445',
+      city: 'Hyderabad',
+      package: 'Destination: 2 din, film, album',
+      total: 260000,
+      createdDay: -30,
+      notes: 'Travel aur stay client ki taraf se.',
+      stage: 0,
+      lock: true,
+    },
     [
       ['Mehendi', 20, '16:00', 'Taj Falaknuma', [1]],
       ['Shaadi', 21, '07:00', 'Taj Falaknuma', [1, 2, 3]],
@@ -139,7 +184,17 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
     ],
   );
   add(
-    { client: 'Riya Arora & Dev Malhotra', phone: '9876044556', city: 'Kasauli', package: 'Pre-wedding shoot', total: 45000, createdDay: -14, notes: '', stage: 0, lock: false },
+    {
+      client: 'Riya Arora & Dev Malhotra',
+      phone: '9876044556',
+      city: 'Kasauli',
+      package: 'Pre-wedding shoot',
+      total: 45000,
+      createdDay: -14,
+      notes: '',
+      stage: 0,
+      lock: false,
+    },
     [['Pre-wedding', 3, '06:30', 'Kasauli hills', [1, 3]]],
     [
       ['Advance (50%)', 22500, -14, -14, 'UPI'],
@@ -147,7 +202,17 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
     ],
   );
   add(
-    { client: 'Manpreet & Gurleen Sandhu', phone: '9815055667', city: 'Zirakpur', package: 'Silver: 1 din, 1 album', total: 140000, createdDay: -45, notes: 'Same din Mehra shaadi hai, crew dekhna.', stage: 0, lock: true },
+    {
+      client: 'Manpreet & Gurleen Sandhu',
+      phone: '9815055667',
+      city: 'Zirakpur',
+      package: 'Silver: 1 din, 1 album',
+      total: 140000,
+      createdDay: -45,
+      notes: 'Same din Mehra shaadi hai, crew dekhna.',
+      stage: 0,
+      lock: true,
+    },
     [['Shaadi', 8, '12:00', 'Royal Palace, Zirakpur', [1, 5]]],
     [
       ['Advance (30%)', 42000, -45, -44, 'UPI'],
@@ -156,7 +221,17 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
     ],
   );
   add(
-    { client: 'Pooja & Nikhil Bansal', phone: '9872066778', city: 'Panchkula', package: 'Gold: 3 din, 2 album, film', total: 275000, createdDay: -120, notes: 'Album lab se aa gaya, delivery baaki.', stage: 4, lock: true },
+    {
+      client: 'Pooja & Nikhil Bansal',
+      phone: '9872066778',
+      city: 'Panchkula',
+      package: 'Gold: 3 din, 2 album, film',
+      total: 275000,
+      createdDay: -120,
+      notes: 'Album lab se aa gaya, delivery baaki.',
+      stage: 4,
+      lock: true,
+    },
     [
       ['Mehendi', -41, '15:00', 'Bansal residence', [1, 4]],
       ['Shaadi', -40, '19:00', 'Hotel Shivalikview', [1, 2, 4]],

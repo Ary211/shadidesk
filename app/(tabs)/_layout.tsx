@@ -65,7 +65,9 @@ export default function TabsLayout() {
             title: t.title,
             headerTitle: t.name === 'index' ? 'ShaadiDesk' : t.title,
             tabBarBadge: badges[t.name],
-            tabBarIcon: ({ color, size }) => <Ionicons name={t.icon} color={typeof color === 'string' ? color : undefined} size={size - 2} />,
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name={t.icon} color={typeof color === 'string' ? color : undefined} size={size - 2} />
+            ),
           }}
         />
       ))}

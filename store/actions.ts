@@ -40,7 +40,16 @@ export const unassignCrew = (eventId: string, crewId: string) => run((db) => M.u
 
 export const addMilestone = (bookingId: string, m: { label: string; amount: number; due: YMD }) =>
   run((db) =>
-    M.upsertMilestone(db, { id: newId(), bookingId, label: m.label.trim(), amount: m.amount, due: m.due, paid: false, paidOn: '', mode: '' }),
+    M.upsertMilestone(db, {
+      id: newId(),
+      bookingId,
+      label: m.label.trim(),
+      amount: m.amount,
+      due: m.due,
+      paid: false,
+      paidOn: '',
+      mode: '',
+    }),
   );
 
 export const deleteMilestone = (id: string) => run((db) => M.softDelete(db, 'milestones', id));

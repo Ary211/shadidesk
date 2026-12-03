@@ -43,21 +43,48 @@ export function openBooking(id: string) {
   router.push({ pathname: '/booking/[id]', params: { id } });
 }
 
-/** A tappable list row with title, subtitle area and right-side content. */
-export function Row({ children, onPress, right, last }: { children: React.ReactNode; onPress?: () => void; right?: React.ReactNode; last?: boolean }) {
+/**
+ * A list row. `onPress` makes the text area tappable; `actions` (buttons) sit below it,
+ * outside the tappable area, so a button tap never doubles as a row tap.
+ */
+export function Row({
+  children,
+  onPress,
+  right,
+  actions,
+  last,
+  a11y,
+}: {
+  children: React.ReactNode;
+  onPress?: () => void;
+  right?: React.ReactNode;
+  actions?: React.ReactNode;
+  last?: boolean;
+  a11y?: string;
+}) {
   const { c } = useTheme();
-  const body = (
-    <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 12, borderBottomWidth: last ? 0 : 1, borderBottomColor: c.line }}>
+  const main = (
+    <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
       <View style={{ flex: 1, gap: 3 }}>{children}</View>
       {right}
     </View>
   );
-  return onPress ? (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-      {body}
-    </Pressable>
-  ) : (
-    body
+  return (
+    <View style={{ paddingVertical: 12, borderBottomWidth: last ? 0 : 1, borderBottomColor: c.line, gap: 8 }}>
+      {onPress ? (
+        <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={a11y}
+          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, minHeight: 44, justifyContent: 'center' })}
+        >
+          {main}
+        </Pressable>
+      ) : (
+        main
+      )}
+      {actions ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{actions}</View> : null}
+    </View>
   );
 }
 

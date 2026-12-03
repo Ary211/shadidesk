@@ -16,7 +16,17 @@ import { buildSampleData } from '../sample';
 import type { Lead } from '../types';
 import { booking, data, ev, idGen, ms, TODAY } from './helpers';
 
-const okInput = { client: ' Simran & Aditya ', phone: '+91 98765 43210', city: 'Delhi', pkg: 'Gold', total: '1,50,000', type: 'Shaadi' as const, date: '2027-01-20', venue: ' Taj ', split: '30-40-30' as const };
+const okInput = {
+  client: ' Simran & Aditya ',
+  phone: '+91 98765 43210',
+  city: 'Delhi',
+  pkg: 'Gold',
+  total: '1,50,000',
+  type: 'Shaadi' as const,
+  date: '2027-01-20',
+  venue: ' Taj ',
+  split: '30-40-30' as const,
+};
 
 describe('booking form', () => {
   test('valid input has no errors', () => {
@@ -35,19 +45,44 @@ describe('booking form', () => {
   });
   test('newBookingRecords trims, normalises phone, creates event + milestones summing to total', () => {
     const r = newBookingRecords(okInput, TODAY, idGen());
-    expect(r.booking).toMatchObject({ client: 'Simran & Aditya', phone: '9876543210', total: 150000, created: TODAY, stage: 0, lock: true });
-    expect(r.events).toEqual([expect.objectContaining({ type: 'Shaadi', date: '2027-01-20', venue: 'Taj', bookingId: r.booking.id, crew: [] })]);
+    expect(r.booking).toMatchObject({
+      client: 'Simran & Aditya',
+      phone: '9876543210',
+      total: 150000,
+      created: TODAY,
+      stage: 0,
+      lock: true,
+    });
+    expect(r.events).toEqual([
+      expect.objectContaining({ type: 'Shaadi', date: '2027-01-20', venue: 'Taj', bookingId: r.booking.id, crew: [] }),
+    ]);
     expect(r.milestones.map((m) => m.amount)).toEqual([45000, 60000, 45000]);
     expect(r.milestones[1]!.due).toBe('2027-01-13');
   });
   test('editedBooking keeps id, stage, notes', () => {
     const b = booking({ stage: 3, notes: 'x' });
-    expect(editedBooking(b, { ...okInput, total: '200000' })).toMatchObject({ id: 'b1', stage: 3, notes: 'x', total: 200000, client: 'Simran & Aditya' });
+    expect(editedBooking(b, { ...okInput, total: '200000' })).toMatchObject({
+      id: 'b1',
+      stage: 3,
+      notes: 'x',
+      total: 200000,
+      client: 'Simran & Aditya',
+    });
   });
 });
 
 describe('lead conversion', () => {
-  const lead: Lead = { id: 'l1', name: 'Tanvi Bhatia', phone: '9888011122', date: '2027-01-15', events: 'Haldi, Shaadi', budget: 150000, source: 'Instagram', stage: 2, convertedBookingId: null };
+  const lead: Lead = {
+    id: 'l1',
+    name: 'Tanvi Bhatia',
+    phone: '9888011122',
+    date: '2027-01-15',
+    events: 'Haldi, Shaadi',
+    budget: 150000,
+    source: 'Instagram',
+    stage: 2,
+    convertedBookingId: null,
+  };
   test('guessEventType', () => {
     expect(guessEventType('Haldi, Shaadi')).toBe('Haldi');
     expect(guessEventType('sangeet + reception')).toBe('Sangeet');
@@ -89,7 +124,11 @@ describe('small validators', () => {
 describe('messages', () => {
   const s = buildSampleData(TODAY, idGen()).settings;
   test('reminder', () => {
-    const t = reminderText(s, booking({ client: 'Ananya Mehra & Kabir' }), ms({ label: 'Advance (30%)', amount: 96000, due: '2026-12-04' }));
+    const t = reminderText(
+      s,
+      booking({ client: 'Ananya Mehra & Kabir' }),
+      ms({ label: 'Advance (30%)', amount: 96000, due: '2026-12-04' }),
+    );
     expect(t).toContain('Namaste Ananya ji');
     expect(t).toContain('₹96,000');
     expect(t).toContain('4 Dec');
@@ -97,7 +136,17 @@ describe('messages', () => {
     expect(t).not.toMatch(/\{\w+\}/);
   });
   test('quote', () => {
-    const t = quoteText(s, { id: 'l', name: 'Karan Sethi', phone: '', date: '2027-01-27', events: 'Sangeet, Shaadi', budget: 250000, source: '', stage: 0, convertedBookingId: null });
+    const t = quoteText(s, {
+      id: 'l',
+      name: 'Karan Sethi',
+      phone: '',
+      date: '2027-01-27',
+      events: 'Sangeet, Shaadi',
+      budget: 250000,
+      source: '',
+      stage: 0,
+      convertedBookingId: null,
+    });
     expect(t).toContain('Namaste Karan ji');
     expect(t).toContain('₹2,50,000');
     expect(t).toContain('27 Jan');

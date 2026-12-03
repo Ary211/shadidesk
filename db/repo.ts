@@ -119,7 +119,16 @@ export async function saveSettings(db: SQLiteDatabase, st: Settings): Promise<vo
      ON CONFLICT(id) DO UPDATE SET studio=excluded.studio, owner=excluded.owner, phone=excluded.phone, upi=excluded.upi,
        split=excluded.split, markup=excluded.markup, reminder_template=excluded.reminder_template,
        quote_template=excluded.quote_template, is_sample=excluded.is_sample, updated_at=excluded.updated_at`,
-    st.studio, st.owner, st.phone, st.upi, st.split, st.markup, st.reminderTemplate, st.quoteTemplate, st.isSample ? 1 : 0, now(),
+    st.studio,
+    st.owner,
+    st.phone,
+    st.upi,
+    st.split,
+    st.markup,
+    st.reminderTemplate,
+    st.quoteTemplate,
+    st.isSample ? 1 : 0,
+    now(),
   );
 }
 
@@ -129,7 +138,8 @@ async function writeMuhurat(db: SQLiteDatabase, dates: string[], t: string): Pro
     await db.runAsync(
       `INSERT INTO muhurat_dates (date, updated_at, deleted_at) VALUES (?, ?, NULL)
        ON CONFLICT(date) DO UPDATE SET deleted_at = NULL, updated_at = excluded.updated_at`,
-      d, t,
+      d,
+      t,
     );
   }
 }
@@ -158,46 +168,94 @@ export async function replaceAll(db: SQLiteDatabase, data: Data, opts: { keepMuh
       await db.runAsync(
         `INSERT INTO bookings (id, client, phone, city, package, total, created, notes, stage, lock, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)
          ON CONFLICT(id) DO UPDATE SET client=excluded.client, phone=excluded.phone, city=excluded.city, package=excluded.package, total=excluded.total, created=excluded.created, notes=excluded.notes, stage=excluded.stage, lock=excluded.lock, updated_at=excluded.updated_at, deleted_at=NULL`,
-        x.id, x.client, x.phone, x.city, x.package, x.total, x.created, x.notes, x.stage, x.lock ? 1 : 0, t,
+        x.id,
+        x.client,
+        x.phone,
+        x.city,
+        x.package,
+        x.total,
+        x.created,
+        x.notes,
+        x.stage,
+        x.lock ? 1 : 0,
+        t,
       );
     }
     for (const x of data.crew) {
       await db.runAsync(
         `INSERT INTO crew (id, name, role, rate_per_event, phone, updated_at) VALUES (?,?,?,?,?,?)
          ON CONFLICT(id) DO UPDATE SET name=excluded.name, role=excluded.role, rate_per_event=excluded.rate_per_event, phone=excluded.phone, updated_at=excluded.updated_at, deleted_at=NULL`,
-        x.id, x.name, x.role, x.rate, x.phone, t,
+        x.id,
+        x.name,
+        x.role,
+        x.rate,
+        x.phone,
+        t,
       );
     }
     for (const x of data.events) {
       await db.runAsync(
         `INSERT INTO events (id, booking_id, type, date, time, venue, updated_at) VALUES (?,?,?,?,?,?,?)
          ON CONFLICT(id) DO UPDATE SET booking_id=excluded.booking_id, type=excluded.type, date=excluded.date, time=excluded.time, venue=excluded.venue, updated_at=excluded.updated_at, deleted_at=NULL`,
-        x.id, x.bookingId, x.type, x.date, x.time, x.venue, t,
+        x.id,
+        x.bookingId,
+        x.type,
+        x.date,
+        x.time,
+        x.venue,
+        t,
       );
       for (const c of new Set(x.crew)) {
-        await db.runAsync(`INSERT INTO event_crew (event_id, crew_id, updated_at) VALUES (?,?,?)
-         ON CONFLICT(event_id, crew_id) DO UPDATE SET updated_at=excluded.updated_at, deleted_at=NULL`, x.id, c, t);
+        await db.runAsync(
+          `INSERT INTO event_crew (event_id, crew_id, updated_at) VALUES (?,?,?)
+         ON CONFLICT(event_id, crew_id) DO UPDATE SET updated_at=excluded.updated_at, deleted_at=NULL`,
+          x.id,
+          c,
+          t,
+        );
       }
     }
     for (const x of data.milestones) {
       await db.runAsync(
         `INSERT INTO milestones (id, booking_id, label, amount, due, paid, paid_on, mode, updated_at) VALUES (?,?,?,?,?,?,?,?,?)
          ON CONFLICT(id) DO UPDATE SET booking_id=excluded.booking_id, label=excluded.label, amount=excluded.amount, due=excluded.due, paid=excluded.paid, paid_on=excluded.paid_on, mode=excluded.mode, updated_at=excluded.updated_at, deleted_at=NULL`,
-        x.id, x.bookingId, x.label, x.amount, x.due, x.paid ? 1 : 0, x.paidOn, x.mode, t,
+        x.id,
+        x.bookingId,
+        x.label,
+        x.amount,
+        x.due,
+        x.paid ? 1 : 0,
+        x.paidOn,
+        x.mode,
+        t,
       );
     }
     for (const x of data.payouts) {
       await db.runAsync(
         `INSERT INTO crew_payouts (id, crew_id, booking_id, amount, date, updated_at) VALUES (?,?,?,?,?,?)
          ON CONFLICT(id) DO UPDATE SET crew_id=excluded.crew_id, booking_id=excluded.booking_id, amount=excluded.amount, date=excluded.date, updated_at=excluded.updated_at, deleted_at=NULL`,
-        x.id, x.crewId, x.bookingId, x.amount, x.date, t,
+        x.id,
+        x.crewId,
+        x.bookingId,
+        x.amount,
+        x.date,
+        t,
       );
     }
     for (const x of data.leads) {
       await db.runAsync(
         `INSERT INTO leads (id, name, phone, date, events_text, budget, source, stage, converted_booking_id, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)
          ON CONFLICT(id) DO UPDATE SET name=excluded.name, phone=excluded.phone, date=excluded.date, events_text=excluded.events_text, budget=excluded.budget, source=excluded.source, stage=excluded.stage, converted_booking_id=excluded.converted_booking_id, updated_at=excluded.updated_at, deleted_at=NULL`,
-        x.id, x.name, x.phone, x.date, x.events, x.budget, x.source, x.stage, x.convertedBookingId, t,
+        x.id,
+        x.name,
+        x.phone,
+        x.date,
+        x.events,
+        x.budget,
+        x.source,
+        x.stage,
+        x.convertedBookingId,
+        t,
       );
     }
     await db.runAsync(

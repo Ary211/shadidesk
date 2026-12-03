@@ -84,15 +84,34 @@ export function BookingForm({
 
   return (
     <Sheet visible={visible} onClose={onClose} title={isNew ? 'Nayi booking' : 'Booking edit'}>
-      <Field label="Client (dulha-dulhan)" placeholder="Simran & Aditya" value={f.client} onChangeText={(v) => set('client', v)} error={err.client} />
-      <Field label="Phone" keyboardType="phone-pad" placeholder="98765 43210" value={f.phone} onChangeText={(v) => set('phone', v)} error={err.phone} />
+      <Field
+        label="Client (dulha-dulhan)"
+        placeholder="Simran & Aditya"
+        value={f.client}
+        onChangeText={(v) => set('client', v)}
+        error={err.client}
+      />
+      <Field
+        label="Phone"
+        keyboardType="phone-pad"
+        placeholder="98765 43210"
+        value={f.phone}
+        onChangeText={(v) => set('phone', v)}
+        error={err.phone}
+      />
       <Field label="Shehar" value={f.city} onChangeText={(v) => set('city', v)} />
       <Field label="Package" placeholder="Gold: 3 din, album, film" value={f.pkg} onChangeText={(v) => set('pkg', v)} />
       <Field label="Total amount (₹)" keyboardType="number-pad" value={f.total} onChangeText={(v) => set('total', v)} error={err.total} />
 
       {isNew ? (
         <>
-          <ChipSelect<EventType> label="Pehla event" options={EVENT_TYPES} value={f.type ?? 'Shaadi'} onChange={(v) => set('type', v)} scroll />
+          <ChipSelect<EventType>
+            label="Pehla event"
+            options={EVENT_TYPES}
+            value={f.type ?? 'Shaadi'}
+            onChange={(v) => set('type', v)}
+            scroll
+          />
           <DateField label="Date" value={f.date ?? ''} onChange={(v) => set('date', v)} error={err.date} />
         </>
       ) : null}
@@ -120,8 +139,15 @@ export function BookingForm({
       {isNew ? (
         <>
           <Field label="Venue" value={f.venue} onChangeText={(v) => set('venue', v)} />
-          <ChipSelect<SplitKey> label="Payment split" options={SPLIT_KEYS} value={f.split ?? '30-40-30'} onChange={(v) => set('split', v)} />
-          <Note>Advance aaj due, beech wali payment pehle event se 7 din pehle, last wali aakhri event ke 30 din baad. Baad mein badal sakte ho.</Note>
+          <ChipSelect<SplitKey>
+            label="Payment split"
+            options={SPLIT_KEYS}
+            value={f.split ?? '30-40-30'}
+            onChange={(v) => set('split', v)}
+          />
+          <Note>
+            Advance aaj due, beech wali payment pehle event se 7 din pehle, last wali aakhri event ke 30 din baad. Baad mein badal sakte ho.
+          </Note>
         </>
       ) : null}
 

@@ -19,7 +19,11 @@ export function fakeDb(): SQLiteDatabase {
       return { lastInsertRowId: Number(r.lastInsertRowid), changes: Number(r.changes) };
     },
     getFirstAsync: async (sql: string, ...params: P) => norm(d.prepare(sql).get(...(flat(params) as never[]))),
-    getAllAsync: async (sql: string, ...params: P) => d.prepare(sql).all(...(flat(params) as never[])).map(norm),
+    getAllAsync: async (sql: string, ...params: P) =>
+      d
+        .prepare(sql)
+        .all(...(flat(params) as never[]))
+        .map(norm),
     withTransactionAsync: async (task: () => Promise<void>) => {
       d.exec('BEGIN');
       try {
@@ -30,8 +34,7 @@ export function fakeDb(): SQLiteDatabase {
         throw e;
       }
     },
-    withExclusiveTransactionAsync: async (task: (txn: unknown) => Promise<void>) =>
-      db.withTransactionAsync(() => task(db)),
+    withExclusiveTransactionAsync: async (task: (txn: unknown) => Promise<void>) => db.withTransactionAsync(() => task(db)),
   };
   return db as unknown as SQLiteDatabase;
 }

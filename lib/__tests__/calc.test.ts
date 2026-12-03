@@ -82,14 +82,13 @@ describe('bookingStatus', () => {
     expect(bookingStatus(booking({ total: 0 }), [], [], TODAY)).toEqual({ kind: 'paid' });
   });
   test('overdue beats stage', () => {
-    expect(
-      bookingStatus(b, [ms({ due: '2026-11-01' })], [ev({ date: '2026-11-01' })], TODAY),
-    ).toEqual({ kind: 'overdue' });
+    expect(bookingStatus(b, [ms({ due: '2026-11-01' })], [ev({ date: '2026-11-01' })], TODAY)).toEqual({ kind: 'overdue' });
   });
   test('after last event shows delivery stage', () => {
-    expect(
-      bookingStatus(booking({ stage: 2 }), [ms({ due: '2026-12-20' })], [ev({ date: '2026-11-20' })], TODAY),
-    ).toEqual({ kind: 'stage', stage: 2 });
+    expect(bookingStatus(booking({ stage: 2 }), [ms({ due: '2026-12-20' })], [ev({ date: '2026-11-20' })], TODAY)).toEqual({
+      kind: 'stage',
+      stage: 2,
+    });
   });
   test('event today is still upcoming', () => {
     expect(bookingStatus(b, [ms({ due: '2026-12-20' })], [ev({ date: TODAY })], TODAY)).toEqual({ kind: 'upcoming' });
@@ -154,7 +153,10 @@ describe('season', () => {
   test('overpaid booking does not hide another booking dues', () => {
     const d = data({
       bookings: [booking({ id: 'x', total: 10000 }), booking({ id: 'y', total: 10000 })],
-      milestones: [ms({ id: 'm1', bookingId: 'x', amount: 15000, paid: true }), ms({ id: 'm2', bookingId: 'y', amount: 10000, due: '2027-01-01' })],
+      milestones: [
+        ms({ id: 'm1', bookingId: 'x', amount: 15000, paid: true }),
+        ms({ id: 'm2', bookingId: 'y', amount: 10000, due: '2027-01-01' }),
+      ],
     });
     expect(season(d, TODAY)).toMatchObject({ collected: 10000, baaki: 10000, upcoming: 10000 });
   });
