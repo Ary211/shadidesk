@@ -122,3 +122,12 @@ describe('phone + whatsapp', () => {
     expect(firstName('')).toBe('');
   });
 });
+
+describe('split options', () => {
+  test('shown in a sensible order and match SPLITS', () => {
+    const { SPLIT_KEYS, SPLITS } = require('../types');
+    expect(SPLIT_KEYS).toEqual(['30-40-30', '50-50', '25-50-25', '100']);
+    expect([...SPLIT_KEYS].sort()).toEqual(Object.keys(SPLITS).sort());
+    for (const k of SPLIT_KEYS) expect(SPLITS[k].reduce((a: number, b: number) => a + b, 0)).toBe(100);
+  });
+});

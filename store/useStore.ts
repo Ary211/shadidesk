@@ -19,8 +19,8 @@ interface State {
   loadedAt: string | null;
   init: () => Promise<void>;
   reload: () => Promise<void>;
-  loadSample: () => Promise<void>;
-  clearAll: () => Promise<void>;
+  loadSample: () => Promise<boolean>;
+  clearAll: () => Promise<boolean>;
   /** Run a DB write, then reload. Returns false (and shows an alert) if it failed. */
   run: (fn: (db: SQLiteDatabase) => Promise<void>) => Promise<boolean>;
 }
@@ -47,16 +47,12 @@ export const useStore = create<State>((set, get) => ({
     if (data) set({ data, loadedAt: await getMeta(db, 'data_loaded_at') });
   },
 
-  loadSample: async () => {
-    await replaceAll(await getDb(), buildSampleData(todayYMD(), newId));
-    await get().reload();
-  },
+  loadSample: () => get().run((db) => replaceAll(db, buildSampleData(todayYMD(), newId))),
 
   /** "Sab khaali karo": wipe bookings, crew, leads. Keeps settings and muhurat dates. */
-  clearAll: async () => {
+  clearAll: () => {
     const { settings } = get().data;
-    await replaceAll(await getDb(), emptyData({ ...settings, isSample: false }), { keepMuhurat: true });
-    await get().reload();
+    return get().run((db) => replaceAll(db, emptyData({ ...settings, isSample: false }), { keepMuhurat: true }));
   },
 
   run: async (fn) => {

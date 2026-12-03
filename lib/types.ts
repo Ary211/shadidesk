@@ -30,7 +30,8 @@ export const SPLITS = {
   '100': [100],
 } as const;
 export type SplitKey = keyof typeof SPLITS;
-export const SPLIT_KEYS = Object.keys(SPLITS) as SplitKey[];
+// Explicit order: Object.keys would put '100' first (JS sorts integer-like keys first).
+export const SPLIT_KEYS: SplitKey[] = ['30-40-30', '50-50', '25-50-25', '100'];
 
 export interface Settings {
   studio: string;

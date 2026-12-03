@@ -1,0 +1,299 @@
+/**
+ * Backup file format + restore parsing.
+ *
+ * Restore accepts two formats:
+ *  1. Our own file: { app: 'shaadidesk', version: 1, exportedAt, data }
+ *  2. The old web prototype's "Backup copy karo" JSON (bookings with nested events/ms, crew.paid, ...)
+ *
+ * Everything coming in is treated as untrusted: each field is coerced to the right type, records
+ * with unusable dates or missing ids are dropped, and links to missing records are cleaned up,
+ * so a damaged file can never put the app into a crashing state.
+ */
+import { isValidYMD } from './dates';
+import { defaultSettings, DEFAULT_MUHURAT } from './sample';
+import {
+  type Booking,
+  type Crew,
+  type CrewPayout,
+  type Data,
+  EVENT_TYPES,
+  type EventType,
+  type IdGen,
+  type Lead,
+  type Milestone,
+  PAYMENT_MODES,
+  type PaymentMode,
+  type Settings,
+  SPLITS,
+  type SplitKey,
+  type WeddingEvent,
+  type YMD,
+} from './types';
+
+export const BACKUP_VERSION = 1;
+
+export interface BackupFile {
+  app: 'shaadidesk';
+  version: number;
+  exportedAt: string;
+  data: Data;
+}
+
+export function makeBackup(data: Data, exportedAt: string): BackupFile {
+  return { app: 'shaadidesk', version: BACKUP_VERSION, exportedAt, data };
+}
+
+export function backupFileName(studio: string, today: YMD): string {
+  const slug =
+    studio
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'studio';
+  return `shaadidesk-${slug}-${today}.json`;
+}
+
+export type ParseResult =
+  | { ok: true; data: Data; format: 'shaadidesk' | 'prototype'; counts: Record<string, number> }
+  | { ok: false; error: string };
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : d);
+const int = (v: unknown): number => {
+  const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^\d.-]/g, ''));
+  return Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
+};
+const bool = (v: unknown) => v === true || v === 1 || v === '1' || v === 'true';
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+const evType = (v: unknown): EventType => ((EVENT_TYPES as readonly string[]).includes(str(v)) ? (str(v) as EventType) : 'Shaadi');
+const mode = (v: unknown): PaymentMode | '' => ((PAYMENT_MODES as readonly string[]).includes(str(v)) ? (str(v) as PaymentMode) : '');
+const time = (v: unknown) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(str(v)) ? str(v) : '');
+
+function settingsFrom(o: unknown, legacy: boolean): Settings {
+  const s = isObj(o) ? o : {};
+  const d = defaultSettings();
+  const split = str(s.split);
+  return {
+    studio: str(s.studio).trim() || d.studio,
+    owner: str(s.owner),
+    phone: str(s.phone),
+    upi: str(s.upi),
+    split: (split in SPLITS ? split : d.split) as SplitKey,
+    markup: s.markup == null ? d.markup : clamp(int(s.markup), 0, 200),
+    reminderTemplate: str(legacy ? s.tmpl : s.reminderTemplate) || d.reminderTemplate,
+    quoteTemplate: str(legacy ? s.qtmpl : s.quoteTemplate) || d.quoteTemplate,
+    isSample: false,
+  };
+}
+
+/** Drop broken records and dangling links. */
+function clean(d: Data): Data {
+  const bookingIds = new Set(d.bookings.map((b) => b.id));
+  const crewIds = new Set(d.crew.map((c) => c.id));
+  const seen = new Set<string>();
+  const uniq = <T extends { id: string }>(x: T) => (x.id && !seen.has(x.id) ? (seen.add(x.id), true) : false);
+  return {
+    ...d,
+    bookings: d.bookings.filter(uniq),
+    crew: d.crew.filter(uniq),
+    events: d.events
+      .filter((e) => bookingIds.has(e.bookingId) && isValidYMD(e.date) && uniq(e))
+      .map((e) => ({ ...e, crew: [...new Set(e.crew.filter((c) => crewIds.has(c)))] })),
+    milestones: d.milestones.filter((m) => bookingIds.has(m.bookingId) && isValidYMD(m.due) && uniq(m)),
+    payouts: d.payouts
+      .filter((p) => crewIds.has(p.crewId) && isValidYMD(p.date) && p.amount > 0 && uniq(p))
+      .map((p) => ({ ...p, bookingId: p.bookingId && bookingIds.has(p.bookingId) ? p.bookingId : null })),
+    leads: d.leads
+      .filter((l) => isValidYMD(l.date) && uniq(l))
+      .map((l) => ({
+        ...l,
+        convertedBookingId: l.convertedBookingId && bookingIds.has(l.convertedBookingId) ? l.convertedBookingId : null,
+      })),
+    muhurat: [...new Set(d.muhurat.filter(isValidYMD))].sort(),
+  };
+}
+
+function bookingFrom(o: Obj, today: YMD, legacy: boolean): Booking {
+  return {
+    id: str(o.id),
+    client: str(o.client).trim() || 'Bina naam',
+    phone: str(o.phone),
+    city: str(o.city),
+    package: str(legacy ? o.pkg : o.package),
+    total: int(o.total),
+    created: isValidYMD(o.created) ? o.created : today,
+    notes: str(o.notes),
+    stage: clamp(int(o.stage), 0, 5),
+    lock: o.lock == null ? true : bool(o.lock),
+  };
+}
+
+function fromOwn(o: Obj, today: YMD): Data {
+  const d = isObj(o.data) ? o.data : {};
+  return {
+    settings: settingsFrom(d.settings, false),
+    bookings: arr(d.bookings)
+      .filter(isObj)
+      .map((b) => bookingFrom(b, today, false)),
+    events: arr(d.events)
+      .filter(isObj)
+      .map(
+        (e): WeddingEvent => ({
+          id: str(e.id),
+          bookingId: str(e.bookingId),
+          type: evType(e.type),
+          date: str(e.date),
+          time: time(e.time),
+          venue: str(e.venue),
+          crew: arr(e.crew).map((x) => str(x)),
+        }),
+      ),
+    milestones: arr(d.milestones)
+      .filter(isObj)
+      .map(
+        (m): Milestone => ({
+          id: str(m.id),
+          bookingId: str(m.bookingId),
+          label: str(m.label) || 'Payment',
+          amount: int(m.amount),
+          due: str(m.due),
+          paid: bool(m.paid),
+          paidOn: bool(m.paid) && isValidYMD(m.paidOn) ? m.paidOn : '',
+          mode: bool(m.paid) ? mode(m.mode) : '',
+        }),
+      ),
+    crew: arr(d.crew)
+      .filter(isObj)
+      .map((c): Crew => ({ id: str(c.id), name: str(c.name) || 'Crew', role: str(c.role), rate: int(c.rate), phone: str(c.phone) })),
+    payouts: arr(d.payouts)
+      .filter(isObj)
+      .map(
+        (p): CrewPayout => ({
+          id: str(p.id),
+          crewId: str(p.crewId),
+          bookingId: p.bookingId == null ? null : str(p.bookingId),
+          amount: int(p.amount),
+          date: str(p.date),
+        }),
+      ),
+    leads: arr(d.leads)
+      .filter(isObj)
+      .map(
+        (l): Lead => ({
+          id: str(l.id),
+          name: str(l.name) || 'Lead',
+          phone: str(l.phone),
+          date: str(l.date),
+          events: str(l.events),
+          budget: int(l.budget),
+          source: str(l.source),
+          stage: clamp(int(l.stage), 0, 3),
+          convertedBookingId: l.convertedBookingId == null ? null : str(l.convertedBookingId),
+        }),
+      ),
+    muhurat: arr(d.muhurat).map((x) => str(x)),
+  };
+}
+
+function fromPrototype(o: Obj, today: YMD, newId: IdGen): Data {
+  const bookings: Booking[] = [];
+  const events: WeddingEvent[] = [];
+  const milestones: Milestone[] = [];
+  for (const b of arr(o.bookings).filter(isObj)) {
+    const bk = bookingFrom(b, today, true);
+    if (!bk.id) bk.id = newId();
+    bookings.push(bk);
+    for (const e of arr(b.events).filter(isObj)) {
+      events.push({
+        id: str(e.id) || newId(),
+        bookingId: bk.id,
+        type: evType(e.type),
+        date: str(e.date),
+        time: time(e.time),
+        venue: str(e.venue),
+        crew: arr(e.crew).map((x) => str(x)),
+      });
+    }
+    for (const m of arr(b.ms).filter(isObj)) {
+      const paid = bool(m.paid);
+      milestones.push({
+        id: str(m.id) || newId(),
+        bookingId: bk.id,
+        label: str(m.label) || 'Payment',
+        amount: int(m.amt),
+        due: str(m.due),
+        paid,
+        paidOn: paid ? (isValidYMD(m.paidOn) ? m.paidOn : today) : '',
+        mode: paid ? mode(m.mode) : '',
+      });
+    }
+  }
+  const crew: Crew[] = [];
+  const payouts: CrewPayout[] = [];
+  for (const c of arr(o.crew).filter(isObj)) {
+    const id = str(c.id) || newId();
+    crew.push({ id, name: str(c.name) || 'Crew', role: str(c.role), rate: int(c.rate), phone: str(c.phone) });
+    // The prototype only stored a running total of what was paid; keep it as one payout dated today.
+    if (int(c.paid) > 0) payouts.push({ id: newId(), crewId: id, bookingId: null, amount: int(c.paid), date: today });
+  }
+  const leads: Lead[] = arr(o.leads)
+    .filter(isObj)
+    .map((l) => ({
+      id: str(l.id) || newId(),
+      name: str(l.name) || 'Lead',
+      phone: str(l.phone),
+      date: str(l.date),
+      events: str(l.events),
+      budget: int(l.budget),
+      source: str(l.src),
+      stage: clamp(int(l.stage), 0, 3),
+      convertedBookingId: null,
+    }));
+  return {
+    settings: settingsFrom(o.settings, true),
+    bookings,
+    events,
+    milestones,
+    crew,
+    payouts,
+    leads,
+    muhurat: Array.isArray(o.muhurat) ? o.muhurat.map((x) => str(x)) : DEFAULT_MUHURAT.slice(),
+  };
+}
+
+export function parseBackup(text: string, today: YMD, newId: IdGen): ParseResult {
+  let o: unknown;
+  try {
+    o = JSON.parse(text);
+  } catch {
+    return { ok: false, error: 'Yeh file JSON nahi hai. Sahi backup file chuno.' };
+  }
+  if (!isObj(o)) return { ok: false, error: 'Yeh backup sahi nahi lag raha.' };
+
+  let data: Data;
+  let format: 'shaadidesk' | 'prototype';
+  if (o.app === 'shaadidesk' && isObj(o.data)) {
+    if (int(o.version) > BACKUP_VERSION) return { ok: false, error: 'Yeh backup app ke naye version ka hai. Pehle app update karo.' };
+    data = fromOwn(o, today);
+    format = 'shaadidesk';
+  } else if (Array.isArray(o.bookings) && isObj(o.settings)) {
+    data = fromPrototype(o, today, newId);
+    format = 'prototype';
+  } else {
+    return { ok: false, error: 'Yeh backup sahi nahi lag raha.' };
+  }
+  const c = clean(data);
+  return {
+    ok: true,
+    data: c,
+    format,
+    counts: {
+      bookings: c.bookings.length,
+      events: c.events.length,
+      payments: c.milestones.length,
+      crew: c.crew.length,
+      leads: c.leads.length,
+    },
+  };
+}
