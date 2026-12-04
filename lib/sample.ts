@@ -160,6 +160,7 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
         paid,
         paidOn: paid ? d(paidDay) : '',
         mode: paid ? (mode ?? 'UPI') : '',
+        receiptNo: '',
       });
     }
     return id;

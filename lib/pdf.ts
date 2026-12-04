@@ -3,10 +3,12 @@
  * Every value from the user goes through esc(): a client named "<b>" must not break the page.
  */
 import { baakiAmount, eventsOf, msOf } from './calc';
-import { fmtLong, fmtShort } from './dates';
+import { BRAND } from '@/src/config/brand';
+import { fmtDoc } from './dates';
 import { gstBreakup, rupeesInWords } from './gst';
 import { rs } from './money';
 import { qrSvg } from './qr';
+import type { ReceiptView } from './receipt';
 import type { Booking, Data, Lead, Package, Settings, YMD } from './types';
 
 export const esc = (v: unknown) =>
@@ -91,7 +93,7 @@ export function invoiceHtml({ data, booking: b, invoiceNo, date, pay }: InvoiceI
   const title = g ? 'Tax Invoice' : 'Invoice';
   const desc =
     esc(b.package || 'Wedding photography & videography') +
-    (evs.length ? `<br/><span class="muted">${esc(evs.map((e) => `${e.type} (${fmtShort(e.date)})`).join(', '))}</span>` : '');
+    (evs.length ? `<br/><span class="muted">${esc(evs.map((e) => `${e.type} (${fmtDoc(e.date)})`).join(', '))}</span>` : '');
 
   const taxRows = g
     ? g.igst
@@ -103,7 +105,7 @@ export function invoiceHtml({ data, booking: b, invoiceNo, date, pay }: InvoiceI
     <div class="band"></div>
     <div class="row">
       <div>${studioBlock(s, !!g)}</div>
-      <div style="text-align:right"><span class="tag">${title}</span><br/><br/><b>${esc(invoiceNo)}</b><br/><span class="muted">Date: ${esc(fmtLong(date))}</span></div>
+      <div style="text-align:right"><span class="tag">${title}</span><br/><br/><b>${esc(invoiceNo)}</b><br/><span class="muted">Date: ${esc(fmtDoc(date))}</span></div>
     </div>
     <h2>Bill to</h2>
     <div class="box"><b>${esc(b.client)}</b><br/>${[b.phone, b.city].filter(Boolean).map(esc).join(' · ')}</div>
@@ -116,11 +118,11 @@ export function invoiceHtml({ data, booking: b, invoiceNo, date, pay }: InvoiceI
       <tr class="total"><td colspan="2" class="r">Total</td><td class="r">${rs(b.total)}</td></tr>
     </table>
     <div class="muted" style="margin-top:6px">${esc(rupeesInWords(b.total))}</div>
-    <h2>Payments</h2>
+    <h2>Payments received</h2>
     <table>
       <tr><th>Date</th><th>Details</th><th class="r">Amount</th></tr>
-      ${paid.map((m) => `<tr><td>${esc(fmtShort(m.paidOn))}</td><td>${esc(m.label)}${m.mode ? ' · ' + esc(m.mode) : ''}</td><td class="r">${rs(m.amount)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">No payments received yet</td></tr>'}
-      <tr><td colspan="2" class="r">Received</td><td class="r">${rs(received)}</td></tr>
+      ${paid.map((m) => `<tr><td>${esc(fmtDoc(m.paidOn))}</td><td>${esc(m.label)}${m.mode ? ' · ' + esc(m.mode) : ''}</td><td class="r">${rs(m.amount)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">No payments received yet</td></tr>'}
+      <tr><td colspan="2" class="r">Paid</td><td class="r">${rs(received)}</td></tr>
       <tr class="total"><td colspan="2" class="r">Balance due</td><td class="r">${rs(baaki)}</td></tr>
     </table>
     ${payBlock(pay, baaki, 'Balance payment')}
@@ -158,10 +160,10 @@ export function quoteHtml({ settings: s, lead: l, pkg, packages, today, markup =
     <div class="band"></div>
     <div class="row">
       <div>${studioBlock(s, false)}</div>
-      <div style="text-align:right"><span class="tag">Quotation</span><br/><br/><span class="muted">Date: ${esc(fmtLong(today))}</span></div>
+      <div style="text-align:right"><span class="tag">Quotation</span><br/><br/><span class="muted">Date: ${esc(fmtDoc(today))}</span></div>
     </div>
     <h2>For</h2>
-    <div class="box"><b>${esc(l.name)}</b>${l.phone ? ' · ' + esc(l.phone) : ''}<br/>${esc(l.events)}${l.date ? ' · ' + esc(fmtLong(l.date)) : ''}</div>
+    <div class="box"><b>${esc(l.name)}</b>${l.phone ? ' · ' + esc(l.phone) : ''}<br/>${esc(l.events)}${l.date ? ' · ' + esc(fmtDoc(l.date)) : ''}</div>
     <h2>${list.length > 1 ? 'Packages' : 'Package'}</h2>
     <table>
       <tr><th>Package</th><th>Includes</th><th class="r">Price</th></tr>
@@ -181,8 +183,49 @@ export function paymentRequestHtml(s: Settings, p: { client: string; label: stri
     <div class="band"></div>
     ${studioBlock(s, false)}
     <h2>Payment request</h2>
-    <div class="box"><b>${esc(p.client)}</b><br/>${esc(p.label)}${p.due ? ' · due ' + esc(fmtLong(p.due)) : ''}</div>
+    <div class="box"><b>${esc(p.client)}</b><br/>${esc(p.label)}${p.due ? ' · due ' + esc(fmtDoc(p.due)) : ''}</div>
     ${payBlock(pay, p.amount, p.label)}
     <div class="foot">After paying, please send the screenshot on WhatsApp. Thank you!</div>`;
   return page('Payment ' + p.client, body);
+}
+
+/* ---------- booking receipt ---------- */
+
+const brandFoot = `<div class="foot" style="margin-top:8px">${esc(BRAND.name)} · ${esc(BRAND.tagline)}</div>`;
+
+/** Booking receipt (English). `v` comes from lib/receipt.ts receiptView(). */
+export function receiptHtml(s: Settings, v: ReceiptView, pay?: PayInfo | null): string {
+  const events = v.events.length
+    ? v.events.map((e) => `${esc(e.type)} · ${esc(fmtDoc(e.date))}${e.venue ? ` · ${esc(e.venue)}` : ''}`).join('<br/>')
+    : '—';
+  const rows =
+    v.payments
+      .map(
+        (p) =>
+          `<tr><td>${esc(fmtDoc(p.date))}</td><td>${esc(p.label)}${p.mode ? ' · ' + esc(p.mode) : ''}</td><td>${esc(p.receiptNo)}</td><td class="r">${rs(p.amount)}</td></tr>`,
+      )
+      .join('') || '<tr><td colspan="4" class="muted">No payments received yet</td></tr>';
+  const body = `
+    <div class="band"></div>
+    <div class="row">
+      <div>${studioBlock(s, false)}</div>
+      <div style="text-align:right"><span class="tag">Receipt</span><br/><br/>${v.no ? `<b>${esc(v.no)}</b><br/>` : ''}<span class="muted">Date: ${esc(fmtDoc(v.date))}</span></div>
+    </div>
+    <h2>Client</h2>
+    <div class="box"><b>${esc(v.client)}</b>${v.clientPhone ? '<br/>' + esc(v.clientPhone) : ''}</div>
+    ${v.package ? `<h2>Package</h2><div class="box">${esc(v.package)}</div>` : ''}
+    <h2>Events</h2>
+    <div class="box">${events}</div>
+    <h2>Payments received</h2>
+    <table>
+      <tr><th>Date</th><th>Details</th><th>Receipt no.</th><th class="r">Amount</th></tr>
+      ${rows}
+      <tr><td colspan="3" class="r">Total</td><td class="r">${rs(v.total)}</td></tr>
+      <tr><td colspan="3" class="r">Paid</td><td class="r">${rs(v.paid)}</td></tr>
+      <tr class="total"><td colspan="3" class="r">Balance due</td><td class="r">${rs(v.balance)}</td></tr>
+    </table>
+    ${payBlock(pay, v.balance, 'Balance payment')}
+    <div class="foot">This is a computer-generated receipt. Thank you for choosing ${esc(s.studio)}!</div>
+    ${brandFoot}`;
+  return page(v.no ? `Receipt ${v.no}` : 'Receipt', body);
 }

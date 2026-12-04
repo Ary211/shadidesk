@@ -7,7 +7,8 @@ import { baakiAmount, msOf } from '@/lib/calc';
 import { fmtShort, isValidYMD, todayYMD } from '@/lib/dates';
 import { gstBreakup } from '@/lib/gst';
 import { parsePositiveAmount, rs } from '@/lib/money';
-import { invoiceHtml, paymentRequestHtml, type PayInfo } from '@/lib/pdf';
+import { invoiceHtml, paymentRequestHtml, receiptHtml, type PayInfo } from '@/lib/pdf';
+import { receiptView } from '@/lib/receipt';
 import { qrMatrix, qrPath } from '@/lib/qr';
 import { bookingProfit, reviewText } from '@/lib/reports';
 import { type Booking, EXPENSE_CATEGORIES, type ExpenseCategory, type Milestone } from '@/lib/types';
@@ -43,6 +44,21 @@ export async function makeInvoice(b: Booking): Promise<void> {
     await sharePdf(invoiceHtml({ data, booking: fresh, invoiceNo: no, date: todayYMD(), pay }), `Invoice-${no}`, 'Send invoice');
   } catch (e) {
     oops('Could not create invoice', e);
+  }
+}
+
+/* ---------- receipt PDF ---------- */
+
+export async function makeReceiptPdf(b: Booking): Promise<void> {
+  if (!(await A.ensureReceiptNos(b.id))) return;
+  const data = useStore.getState().data;
+  const fresh = data.bookings.find((x) => x.id === b.id) ?? b;
+  try {
+    const v = receiptView(data, fresh, todayYMD());
+    const pay = v.balance > 0 ? await payInfo(v.balance, `${v.no || 'Receipt'} balance`) : null;
+    await sharePdf(receiptHtml(data.settings, v, pay), `Receipt-${v.no || fresh.client}`, 'Send receipt');
+  } catch (e) {
+    oops('Could not create receipt', e);
   }
 }
 

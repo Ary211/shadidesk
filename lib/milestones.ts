@@ -27,6 +27,6 @@ export function makeMilestones(
     used += amount;
     const label = n === 1 ? 'Full payment' : i === 0 ? `Advance (${p}%)` : isLast ? `On delivery (${p}%)` : `Before wedding (${p}%)`;
     const due = i === 0 ? today : isLast ? addDays(lastEvent, 30) : addDays(firstEvent, -7);
-    return { id: newId(), bookingId, label, amount, due, paid: false, paidOn: '', mode: '' };
+    return { id: newId(), bookingId, label, amount, due, paid: false, paidOn: '', mode: '', receiptNo: '' };
   });
 }

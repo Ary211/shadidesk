@@ -164,7 +164,7 @@ describe('pdf html', () => {
 
   test('escapes user text', () => {
     expect(esc(`<a href="x">'&'</a>`)).toBe('&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;');
-    const h = invoiceHtml({ data: d, booking: b, invoiceNo: 'SD/2026-27/001', date: TODAY, pay: null });
+    const h = invoiceHtml({ data: d, booking: b, invoiceNo: 'BAY/2026-27/001', date: TODAY, pay: null });
     expect(h).not.toContain('<script>');
     expect(h).toContain('&lt;script&gt;');
   });
@@ -173,12 +173,12 @@ describe('pdf html', () => {
     const h = invoiceHtml({
       data: d,
       booking: b,
-      invoiceNo: 'SD/2026-27/001',
+      invoiceNo: 'BAY/2026-27/001',
       date: TODAY,
       pay: { url: 'upi://pay?pa=a%40b', label: 'UPI: a@b' },
     });
     expect(h).toContain('Tax Invoice');
-    expect(h).toContain('SD/2026-27/001');
+    expect(h).toContain('BAY/2026-27/001');
     expect(h).toContain('CGST @ 9%');
     expect(h).toContain(sample.settings.gstin);
     expect(h).toContain('Rupees Three Lakh Twenty Thousand Only');

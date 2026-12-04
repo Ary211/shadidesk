@@ -4,6 +4,7 @@
  */
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { nextInvoice } from '@/lib/gst';
+import { planReceiptNos } from '@/lib/receipt';
 import type {
   Booking,
   Contract,
@@ -211,4 +212,36 @@ export async function assignInvoiceNo(db: SQLiteDatabase, bookingId: string, tod
     result = n.invoiceNo;
   });
   return result;
+}
+
+/**
+ * Give receipt numbers (BAY-2026-0001) to the booking's paid milestones that have none, oldest payment first.
+ * Counter read + writes in ONE transaction, so two quick taps can't hand out the same number.
+ */
+export async function assignReceiptNos(db: SQLiteDatabase, bookingId: string, today: YMD): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    const rows = await db.getAllAsync<{ id: string }>(
+      "SELECT id FROM milestones WHERE booking_id = ? AND paid = 1 AND receipt_no = '' AND deleted_at IS NULL ORDER BY paid_on, id",
+      bookingId,
+    );
+    if (!rows.length) return;
+    const s = await db.getFirstAsync<{ receipt_year: string; receipt_next: number }>(
+      'SELECT receipt_year, receipt_next FROM settings WHERE id = 1',
+    );
+    if (!s) throw new Error('Settings not found');
+    const plan = planReceiptNos(
+      rows.map((r) => r.id),
+      { receiptYear: s.receipt_year, receiptNext: s.receipt_next },
+      today,
+    );
+    const t = now();
+    await db.runAsync(
+      'UPDATE settings SET receipt_year = ?, receipt_next = ?, updated_at = ? WHERE id = 1',
+      plan.receiptYear,
+      plan.receiptNext,
+      t,
+    );
+    for (const a of plan.assign)
+      await db.runAsync('UPDATE milestones SET receipt_no = ?, updated_at = ? WHERE id = ?', a.receiptNo, t, a.id);
+  });
 }

@@ -4,7 +4,6 @@ import {
   leadToBooking,
   newBookingRecords,
   quoteText,
-  receiptText,
   reminderText,
   validateBooking,
   validateCrew,
@@ -155,26 +154,6 @@ describe('messages', () => {
     expect(t).toContain('₹2,50,000');
     expect(t).toContain('27 Jan');
   });
-  test('receipt', () => {
-    const d = data({
-      bookings: [booking({ total: 100000 })],
-      events: [ev({ date: '2026-12-20' })],
-      milestones: [ms({ id: 'a', amount: 30000, paid: true, paidOn: '2026-11-02', mode: 'UPI' }), ms({ id: 'b', amount: 70000 })],
-    });
-    const t = receiptText(d, d.bookings[0]!, TODAY);
-    expect(t).toContain('2 Nov  Advance  ₹30,000 (UPI)');
-    expect(t).toContain('Mila: ₹30,000');
-    expect(t).toContain('Baaki: ₹70,000');
-    expect(t).toContain('Wedding 20 Dec');
-  });
-  test('receipt with nothing paid and empty settings does not crash', () => {
-    const d = data({ bookings: [booking({ package: '' })] });
-    d.settings = { ...d.settings, owner: '', phone: '', upi: '' };
-    const t = receiptText(d, d.bookings[0]!, TODAY);
-    expect(t).toContain('Abhi koi nahi');
-    expect(t).toContain('Events: —');
-  });
-
   test('lead with a package: booking gets package text, id and (if no budget) its price', () => {
     const l = {
       id: 'l9',

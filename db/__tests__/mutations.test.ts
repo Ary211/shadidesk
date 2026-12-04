@@ -23,13 +23,13 @@ describe('phase 6 mutations', () => {
   test('invoice numbers: sequential, stable per booking, restart in new FY', async () => {
     const { db, sample } = await setup();
     const [b1, b2, b3] = sample.bookings;
-    expect(await assignInvoiceNo(db, b1!.id, TODAY)).toBe('SD/2026-27/001');
-    expect(await assignInvoiceNo(db, b1!.id, TODAY)).toBe('SD/2026-27/001'); // same booking, same number
-    expect(await assignInvoiceNo(db, b2!.id, TODAY)).toBe('SD/2026-27/002');
-    expect(await assignInvoiceNo(db, b3!.id, '2027-04-01')).toBe('SD/2027-28/001');
+    expect(await assignInvoiceNo(db, b1!.id, TODAY)).toBe('BAY/2026-27/001');
+    expect(await assignInvoiceNo(db, b1!.id, TODAY)).toBe('BAY/2026-27/001'); // same booking, same number
+    expect(await assignInvoiceNo(db, b2!.id, TODAY)).toBe('BAY/2026-27/002');
+    expect(await assignInvoiceNo(db, b3!.id, '2027-04-01')).toBe('BAY/2027-28/001');
     const d = (await loadAll(db))!;
     expect(d.settings).toMatchObject({ invoiceFy: '2027-28', invoiceNext: 2 });
-    expect(d.bookings.find((b) => b.id === b2!.id)!.invoiceNo).toBe('SD/2026-27/002');
+    expect(d.bookings.find((b) => b.id === b2!.id)!.invoiceNo).toBe('BAY/2026-27/002');
   });
 
   test('GST patch', async () => {
@@ -92,5 +92,35 @@ describe('phase 7 mutations', () => {
     const id = sample.bookings[0]!.id;
     await patchBooking(db, id, { galleryLink: 'https://x.y/z' });
     expect((await loadAll(db))!.bookings.find((b) => b.id === id)!.galleryLink).toBe('https://x.y/z');
+  });
+});
+
+describe('Bayana phase 1: receipt numbers', () => {
+  test('numbered in payment order, stable on repeat, per studio series, never reused', async () => {
+    const { db, sample } = await setup();
+    const gill = sample.bookings.find((b) => b.client.startsWith('Harpreet'))!; // 2 paid milestones
+    const bansal = sample.bookings.find((b) => b.client.startsWith('Pooja'))!; // 3 paid milestones
+    await M7.assignReceiptNos(db, gill.id, TODAY);
+    await M7.assignReceiptNos(db, gill.id, TODAY); // second tap: nothing new
+    await M7.assignReceiptNos(db, bansal.id, TODAY);
+    let d = (await loadAll(db))!;
+    const nos = (bid: string) =>
+      d.milestones
+        .filter((m) => m.bookingId === bid && m.paid)
+        .sort((a, b) => a.paidOn.localeCompare(b.paidOn))
+        .map((m) => m.receiptNo);
+    expect(nos(gill.id)).toEqual(['BAY-2026-0001', 'BAY-2026-0002']);
+    expect(nos(bansal.id)).toEqual(['BAY-2026-0003', 'BAY-2026-0004', 'BAY-2026-0005']);
+    expect(d.milestones.filter((m) => !m.paid).every((m) => m.receiptNo === '')).toBe(true);
+    expect(d.settings).toMatchObject({ receiptYear: '2026', receiptNext: 6 });
+
+    // un-mark then re-mark a payment: it keeps its number, the counter does not move
+    const m = d.milestones.find((x) => x.receiptNo === 'BAY-2026-0001')!;
+    await M7.upsertMilestone(db, { ...m, paid: false, paidOn: '', mode: '' });
+    await M7.upsertMilestone(db, { ...m, paid: true, paidOn: TODAY, mode: 'Cash' });
+    await M7.assignReceiptNos(db, gill.id, TODAY);
+    d = (await loadAll(db))!;
+    expect(d.milestones.find((x) => x.id === m.id)!.receiptNo).toBe('BAY-2026-0001');
+    expect(d.settings.receiptNext).toBe(6);
   });
 });

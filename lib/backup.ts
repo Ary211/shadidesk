@@ -2,7 +2,7 @@
  * Backup file format + restore parsing.
  *
  * Restore accepts two formats:
- *  1. Our own file: { app: 'shaadidesk', version: 1, exportedAt, data }
+ *  1. Our own file: { app: 'shaadidesk', version: 1, exportedAt, data }  ('shaadidesk' is the file id, kept after the rename to Bayana so old backups still restore)
  *  2. The old web prototype's "Backup copy karo" JSON (bookings with nested events/ms, crew.paid, ...)
  *
  * Everything coming in is treated as untrusted: each field is coerced to the right type, records
@@ -38,6 +38,7 @@ import {
   type WeddingEvent,
   type YMD,
 } from './types';
+import { BRAND } from '@/src/config/brand';
 
 export const BACKUP_VERSION = 1;
 
@@ -58,7 +59,7 @@ export function backupFileName(studio: string, today: YMD): string {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '') || 'studio';
-  return `shaadidesk-${slug}-${today}.json`;
+  return `${BRAND.name.toLowerCase()}-${slug}-${today}.json`;
 }
 
 export type ParseResult =
@@ -101,6 +102,8 @@ function settingsFrom(o: unknown, legacy: boolean): Settings {
     invoiceNext: Math.max(1, int(s.invoiceNext)),
     reviewLink: str(s.reviewLink).trim(),
     contractTemplate: str(s.contractTemplate),
+    receiptYear: /^\d{4}$/.test(str(s.receiptYear)) ? str(s.receiptYear) : '',
+    receiptNext: Math.max(1, int(s.receiptNext)),
   };
 }
 
@@ -204,6 +207,7 @@ function fromOwn(o: Obj, today: YMD): Data {
           paid: bool(m.paid),
           paidOn: bool(m.paid) && isValidYMD(m.paidOn) ? m.paidOn : '',
           mode: bool(m.paid) ? mode(m.mode) : '',
+          receiptNo: str(m.receiptNo),
         }),
       ),
     crew: arr(d.crew)
@@ -325,6 +329,7 @@ function fromPrototype(o: Obj, today: YMD, newId: IdGen): Data {
         paid,
         paidOn: paid ? (isValidYMD(m.paidOn) ? m.paidOn : today) : '',
         mode: paid ? mode(m.mode) : '',
+        receiptNo: '',
       });
     }
   }
@@ -373,9 +378,9 @@ export function parseBackup(text: string, today: YMD, newId: IdGen): ParseResult
   try {
     o = JSON.parse(text);
   } catch {
-    return { ok: false, error: 'This file is not JSON. Pick a ShaadiDesk backup file.' };
+    return { ok: false, error: `This file is not JSON. Pick a ${BRAND.name} backup file.` };
   }
-  if (!isObj(o)) return { ok: false, error: 'This does not look like a ShaadiDesk backup.' };
+  if (!isObj(o)) return { ok: false, error: `This does not look like a ${BRAND.name} backup.` };
 
   let data: Data;
   let format: 'shaadidesk' | 'prototype';
@@ -388,7 +393,7 @@ export function parseBackup(text: string, today: YMD, newId: IdGen): ParseResult
     data = fromPrototype(o, today, newId);
     format = 'prototype';
   } else {
-    return { ok: false, error: 'This does not look like a ShaadiDesk backup.' };
+    return { ok: false, error: `This does not look like a ${BRAND.name} backup.` };
   }
   const c = clean(data);
   return {

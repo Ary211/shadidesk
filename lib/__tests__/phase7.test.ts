@@ -78,9 +78,9 @@ describe('contracts', () => {
   test('default terms are filled', () => {
     const t = contractTerms(d, d.bookings[0]!);
     expect(t).toContain('Ananya & Kabir');
-    expect(t).toContain('Haldi 9 Dec (Home)');
+    expect(t).toContain('Haldi 9 Dec 2026 (Home)');
     expect(t).toContain('₹3,00,000');
-    expect(t).toContain('Advance: ₹90,000 (1 Nov)');
+    expect(t).toContain('Advance: ₹90,000 (1 Nov 2026)');
     expect(t).not.toMatch(/\{\w+\}/);
   });
 

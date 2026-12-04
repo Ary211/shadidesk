@@ -1,7 +1,6 @@
 /**
  * Turning form input into records, plus message/receipt text. Pure and tested.
  */
-import { baakiAmount, eventsOf, msOf, paidAmount } from './calc';
 import { fmtShort, isValidYMD } from './dates';
 import { makeMilestones } from './milestones';
 import { parseAmount, parsePositiveAmount, rs } from './money';
@@ -204,31 +203,4 @@ export function quoteText(s: Settings, l: Lead): string {
     date: fmtShort(l.date),
     budget: rs(l.budget),
   });
-}
-
-export function receiptText(data: Data, b: Booking, today: YMD): string {
-  const s = data.settings;
-  const ms = msOf(data, b.id);
-  const evs = eventsOf(data, b.id);
-  const paidLines = ms
-    .filter((m) => m.paid)
-    .sort((x, y) => x.paidOn.localeCompare(y.paidOn))
-    .map((m) => `  ${fmtShort(m.paidOn)}  ${m.label}  ${rs(m.amount)}${m.mode ? ` (${m.mode})` : ''}`);
-  const contact = [s.owner, s.phone, s.upi ? 'UPI ' + s.upi : ''].filter(Boolean).join(' · ');
-  return [
-    s.studio,
-    'Receipt · ' + fmtShort(today),
-    '',
-    'Client: ' + b.client,
-    ...(b.package ? ['Package: ' + b.package] : []),
-    'Events: ' + (evs.map((e) => `${e.type} ${fmtShort(e.date)}`).join(', ') || '—'),
-    '',
-    'Payments mili:',
-    ...(paidLines.length ? paidLines : ['  Abhi koi nahi']),
-    '',
-    'Total: ' + rs(b.total),
-    'Mila: ' + rs(paidAmount(ms)),
-    'Baaki: ' + rs(baakiAmount(b.total, ms)),
-    ...(contact ? ['', contact] : []),
-  ].join('\n');
 }

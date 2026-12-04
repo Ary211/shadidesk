@@ -1,4 +1,6 @@
-# ShaadiDesk
+# Bayana
+
+_Booking se payment tak._ (Earlier called ShaadiDesk. The name lives in `src/config/brand.ts`.)
 
 Booking aur paisa wasooli app for Indian wedding photographers. Expo (SDK 58) + React Native + TypeScript, offline-first on SQLite.
 

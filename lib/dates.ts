@@ -46,6 +46,12 @@ export function fmtShort(s: YMD | ''): string {
   return format(parseYMD(s), 'd MMM');
 }
 
+/** '2026-12-03' -> '3 Dec 2026' (receipts, invoices and other documents) */
+export function fmtDoc(s: YMD | ''): string {
+  if (!s || !isValidYMD(s)) return '';
+  return format(parseYMD(s), 'd MMM yyyy');
+}
+
 /** '2026-12-03' -> 'Thu' */
 export function fmtWeekday(s: YMD): string {
   if (!isValidYMD(s)) return '';

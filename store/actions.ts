@@ -63,6 +63,7 @@ export const addMilestone = (bookingId: string, m: { label: string; amount: numb
       paid: false,
       paidOn: '',
       mode: '',
+      receiptNo: '',
     }),
   );
 
@@ -127,6 +128,9 @@ export async function ensureInvoiceNo(bookingId: string): Promise<string | null>
   });
   return ok ? no : null;
 }
+
+/** Number any new payments of this booking before its receipt is shown or sent. */
+export const ensureReceiptNos = (bookingId: string) => run((db) => M.assignReceiptNos(db, bookingId, todayYMD()));
 
 /* packages */
 

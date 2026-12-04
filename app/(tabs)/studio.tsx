@@ -14,7 +14,7 @@ import { isValidVpa } from '@/lib/upi';
 import { todayYMD } from '@/lib/dates';
 import { parseAmount } from '@/lib/money';
 import { parseMuhuratInput } from '@/lib/peak';
-import { SPLIT_KEYS, type Settings, type SplitKey } from '@/lib/types';
+import { SETTINGS_EXTRAS, SPLIT_KEYS, type Settings, type SplitKey } from '@/lib/types';
 import { normalizeIndianMobile } from '@/lib/whatsapp';
 import { newId } from '@/db';
 import * as A from '@/store/actions';
@@ -199,8 +199,8 @@ export default function Studio() {
           </View>
         </View>
         <Note>
-          Invoice numbers will look like: {(f.invoicePrefix.trim() || 'SD').toUpperCase()}/{data.settings.invoiceFy || 'YYYY-YY'}/
-          {String(data.settings.invoiceNext).padStart(3, '0')} (restarts at 001 every April).
+          Invoice numbers will look like: {(f.invoicePrefix.trim() || SETTINGS_EXTRAS.invoicePrefix).toUpperCase()}/
+          {data.settings.invoiceFy || 'YYYY-YY'}/{String(data.settings.invoiceNext).padStart(3, '0')} (restarts at 001 every April).
         </Note>
         <Field
           label="Google review link"

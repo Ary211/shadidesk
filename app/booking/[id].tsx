@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { BookingForm } from '@/components/BookingForm';
-import { askReview, ExpensesCard, GstCard, makeInvoice, QrSheet } from '@/components/BookingExtras';
+import { askReview, ExpensesCard, GstCard, makeInvoice, makeReceiptPdf, QrSheet } from '@/components/BookingExtras';
 import { ContractCard, GalleryCard, LabCard, ShotButton } from '@/components/Phase7';
 import { confirm, showDialog } from '@/components/Dialog';
 import { MsChip, PaySheet, Row, sendReminder } from '@/components/domain';
@@ -12,7 +12,8 @@ import { Banner, Btn, Card, Chip, Kpi, Screen, Title, Txt } from '@/components/u
 import { fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { useToday } from '@/hooks/useToday';
-import { receiptText, validateEvent, validateMilestone, type Errors } from '@/lib/builders';
+import { validateEvent, validateMilestone, type Errors } from '@/lib/builders';
+import { receiptText } from '@/lib/receipt';
 import {
   baakiAmount,
   clashEventIds,
@@ -465,8 +466,10 @@ function ReceiptSheet({ visible, booking, onClose }: { visible: boolean; booking
   const [copied, setCopied] = useState<string | null>(null);
   const text = useMemo(() => receiptText(data, booking, today), [data, booking, today]);
   useEffect(() => {
-    if (visible) setCopied(null);
-  }, [visible]);
+    if (!visible) return;
+    setCopied(null);
+    void A.ensureReceiptNos(booking.id); // number new payments; the text updates when the store reloads
+  }, [visible, booking.id]);
   return (
     <Sheet visible={visible} onClose={onClose} title="Receipt">
       <View style={{ backgroundColor: c.panel, borderRadius: 12, borderWidth: 1, borderColor: c.line, padding: 14 }}>
@@ -481,6 +484,7 @@ function ReceiptSheet({ visible, booking, onClose }: { visible: boolean; booking
           onPress={async () => setCopied((await copyText(text)) ? 'Copied' : 'Could not copy, long-press the text to select it')}
         />
         <Btn label="Share" onPress={() => void shareText(text)} />
+        <Btn label="📄 Receipt PDF" onPress={() => void makeReceiptPdf(booking)} />
         <Btn label="Send on WhatsApp" kind="whatsapp" onPress={() => void openWhatsApp(booking.phone, text)} />
       </SheetActions>
     </Sheet>

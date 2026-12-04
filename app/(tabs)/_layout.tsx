@@ -9,6 +9,7 @@ import { useToday } from '@/hooks/useToday';
 import { clashes, milestoneStatus, newLeadsCount } from '@/lib/calc';
 import { useStore } from '@/store/useStore';
 import { useSync } from '@/store/useSync';
+import { BRAND } from '@/src/config/brand';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -69,7 +70,7 @@ export default function TabsLayout() {
           name={t.name}
           options={{
             title: t.title,
-            headerTitle: t.name === 'index' ? 'ShaadiDesk' : t.title,
+            headerTitle: t.name === 'index' ? BRAND.name : t.title,
             tabBarBadge: badges[t.name],
             tabBarIcon: ({ color, size }) => (
               <Ionicons name={t.icon} color={typeof color === 'string' ? color : undefined} size={size - 2} />

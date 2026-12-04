@@ -82,6 +82,8 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
     invoiceNext: Math.max(1, n(st.invoice_next)),
     reviewLink: s(st.review_link),
     contractTemplate: s(st.contract_template),
+    receiptYear: s(st.receipt_year),
+    receiptNext: Math.max(1, n(st.receipt_next)),
   };
 
   return {
@@ -123,6 +125,7 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
         paid: b(r.paid),
         paidOn: s(r.paid_on),
         mode: s(r.mode) as PaymentMode | '',
+        receiptNo: s(r.receipt_no),
       }),
     ),
     crew: crew.map((r) => ({ id: s(r.id), name: s(r.name), role: s(r.role), rate: n(r.rate_per_event), phone: s(r.phone) })),

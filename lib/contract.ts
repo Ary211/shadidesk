@@ -1,6 +1,6 @@
 /** Contract terms -> filled text -> PDF, plus the client's accept link. Pure and tested. */
 import { eventsOf, msOf } from './calc';
-import { fmtLong, fmtShort } from './dates';
+import { fmtDoc } from './dates';
 import { rs } from './money';
 import { esc } from './pdf';
 import type { Booking, Contract, Data, Settings } from './types';
@@ -27,10 +27,10 @@ export function contractTerms(data: Pick<Data, 'settings' | 'events' | 'mileston
   return fillTemplate(s.contractTemplate.trim() || DEFAULT_CONTRACT_TEMPLATE, {
     studio: s.studio,
     client: b.client,
-    events: evs.map((e) => `${e.type} ${fmtShort(e.date)}${e.venue ? ` (${e.venue})` : ''}`).join(', ') || '—',
+    events: evs.map((e) => `${e.type} ${fmtDoc(e.date)}${e.venue ? ` (${e.venue})` : ''}`).join(', ') || '—',
     package: b.package || '—',
     total: rs(b.total),
-    schedule: ms.map((m) => `   - ${m.label}: ${rs(m.amount)} (${fmtShort(m.due)})`).join('\n') || '   - As agreed',
+    schedule: ms.map((m) => `   - ${m.label}: ${rs(m.amount)} (${fmtDoc(m.due)})`).join('\n') || '   - As agreed',
   });
 }
 
@@ -58,7 +58,7 @@ export function acceptLink(pageUrl: string, cloudUrl: string, anonKey: string, t
 
 export function contractHtml(s: Settings, b: Booking, c: Contract): string {
   const accepted = c.acceptedAt
-    ? `<div class="box" style="border-color:#1d7447"><b>✔ Accepted</b> by ${esc(c.acceptedName)} on ${esc(fmtLong(c.acceptedAt.slice(0, 10)))}</div>`
+    ? `<div class="box" style="border-color:#1d7447"><b>✔ Accepted</b> by ${esc(c.acceptedName)} on ${esc(fmtDoc(c.acceptedAt.slice(0, 10)))}</div>`
     : `<div class="box">Client signature: ______________________ &nbsp; Date: __________</div>`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"/><style>
     body{font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#2a1a10;font-size:12.5px;margin:0}
@@ -69,7 +69,7 @@ export function contractHtml(s: Settings, b: Booking, c: Contract): string {
     pre{white-space:pre-wrap;font-family:inherit;line-height:1.55}
   </style></head><body>
   <div class="band"></div><h1>${esc(s.studio)}</h1>
-  <div class="muted">Agreement · ${esc(b.client)} · ${esc(fmtLong(c.created.slice(0, 10)))}</div>
+  <div class="muted">Agreement · ${esc(b.client)} · ${esc(fmtDoc(c.created.slice(0, 10)))}</div>
   <pre>${esc(c.terms)}</pre>
   ${accepted}
   <div class="muted" style="margin-top:14px;font-size:10px">Ref: ${esc(c.id.slice(0, 8))}</div>

@@ -1,0 +1,37 @@
+# Bayana: phase plan and decisions
+
+The master spec is [SPEC.md](SPEC.md). Each phase ends with typecheck + tests, a phone test list and a setup list,
+then waits for the owner to say "Phase N karo".
+
+## Phases
+
+| # | What | Spec sections | Status |
+|---|------|---------------|--------|
+| 1 | Rename to Bayana (one brand file, icon, splash, headers) + English receipts/documents, receipt numbers BAY-YYYY-NNNN | 1, 2 | ✅ done |
+| 2 | Supabase backend v2: migrations folder, studios + members + roles, RLS on every table, money-safe views/RPCs for Crew/Editor, policy test script | 3 (schema), 5 (server side) | next |
+| 3 | Accounts: welcome, sign up, email verify, login, password reset, session in secure store, onboarding | 4 | |
+| 4 | Sync v2: offline write queue, realtime, sync status chip, "Purana data upload karein?" | 3 (sync) | |
+| 5 | Team in the app: invites (7 days), roles, crew/editor home, activity log | 5 | |
+| 6 | Muhurat: central dates + admin screen, regions, studio overrides, demand day, city demand | 6 | |
+| 7 | Payments: payments table (partial payments), UPI link, Razorpay links + webhook Edge Functions | 7 | |
+| 8 | Booking pass (studio-to-studio referrals) | 8 | |
+| 9 | UI clean-up: 4 tabs + More, theme in src/theme, empty states, forms | 9 | |
+| 10 | Splash animation, skeletons, transitions, haptics, reduce-motion | 10 | |
+
+The order puts the server (2) before login (3) because login needs the studios/members tables,
+and sync (4) before team (5) because team members only see data once it syncs.
+
+## Decisions (owner's answers override the spec where they differ)
+
+- **App UI language: English.** The spec says Hinglish UI; the owner chose to keep the English UI (2026-12-04).
+- **WhatsApp messages: Hinglish**, except the receipt message, whose booking details are English
+  (greeting/closing stay Hinglish). **Receipt PDF and all other PDFs: English.**
+- **Hidden ids unchanged:** Android package `com.shaadidesk.app`, Expo slug `shaadidesk`, URL scheme and the
+  backup-file id stay, so the new APK installs over the old app and keeps its data. Only the visible name changes.
+- **Brand file:** `src/config/brand.ts`. `app.config.ts` reads it as text (works on any Node version on EAS);
+  a test checks they match. Icons: `python3 scripts/make-icons.py` redraws them from the brand's monogram.
+- **Receipt numbers:** one number per payment (paid milestone), given the first time a receipt showing it is
+  made; a receipt shows its latest payment's number. Counter per studio, restarts at 0001 each calendar year,
+  numbers never reused. Phase 7 moves numbering to the server so two phones offline can't clash.
+- **GST invoice numbers** keep their own series (`PREFIX/2026-27/001`). New studios get prefix `BAY`;
+  existing studios keep `SD` because issued invoice numbers must not change.

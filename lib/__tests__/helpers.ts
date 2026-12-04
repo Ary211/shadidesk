@@ -26,7 +26,7 @@ export function booking(p: Partial<Booking> = {}): Booking {
 }
 
 export function ms(p: Partial<Milestone> = {}): Milestone {
-  return { id: 'm1', bookingId: 'b1', label: 'Advance', amount: 30000, due: TODAY, paid: false, paidOn: '', mode: '', ...p };
+  return { id: 'm1', bookingId: 'b1', label: 'Advance', amount: 30000, due: TODAY, paid: false, paidOn: '', mode: '', receiptNo: '', ...p };
 }
 
 export function ev(p: Partial<WeddingEvent> = {}): WeddingEvent {

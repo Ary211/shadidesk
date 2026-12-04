@@ -56,7 +56,7 @@ export interface Settings {
   address: string;
   /** Default GST % for new invoices. */
   gstRate: number;
-  /** Invoice series prefix, e.g. 'SD' -> SD/2026-27/001 */
+  /** Invoice series prefix, e.g. 'BAY' -> BAY/2026-27/001 (old studios keep 'SD': issued invoice numbers never change) */
   invoicePrefix: string;
   /** Financial year of the last invoice issued, e.g. '2026-27' (series restarts each April). */
   invoiceFy: string;
@@ -67,6 +67,9 @@ export interface Settings {
   // Phase 7
   /** Contract terms with {placeholders}. '' = use the built-in default. */
   contractTemplate: string;
+  /** Receipt counter: year it counts for ('' = not started) and the next number. */
+  receiptYear: string;
+  receiptNext: number;
 }
 
 export interface Booking {
@@ -115,6 +118,8 @@ export interface Milestone {
   paid: boolean;
   paidOn: YMD | '';
   mode: PaymentMode | '';
+  /** BAY-2026-0001; given when the first receipt showing this payment is made. Never reused. */
+  receiptNo: string;
 }
 
 export interface Crew {
@@ -246,14 +251,25 @@ export const SETTINGS_EXTRAS = {
   gstin: '',
   address: '',
   gstRate: 18,
-  invoicePrefix: 'SD',
+  invoicePrefix: 'BAY',
   invoiceFy: '',
   invoiceNext: 1,
   reviewLink: '',
   contractTemplate: '',
+  receiptYear: '',
+  receiptNext: 1,
 } as const satisfies Pick<
   Settings,
-  'gstin' | 'address' | 'gstRate' | 'invoicePrefix' | 'invoiceFy' | 'invoiceNext' | 'reviewLink' | 'contractTemplate'
+  | 'gstin'
+  | 'address'
+  | 'gstRate'
+  | 'invoicePrefix'
+  | 'invoiceFy'
+  | 'invoiceNext'
+  | 'reviewLink'
+  | 'contractTemplate'
+  | 'receiptYear'
+  | 'receiptNext'
 >;
 
 /** Team roles. Owner: everything. Photographer: only their assigned events, no money. */

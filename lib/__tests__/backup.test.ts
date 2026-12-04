@@ -130,7 +130,7 @@ describe('backup', () => {
   });
 
   test('file name', () => {
-    expect(backupFileName('Lens & Lights Studio', TODAY)).toBe('shaadidesk-lens-lights-studio-2026-12-03.json');
-    expect(backupFileName('!!!', TODAY)).toBe('shaadidesk-studio-2026-12-03.json');
+    expect(backupFileName('Lens & Lights Studio', TODAY)).toBe('bayana-lens-lights-studio-2026-12-03.json');
+    expect(backupFileName('!!!', TODAY)).toBe('bayana-studio-2026-12-03.json');
   });
 });

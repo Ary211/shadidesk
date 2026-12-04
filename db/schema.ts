@@ -214,6 +214,12 @@ export const MIGRATIONS: string[] = [
   UPDATE shot_templates SET event_type = 'Wedding', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
     WHERE event_type = 'Shaadi' AND NOT EXISTS (SELECT 1 FROM shot_templates WHERE event_type = 'Wedding');
   `,
+  // v5: receipt numbers (BAY-2026-0001) per paid milestone + the studio's counter
+  `
+  ALTER TABLE milestones ADD COLUMN receipt_no TEXT NOT NULL DEFAULT '';
+  ALTER TABLE settings ADD COLUMN receipt_year TEXT NOT NULL DEFAULT '';
+  ALTER TABLE settings ADD COLUMN receipt_next INTEGER NOT NULL DEFAULT 1;
+  `,
 ];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {

@@ -179,6 +179,11 @@ create table if not exists public.muhurat_dates (
 alter table public.settings add column if not exists contract_template text not null default '';
 alter table public.bookings add column if not exists gallery_link text not null default '';
 
+-- Bayana Phase 1: receipt numbers ------------------------------------------
+alter table public.milestones add column if not exists receipt_no text not null default '';
+alter table public.settings add column if not exists receipt_year text not null default '';
+alter table public.settings add column if not exists receipt_next integer not null default 1;
+
 create table if not exists public.lab_orders (
   owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
   id text not null,

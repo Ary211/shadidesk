@@ -57,6 +57,8 @@ export const TABLES = {
       invoice_next: x.invoiceNext,
       review_link: x.reviewLink,
       contract_template: x.contractTemplate,
+      receipt_year: x.receiptYear,
+      receipt_next: x.receiptNext,
     }),
     false,
   ),
@@ -99,6 +101,7 @@ export const TABLES = {
     paid: b(x.paid),
     paid_on: x.paidOn,
     mode: x.mode,
+    receipt_no: x.receiptNo,
   })),
   crew: def<Crew>('crew', ['id'], (x) => ({ id: x.id, name: x.name, role: x.role, rate_per_event: x.rate, phone: x.phone })),
   crew_payouts: def<CrewPayout>('crew_payouts', ['id'], (x) => ({
