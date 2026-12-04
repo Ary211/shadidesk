@@ -17,6 +17,8 @@ npm install
 npx expo start
 ```
 
+New here? Start with [SETUP.md](SETUP.md).
+
 Scan the QR code with Expo Go. If the phone can't connect (office/hotel WiFi often blocks it), try `npx expo start --tunnel`.
 
 ## Android APK banao (EAS)
@@ -43,21 +45,20 @@ For the Play Store later, use `--profile production` (makes an .aab bundle). Bef
 
 ## Cloud sync (Supabase) set karo
 
-App bina cloud ke bhi poora chalta hai (data phone ki SQLite mein). Cloud sirf do phone / naya phone ke liye hai.
+**Poori step-by-step guide (computer setup → Supabase → Razorpay → APK → phone update): [SETUP.md](SETUP.md).**
 
-1. supabase.com pe free project banao.
-2. **SQL Editor** → `supabase/schema.sql` paste karke **Run** (dobara chalana safe hai).
-3. **Authentication → Email Templates → Magic Link**: body mein `{{ .Token }}` daalo, taaki email mein 6 digit code aaye (link nahi).
-4. **Project Settings → API** se URL aur `anon` key lo. `.env.example` ko `.env` naam se copy karke bharo.
-5. `npx expo start` dobara chalao. Studio → Cloud sync → email → code → Login.
+App bina cloud ke bhi poora chalta hai (data phone ki SQLite mein). Cloud do phone, team login, client links aur
+Razorpay ke liye hai. Server ka saara setup `supabase/migrations/` mein hai (naam ke order mein, har file ek
+baar); details `supabase/README.md` mein.
 
-Kaise kaam karta hai: har row pe `updated_at`; jo naya, wahi jeetega (last-write-wins). Server pe trigger yahi rule lagata hai, aur RLS se har account sirf apna data dekhta hai. Sample data kabhi cloud pe nahi jaata.
+Kaise kaam karta hai: har row pe `updated_at`; jo naya, wahi jeetega (last-write-wins). RLS se har studio sirf
+apna data dekhta hai. Sample data kabhi cloud pe nahi jaata.
 
 Dhyaan: free Supabase project 7 din bina use ke "pause" ho jaata hai — dashboard se resume karna padta hai.
 
 ## Team login aur online agreement (Phase 7)
 
-Dono ke liye Cloud sync set hona chahiye (upar wala section). `supabase/schema.sql` dobara Run karo — naye tables/functions aa jayenge, purana data safe.
+Dono ke liye Cloud sync set hona chahiye (upar wala section, saari migrations chali hui).
 
 **Team (photographer) login**
 1. Crew tab mein photographer add karo.
