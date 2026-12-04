@@ -273,7 +273,7 @@ export default function MyWork() {
                                     }}
                                   >
                                     {on ? (
-                                      <Txt w="bold" color="#fff">
+                                      <Txt w="bold" color={c.onChip}>
                                         ✓
                                       </Txt>
                                     ) : null}

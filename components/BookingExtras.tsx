@@ -128,11 +128,12 @@ function Line({ k, v, bold }: { k: string; v: string; bold?: boolean }) {
 /* ---------- payment QR ---------- */
 
 export function QrCode({ text, size = 220 }: { text: string; size?: number }) {
+  const { c } = useTheme();
   const { d, size: n } = useMemo(() => qrPath(qrMatrix(text)), [text]);
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${n} ${n}`} accessibilityLabel="UPI QR code">
-      <Rect width={n} height={n} fill="#fff" />
-      <Path d={d} fill="#000" />
+      <Rect width={n} height={n} fill={c.qrBg} />
+      <Path d={d} fill={c.qrInk} />
     </Svg>
   );
 }
@@ -160,7 +161,7 @@ export function QrSheet({ target, onClose }: { target: { b: Booking; m: Mileston
                 style={{
                   alignItems: 'center',
                   padding: 12,
-                  backgroundColor: '#fff',
+                  backgroundColor: c.qrBg,
                   borderRadius: 12,
                   borderWidth: 1,
                   borderColor: c.line,

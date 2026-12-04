@@ -146,7 +146,7 @@ export function Btn({
   const look: Record<BtnKind, { bg: string; fg: string; border: string }> = {
     primary: { bg: c.primary, fg: c.onRail, border: c.primary },
     plain: { bg: c.bg, fg: c.ink, border: c.line },
-    whatsapp: { bg: c.wa, fg: '#fff', border: c.wa },
+    whatsapp: { bg: c.wa, fg: c.onWa, border: c.wa },
     ghost: { bg: 'transparent', fg: c.ink, border: 'transparent' },
     danger: { bg: c.bg, fg: c.red, border: c.line },
   };

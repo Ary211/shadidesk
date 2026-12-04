@@ -16,12 +16,10 @@ import { BRAND } from '@/src/config/brand';
 type IconName = keyof typeof Ionicons.glyphMap;
 
 const TABS: { name: string; title: string; icon: IconName }[] = [
-  { name: 'index', title: 'Today', icon: 'sunny-outline' },
+  { name: 'index', title: 'Home', icon: 'home-outline' },
   { name: 'bookings', title: 'Bookings', icon: 'book-outline' },
   { name: 'calendar', title: 'Calendar', icon: 'calendar-outline' },
-  { name: 'crew', title: 'Crew', icon: 'people-outline' },
-  { name: 'leads', title: 'Leads', icon: 'funnel-outline' },
-  { name: 'studio', title: 'Studio', icon: 'settings-outline' },
+  { name: 'more', title: 'More', icon: 'menu-outline' },
 ];
 
 export default function TabsLayout() {
@@ -34,11 +32,12 @@ export default function TabsLayout() {
   const badges = useMemo<Record<string, string | number | undefined>>(() => {
     const overdue = data.milestones.filter((m) => milestoneStatus(m, today) === 'overdue').length;
     const leads = newLeadsCount(data.leads);
+    const clash = clashes(data, today).length > 0;
     return {
       index: overdue || undefined,
       bookings: data.bookings.length || undefined,
-      leads: leads || undefined,
-      crew: clashes(data, today).length ? '!' : undefined,
+      // More holds Leads (new leads) and Crew (clash "!").
+      more: clash ? '!' : leads || undefined,
     };
   }, [data, today]);
 
@@ -55,16 +54,16 @@ export default function TabsLayout() {
         headerRight: () => <SyncChip />,
         tabBarStyle: {
           backgroundColor: c.rail,
-          borderTopColor: 'rgba(255,255,255,0.12)',
+          borderTopColor: c.railLine,
           height: 62 + insets.bottom,
           paddingBottom: insets.bottom,
         },
         tabBarActiveBackgroundColor: c.gold,
         tabBarActiveTintColor: c.onGold,
-        tabBarInactiveTintColor: 'rgba(255,255,255,0.82)',
+        tabBarInactiveTintColor: c.railMuted,
         tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11 },
         tabBarItemStyle: { borderRadius: 10, marginHorizontal: 2, marginVertical: 4, minHeight: 48 },
-        tabBarBadgeStyle: { backgroundColor: 'rgba(255,255,255,0.9)', color: c.rail, fontFamily: fonts.bold, fontSize: 10 },
+        tabBarBadgeStyle: { backgroundColor: c.railBadge, color: c.rail, fontFamily: fonts.bold, fontSize: 10 },
       }}
     >
       {TABS.map((t) => (

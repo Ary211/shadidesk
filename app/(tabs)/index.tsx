@@ -67,10 +67,12 @@ export default function Today() {
       {data.bookings.length === 0 ? (
         <Card>
           <Title size={22}>Getting started</Title>
-          <Txt>1. In the Studio tab, enter your studio name, phone and UPI ID.</Txt>
-          <Txt>2. In the Crew tab, add your photographers / videographers.</Txt>
+          <Txt>1. Settings: enter your studio name, phone and UPI ID.</Txt>
+          <Btn small label="Open Settings" onPress={() => router.push('/studio')} />
+          <Txt>2. Crew: add your photographers / videographers.</Txt>
+          <Btn small label="Add crew" onPress={() => router.push('/crew')} />
           <Txt>3. Add your first wedding with "+ New booking" — the payment schedule is created automatically.</Txt>
-          <Note>Have old data? Studio tab → "Restore from backup file".</Note>
+          <Note>Have old data? More → Settings → "Restore from backup file".</Note>
         </Card>
       ) : null}
 

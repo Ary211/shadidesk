@@ -4,7 +4,7 @@ import { confirm } from '@/components/Dialog';
 import { Row } from '@/components/domain';
 import { ChipSelect, DateField, Field } from '@/components/form';
 import { Sheet, SheetActions } from '@/components/Sheet';
-import { Banner, Btn, Card, Screen, Title, Txt } from '@/components/ui';
+import { Banner, Btn, Card, Screen, Txt } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
 import { useToday } from '@/hooks/useToday';
 import { validateCrew, type Errors } from '@/lib/builders';
@@ -35,12 +35,11 @@ export default function CrewScreen() {
     <Screen>
       <View style={{ gap: 8 }}>
         <View>
-          <Title size={30}>Crew & freelancers</Title>
           <Txt muted>
             {data.crew.length} people · {rs(v.dueTotal)} payouts due
           </Txt>
         </View>
-        <Btn label="+ New crew member" kind="primary" onPress={() => setForm('new')} />
+        {data.crew.length ? <Btn label="+ New crew member" kind="primary" onPress={() => setForm('new')} /> : null}
       </View>
 
       {v.cl.length ? (
@@ -57,6 +56,7 @@ export default function CrewScreen() {
       {v.rows.length === 0 ? (
         <Card>
           <Txt muted>No crew yet. Add your photographers, videographers and editors here, then assign them to events.</Txt>
+          <Btn label="+ Add first crew member" kind="primary" onPress={() => setForm('new')} />
         </Card>
       ) : (
         <Card>

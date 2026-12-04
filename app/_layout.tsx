@@ -4,12 +4,13 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { useAuth } from '@/store/useAuth';
+import { isOffice } from '@/lib/auth';
+import { useAuth, useRole } from '@/store/useAuth';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DialogHost } from '@/components/Dialog';
-import { SyncHost } from '@/components/SyncChip';
-import { fonts, MAROON } from '@/constants/theme';
+import { SyncChip, SyncHost } from '@/components/SyncChip';
+import { fonts, GOLD, MAROON } from '@/src/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { useStore } from '@/store/useStore';
 
@@ -23,21 +24,24 @@ export default function RootLayout() {
   const hasStudio = useAuth((s) => !!s.studio);
   const onboarding = useAuth((s) => s.onboarding);
   const recovering = useAuth((s) => s.recovering);
+  const role = useRole();
 
   useEffect(() => {
     // Local data first (instant, offline), then the saved login (also works offline).
     void init().then(() => useAuth.getState().init());
   }, [init]);
 
-  const headerOpts = (title: string) => ({
+  const headerOpts = (title: string, sync = false) => ({
     headerShown: true,
     title,
     headerBackTitle: 'Back',
     headerStyle: { backgroundColor: c.rail },
     headerTintColor: c.onRail,
     headerTitleStyle: { fontFamily: fonts.semibold },
+    ...(sync ? { headerRight: () => <SyncChip /> } : {}),
   });
   const signedIn = auth === 'signedIn';
+  const office = isOffice(role);
   // Which part of the app is open. The server checks every permission again; this only picks screens.
   const gate = {
     app: auth === 'local' || (signedIn && hasStudio && !onboarding && !recovering),
@@ -62,7 +66,7 @@ export default function RootLayout() {
   if (!ready || !fontsDone || auth === 'loading') {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: MAROON }}>
-        <ActivityIndicator color="#f2a900" size="large" />
+        <ActivityIndicator color={GOLD} size="large" />
       </View>
     );
   }
@@ -86,33 +90,19 @@ export default function RootLayout() {
         <Stack.Screen name="auth/callback" />
         <Stack.Protected guard={gate.app}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="booking/[id]"
-          options={{
-            headerShown: true,
-            title: 'Booking',
-            headerBackTitle: 'Bookings',
-            headerStyle: { backgroundColor: c.rail },
-            headerTintColor: c.onRail,
-            headerTitleStyle: { fontFamily: fonts.semibold },
-          }}
-        />
         <Stack.Screen name="my-work" options={{ gestureEnabled: false }} />
-        <Stack.Screen name="team" options={headerOpts('Team')} />
-        <Stack.Screen name="activity" options={headerOpts('Activity')} />
-        <Stack.Screen name="admin-muhurat" options={headerOpts('Muhurat admin')} />
-        <Stack.Screen name="passes" options={headerOpts('Booking pass')} />
-        <Stack.Screen
-          name="reports"
-          options={{
-            headerShown: true,
-            title: 'Reports',
-            headerBackTitle: 'Back',
-            headerStyle: { backgroundColor: c.rail },
-            headerTintColor: c.onRail,
-            headerTitleStyle: { fontFamily: fonts.semibold },
-          }}
-        />
+        {/* Office screens (owner/manager; local mode counts as owner). Crew/editors never get here; the server checks too. */}
+        <Stack.Protected guard={office}>
+          <Stack.Screen name="booking/[id]" options={{ ...headerOpts('Booking', true), headerBackTitle: 'Bookings' }} />
+          <Stack.Screen name="leads" options={headerOpts('Leads', true)} />
+          <Stack.Screen name="crew" options={headerOpts('Crew', true)} />
+          <Stack.Screen name="studio" options={headerOpts('Settings', true)} />
+          <Stack.Screen name="team" options={headerOpts('Team')} />
+          <Stack.Screen name="activity" options={headerOpts('Activity')} />
+          <Stack.Screen name="admin-muhurat" options={headerOpts('Muhurat admin')} />
+          <Stack.Screen name="passes" options={headerOpts('Booking pass')} />
+          <Stack.Screen name="reports" options={headerOpts('Reports')} />
+        </Stack.Protected>
         </Stack.Protected>
       </Stack>
       <DialogHost />

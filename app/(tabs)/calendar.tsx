@@ -153,7 +153,7 @@ export default function Calendar() {
                           marginTop: 2,
                         }}
                       >
-                        <Txt w="semibold" size={9} color="#fff" numberOfLines={1}>
+                        <Txt w="semibold" size={9} color={c.onChip} numberOfLines={1}>
                           {event.type.slice(0, 4)}: {firstName(booking.client)}
                         </Txt>
                       </View>

@@ -6,7 +6,7 @@ import { openBooking } from '@/components/domain';
 import { ChipSelect, DateField, Field } from '@/components/form';
 import { PackagePicker } from '@/components/Packages';
 import { Sheet, SheetActions } from '@/components/Sheet';
-import { Btn, Chip, Screen, Title, Txt } from '@/components/ui';
+import { Btn, Chip, Screen, Txt } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
 import { quoteText, validateLead, type Errors } from '@/lib/builders';
 import { openLeads } from '@/lib/calc';
@@ -41,7 +41,6 @@ export default function Leads() {
     <Screen>
       <View style={{ gap: 8 }}>
         <View>
-          <Title size={30}>Leads</Title>
           <Txt muted>From inquiry to booking · {cols[2]?.leads.length ?? 0} confirmed · swipe sideways</Txt>
         </View>
         <Btn label="+ New lead" kind="primary" onPress={() => setForm('new')} />

@@ -60,9 +60,14 @@ export default function Bookings() {
           </View>
         }
         ListEmptyComponent={
-          <Txt muted style={{ paddingVertical: 16 }}>
-            {data.bookings.length ? 'Nothing found.' : 'No bookings yet. Tap "+ New booking".'}
-          </Txt>
+          <View style={{ paddingVertical: 16, gap: 8 }}>
+            <Txt muted>{data.bookings.length ? 'Nothing found.' : 'No bookings yet. Your first wedding is one tap away.'}</Txt>
+            {data.bookings.length ? (
+              <Btn small label="Clear search" onPress={() => setQ('')} />
+            ) : (
+              <Btn label="+ Add first booking" kind="primary" onPress={() => setNewOpen(true)} />
+            )}
+          </View>
         }
         renderItem={({ item: r, index }) => (
           <Row

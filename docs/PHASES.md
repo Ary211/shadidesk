@@ -180,3 +180,21 @@ and sync (4) before team (5) because team members only see data once it syncs.
   SQL. Decision: keep v1 to same-city matching in the app UI.
 - Tests: `supabase/tests/booking_pass_test.sql` (28 checks), `lib/__tests__/passes.test.ts`.
 
+
+### Phase 9: UI clean-up
+
+- **4 tabs:** Home, Bookings, Calendar, More. Leads, Crew and Settings moved out of the tab bar into
+  `app/leads.tsx`, `app/crew.tsx`, `app/studio.tsx` (stack screens with a back arrow and the sync chip).
+  Reason: 6 tabs were too cramped on small phones; daily work is Home/Bookings/Calendar.
+- **More tab:** one list of big rows: Leads (badge: new leads), Crew (badge: clash), Team, Booking pass, Activity
+  (login only), Reports, Settings, Admin (app admins only). The More tab icon shows "!" on a crew clash, else the
+  new-leads count.
+- **Office-only screens** (booking detail, leads, crew, settings, team, activity, passes, reports, admin) sit in a
+  `Stack.Protected guard={isOffice(role)}` group, so crew/editor logins can't even open them by URL. The server
+  (RLS / functions) still checks every permission; this only hides screens.
+- **Theme:** `src/theme/index.ts` is the single source (colours light/dark, `space`, `type`, `radius`, fonts,
+  `TOUCH`). `constants/theme.ts` re-exports it so old imports keep working. No hard-coded colours left in screens.
+  Light background is a warmer `#fbf7f4`.
+- **Empty states:** every list that can be empty says what to do and has a button (first booking, first crew
+  member, clear search, go to leads, Home "Getting started" with Settings/Crew buttons).
+- Home keeps the big "Still to collect" figure, "+ New booking" and "Payment lo" on each due row.

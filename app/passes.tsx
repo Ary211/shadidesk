@@ -1,6 +1,7 @@
 /** Booking pass: open passes from studios near me, my sent/taken passes, and the referral hisaab. */
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
+import { router } from 'expo-router';
 import { confirm } from '@/components/Dialog';
 import { ChipSelect, Field } from '@/components/form';
 import { Banner, Btn, Card, Chip, Kpi, Note, Screen, Title, Txt } from '@/components/ui';
@@ -150,6 +151,7 @@ export default function Passes() {
           ? (
               <Card>
                 <Txt muted>No passes yet. Use "Booking pass karo" on a lead or a booking.</Txt>
+                <Btn small label="Go to leads" onPress={() => router.push('/leads')} />
               </Card>
             )
           : mine.map((p) => (

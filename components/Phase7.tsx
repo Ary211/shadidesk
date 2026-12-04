@@ -350,7 +350,7 @@ function ShotSheet({ e, onClose }: { e: WeddingEvent | null; onClose: () => void
               }}
             >
               {on ? (
-                <Txt w="bold" color="#fff">
+                <Txt w="bold" color={c.onChip}>
                   ✓
                 </Txt>
               ) : null}

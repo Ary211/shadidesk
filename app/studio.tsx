@@ -152,7 +152,6 @@ export default function Studio() {
   return (
     <Screen>
       <View>
-        <Title size={30}>Studio settings</Title>
         <Txt muted>Everything is saved on this phone; no internet needed.</Txt>
       </View>
 

@@ -59,7 +59,7 @@ export function SyncChip() {
         paddingHorizontal: 10,
         minHeight: 32,
         borderRadius: 16,
-        backgroundColor: status === 'error' ? c.redBg : 'rgba(255,255,255,0.14)',
+        backgroundColor: status === 'error' ? c.redBg : c.railChip,
       }}
     >
       <Ionicons name={ICON[status]} size={15} color={status === 'error' ? c.red : c.onRail} />

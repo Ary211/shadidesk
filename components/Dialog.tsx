@@ -38,7 +38,7 @@ export function DialogHost() {
   const close = useDialog((s) => s.close);
   return (
     <Modal visible={!!open} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(20,5,10,0.55)', justifyContent: 'center', padding: 20 }} onPress={close}>
+      <Pressable style={{ flex: 1, backgroundColor: c.scrim, justifyContent: 'center', padding: 20 }} onPress={close}>
         <Pressable
           onPress={() => undefined}
           style={{ backgroundColor: c.bg, borderRadius: 18, padding: 20, gap: 12, borderWidth: 1, borderColor: c.line }}
