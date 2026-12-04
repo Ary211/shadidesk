@@ -21,6 +21,8 @@ export interface SignUpForm {
   confirm: string;
   /** true = "I was invited to a studio": studio fields are not needed. */
   joining: boolean;
+  /** "Main freelancer hoon": a Crew Network profile instead of a studio (city + phone, no studio name). */
+  freelancer?: boolean;
   studioName: string;
   city: string;
   phone: string;
@@ -49,7 +51,7 @@ export function checkSignUp(f: SignUpForm): FormErrors<SignUpForm> {
   if (f.password.length < MIN_PASSWORD) e.password = `At least ${MIN_PASSWORD} characters`;
   if (f.confirm !== f.password) e.confirm = "Passwords don't match";
   if (!f.joining) {
-    if (f.studioName.trim().length < 2) e.studioName = 'Enter the studio name';
+    if (!f.freelancer && f.studioName.trim().length < 2) e.studioName = 'Enter the studio name';
     if (f.city.trim().length < 2) e.city = 'Enter the city';
     if (!tenDigitPhone(f.phone)) e.phone = '10-digit mobile number';
   }

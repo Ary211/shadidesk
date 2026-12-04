@@ -60,6 +60,11 @@ select tests.login('c3000000-0000-0000-0000-00000000000c'); set local role authe
 insert into tests.ids values ('C', public.create_studio('Studio C', 'Delhi', '9876543212', 'C')); reset role;
 select tests.login('c4000000-0000-0000-0000-00000000000c'); set local role authenticated;
 insert into tests.ids values ('D', public.create_studio('Studio D', 'Kharar', '9876543213', 'D')); reset role;
+-- Booking Pass is Pro (phase 10a): a free studio can't post one, even through the API.
+select tests.login('c1000000-0000-0000-0000-00000000000c'); set local role authenticated;
+select tests.fails($$select public.create_pass(tests.id('A'), '{2099-03-10}', 'Mohali', 'Wedding', 0, 0, 'percent', 10, 'X', '9800000001', true)$$, 'free studio cannot post a pass');
+reset role;
+insert into public.studio_plan (studio_id, plan) select v, 'pro' from tests.ids where k in ('A', 'B', 'C', 'D');
 update studios set nearby_cities = '{Mohali}' where id = tests.id('D');
 insert into studio_members (studio_id, user_id, role, crew_id) values (tests.id('B'), 'c5000000-0000-0000-0000-00000000000c', 'crew', gen_random_uuid());
 -- Studio D is busy on 2099-03-10

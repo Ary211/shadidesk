@@ -20,6 +20,7 @@ phases are committed one after another and decisions are written here instead of
 | 10 | Splash animation, skeletons, transitions, haptics, reduce-motion | 10 | ✅ done |
 | 9a | Parity: GST invoice, packages, quotation | 11 a–c | ✅ done |
 | 9b | Parity: crew payouts, delivery tracking, reminders, expenses report, terms acceptance | 11 d–h | ✅ done |
+| 10a | Plans (Free/Pro) + Crew Network (freelancer marketplace) + server push | 12.0, 12.1 | ✅ done |
 
 The order puts the server (2) before login (3) because login needs the studios/members tables,
 and sync (4) before team (5) because team members only see data once it syncs.
@@ -348,9 +349,79 @@ Album print → Delivered.
 `db/__tests__/repo.test.ts`. **Run the server migration before installing the new APK** on team phones (an old
 APK talking to the migrated server would show the old 6 stage names for a short while — harmless, labels only).
 
+### Phase 10a: plans (Free / Pro) + Crew Network
+
+**Plans (12.0).**
+- Tables `plans` (free, pro + feature list) and `studio_plan` (plan, `valid_until`, note, set_by). Members can read
+  their own studio's row; **nobody can write it except `admin_set_plan`** (app admins). Expired Pro = Free
+  automatically (`private.plan_of` compares `valid_until` with today in IST).
+- Server gate `private.has_feature(studio, key)`; the app's `hasFeature()` (lib/plans.ts) only hides buttons.
+  Pro features: `autopilot`, `date_hold`, `crew_network`, `booking_pass`.
+- **Booking Pass**: *posting* a pass needs Pro (trigger on `booking_passes` insert, so no API path skips it).
+  *Taking* another studio's pass stays free — decided so Free studios still get value from the network and the
+  studios who pay for posting get more takers.
+- **Existing Booking Pass users keep it**: studios that had already posted a pass get 90 days of Pro from the
+  migration (note "Existing Booking Pass user"). Nothing they started breaks; nothing is deleted.
+- **Crew Network searching is free** for every studio (shows the value); **sending requests is Pro**.
+- No billing yet (spec: admin sets plans by hand). "Ask for Pro" (`request_pro`, owner/manager) puts the studio on
+  top of the admin list with an "Asked for Pro" chip. `TODO(billing)` left in lib/plans.ts and app/upgrade.tsx.
+- Upgrade screen (More → Upgrade to Pro / Bayana Pro): what Pro gives, what stays free, valid-till date. No prices,
+  no numbers, no testimonials (none exist yet).
+- Admin screen is now **More → Admin** with three tabs (Studio plans / Freelancers / Reports) and a link to the
+  muhurat dates screen.
+
+**Crew Network (12.1).**
+- **Account type at sign-up**: "Main studio hoon" / "Main freelancer hoon" / "Team invite mila hai" (the old
+  "joining" switch became the third choice). Freelancer sign-up asks city + phone, no studio name; stored as
+  `account_type: 'freelancer'` in the user's metadata. A logged-in person with no studio can also tap
+  "Main freelancer hoon" on the "Your studio" screen. Freelancers get their own home screen (`/freelancer`:
+  Requests | Calendar | Profile), not the studio tabs.
+- **Freelancers are NOT added as studio members.** That was the alternative (re-use crew logins) but it would make
+  them part of the studio's team list and let a studio's data rules apply to them. Instead the confirmed request
+  itself is their record: date, event type, venue area, call time, role, agreed rate, and the studio's name and
+  phone. They never get rows from `bookings`, `events`, `milestones`, `crew` (tested).
+- **Requests are always for one of the studio's own events** (picked from upcoming events on the phone; the server
+  reads the date / type / time from the event, never from the phone). This is what lets "on accept: added as crew
+  on that event" work. The event must have synced first ("Sync and try again" otherwise).
+- **On accept** (`private.confirm_request`): a studio crew row is created (or re-used, matched by
+  `crew.freelancer_id`, a server-only column) with the freelancer's name and phone; the crew row is assigned to
+  the event with `event_crew.rate` = agreed rate — that *is* the payout entry in the 9b crew ledger (earned −
+  paid = balance), so no separate table; the day is marked busy (linked to the request); other studios' open
+  requests for that day are auto-declined; both sides get a notification; the studio activity log gets a line.
+- **Counter**: the freelancer may counter once; the studio then has 24 h to accept it. Either side can cancel a
+  confirmed booking until the event day; cancelling frees the day and removes the event assignment (soft delete,
+  so phones hear about it). After the event, ratings: studio rates the freelancer (1–5 + note), freelancer rates
+  the studio ("paid on time?"). Only average + count are ever shown; notes are readable by nobody through the API.
+- **24 h expiry** is lazy: no cron. Requests past `expires_at` show as "Expired" and can't be answered.
+- **Availability**: no row = free; Busy / Tentative rows per date. Tentative still shows in search with a chip;
+  Busy hides the freelancer. Booked days can't be freed by hand. Studios never read `freelancer_days`.
+- **Privacy**: phones (both ways) only after confirm. Hidden or suspended profiles never appear in search.
+  Studio B never sees studio A's requests (RLS `parties_read` + office checks in every function; tested).
+- **Abuse**: max 20 requests per studio per 24 h; max 5 reports per person per day; block (either side) cancels
+  open requests and hides them from each other's search; admin verify (blue tick ✔, search shows verified first)
+  and suspend (cancels their open requests). A freelancer can't set their own tick (trigger + no update grant).
+- **Search order**: verified first, then rating, then number of ratings, then name. Max 50 results. City match is
+  case/space-insensitive exact match (nearby cities: later).
+
+**Notifications + push (shared with 10b/10c).**
+- `notifications` table (per user, read by the owner only) + `my_notifications` / `read_notifications`. The app
+  shows unread ones as a "New updates" card on the freelancer screen and Crew dhoondo.
+- Push: the phone saves its Expo push token (`save_push_token`, max 5 phones per person). Edge Function
+  `push-dispatch` (cron every minute, `x-cron-secret` header) claims unsent notifications (`push_batch`, service
+  role only, each row once) and sends them through Expo's push service; dead tokens are removed. Tapping a push
+  opens the screen in its `route` (only app routes are accepted). Without an EAS project id (`eas init`) the app
+  skips push quietly and the in-app list still works.
+- The tap handler moved from ReminderHost to a new always-on `CloudHost`, which also keeps the plan fresh.
+
+**Files / tests.** Server migration `20261204000007_plans_crew_network.sql`; tests
+`supabase/tests/crew_network_test.sql` (91 checks: plan gating through the API, freelancer can't read studio
+bookings/events/money/crew, studio B can't read or cancel A's requests, counter, expiry, confirm effects,
+ratings, blocks, reports, admin, push batch), `booking_pass_test.sql` now also checks a Free studio can't post;
+`lib/__tests__/phase10a.test.ts` (18). No local DB change (v10 stays).
+
 ### Plan ahead: 9b and the USP phases 10a–10e (spec section 12)
 
-9b is done (above). Order and why:
+9b and 10a are done (above). Order and why:
 
 1. **9b first** (payouts per event, delivery stages with due dates + editor, reminders/notifications, expenses
    report, terms acceptance). Section 12 builds on it: 10a creates a payout entry "using Phase 9 payouts",

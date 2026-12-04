@@ -7,6 +7,8 @@ import { checkPassForm, type FeeType, type PassForm } from '@/lib/passes';
 import type { YMD } from '@/lib/types';
 import { createPass, PassError } from '@/services/passes';
 import { cloudStudioId, useAuth } from '@/store/useAuth';
+import { useFeature } from '@/store/usePlan';
+import { ProNeeded } from './Network';
 import { ChipSelect, DateField, Field } from './form';
 import { Sheet, SheetActions } from './Sheet';
 import { Btn, Chip, Note, Txt } from './ui';
@@ -25,6 +27,7 @@ const FEE_TYPES: readonly FeeType[] = ['percent', 'fixed'];
 export function PassSheet({ prefill, onClose, onDone }: { prefill: PassPrefill | null; onClose: () => void; onDone?: () => void }) {
   const { c } = useTheme();
   const sid = useAuth(() => cloudStudioId());
+  const pro = useFeature('booking_pass');
   const [f, setF] = useState<PassForm | null>(null);
   const [add, setAdd] = useState('');
   const [err, setErr] = useState<Partial<Record<keyof PassForm, string>>>({});
@@ -137,9 +140,10 @@ export function PassSheet({ prefill, onClose, onDone }: { prefill: PassPrefill |
           <Note>Open for 48 hours. Max 10 passes a day.</Note>
         </>
       )}
+      {sid && !pro ? <ProNeeded what="Posting a booking pass" /> : null}
       <SheetActions>
         <Btn label="Cancel" onPress={onClose} />
-        {sid ? <Btn label="Send pass" kind="primary" loading={busy} disabled={!f.consent} onPress={() => void submit()} /> : null}
+        {sid ? <Btn label="Send pass" kind="primary" loading={busy} disabled={!f.consent || !pro} onPress={() => void submit()} /> : null}
       </SheetActions>
     </Sheet>
   );

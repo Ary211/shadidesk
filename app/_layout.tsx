@@ -5,13 +5,14 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { isOffice } from '@/lib/auth';
-import { useAuth, useRole } from '@/store/useAuth';
+import { useAuth, useIsFreelancer, useRole } from '@/store/useAuth';
 import { Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DialogHost } from '@/components/Dialog';
 import { SyncChip, SyncHost } from '@/components/SyncChip';
 import { fonts, MAROON } from '@/src/theme';
 import { PaidHost } from '@/components/Motion';
+import { CloudHost } from '@/components/CloudHost';
 import { ReminderHost } from '@/components/ReminderHost';
 import { Splash } from '@/components/Splash';
 import { useReduceMotion } from '@/src/motion';
@@ -29,6 +30,7 @@ export default function RootLayout() {
   const onboarding = useAuth((s) => s.onboarding);
   const recovering = useAuth((s) => s.recovering);
   const role = useRole();
+  const freelancer = useIsFreelancer();
   const reduce = useReduceMotion();
 
   useEffect(() => {
@@ -52,7 +54,9 @@ export default function RootLayout() {
     app: auth === 'local' || (signedIn && hasStudio && !onboarding && !recovering),
     signedOut: auth === 'signedOut',
     recovering: signedIn && recovering,
-    needsStudio: signedIn && !hasStudio && !recovering,
+    needsStudio: signedIn && !hasStudio && !recovering && !freelancer,
+    // Crew Network freelancer: their own home (also reachable from My work if they are on a studio team too).
+    freelancer: signedIn && freelancer && !recovering && !onboarding,
     onboarding: signedIn && hasStudio && onboarding && !recovering,
   };
 
@@ -111,13 +115,20 @@ export default function RootLayout() {
               <Stack.Screen name="admin-muhurat" options={headerOpts('Muhurat admin')} />
               <Stack.Screen name="passes" options={headerOpts('Booking pass')} />
               <Stack.Screen name="reports" options={headerOpts('Reports')} />
+              <Stack.Screen name="crew-find" options={headerOpts('Crew dhoondo')} />
+              <Stack.Screen name="upgrade" options={headerOpts('Bayana Pro')} />
+              <Stack.Screen name="admin" options={headerOpts('Admin')} />
             </Stack.Protected>
+          </Stack.Protected>
+          <Stack.Protected guard={gate.freelancer}>
+            <Stack.Screen name="freelancer" options={{ gestureEnabled: false }} />
           </Stack.Protected>
         </Stack>
       )}
       <DialogHost />
       <SyncHost />
       {!loading && gate.app ? <ReminderHost /> : null}
+      {!loading ? <CloudHost /> : null}
       <PaidHost />
       <Splash done={!loading} />
     </SafeAreaProvider>

@@ -37,7 +37,7 @@ npx supabase db push
 
 SQL Editor → paste `supabase/tests/rls_test.sql` → **Run**. The last line must say **ALL RLS TESTS PASSED**.
 Then the same with `supabase/tests/muhurat_test.sql` (**ALL MUHURAT TESTS PASSED**), `payments_test.sql` and
-`booking_pass_test.sql`, `invoice_quotes_test.sql` and `payouts_delivery_test.sql`.
+`booking_pass_test.sql`, `invoice_quotes_test.sql`, `payouts_delivery_test.sql` and `crew_network_test.sql`.
 It creates test users and studios inside a transaction and rolls everything back, so nothing is left behind.
 
 On a computer with PostgreSQL installed you can run the same tests without Supabase:
@@ -45,7 +45,7 @@ On a computer with PostgreSQL installed you can run the same tests without Supab
 bash scripts/db-test.sh
 ```
 
-## 4. Make yourself an app admin (for the Muhurat admin screen)
+## 4. Make yourself an app admin (Admin screen: plans, freelancers, muhurat dates)
 
 Sign up in the app first, then in the SQL Editor (put your own email):
 ```sql
@@ -53,7 +53,8 @@ insert into public.app_admins (user_id)
 select id from auth.users where email = 'you@example.com'
 on conflict (user_id) do nothing;
 ```
-Then open the app → Settings → Muhurat dates → **Admin: central muhurat dates**, and paste lines like
+Then open the app → More → **Admin**. Studio plans: give a studio Pro (with an end date) or move it back to Free.
+Freelancers: verify (blue tick) or suspend. Reports: what studios/freelancers reported. Muhurat dates: paste lines like
 `2027-01-22,north,Drik Panchang` (one date per line; region north/south/east/west).
 
 ## 5. Payments: Razorpay Edge Functions (optional; UPI links work without this)
@@ -85,6 +86,39 @@ the Edge Function encrypts it (AES-256-GCM) and only Edge Functions can read it 
 
 If `PAYMENT_SECRETS_KEY` is ever changed, every studio must connect Razorpay again (old secrets can't be read).
 
+## 6. Push notifications (Crew Network requests; later Autopilot and Date Hold)
+
+Without this the app still works: updates show inside the app. With it, phones get a push.
+
+1. **EAS project id** (once, on your computer, in the repo folder): `npx eas init`. This writes
+   `extra.eas.projectId` into app.json — commit that change yourself, then build a new APK.
+2. **Android push key (FCM)**: Firebase console → create a project → Project settings → **Service accounts** →
+   **Generate new private key** (a JSON file; keep it out of git). Then:
+   ```bash
+   npx eas credentials
+   ```
+   Android → production → **Google Service Account** → *Manage your Google Service Account Key for Push
+   Notifications (FCM V1)* → upload that JSON.
+3. **Cron secret**: make one and add it as an Edge Function secret `CRON_SECRET`:
+   ```bash
+   openssl rand -hex 24
+   ```
+4. Deploy the function:
+   ```bash
+   npx supabase functions deploy push-dispatch --no-verify-jwt
+   ```
+5. Run it every minute. Dashboard → **Database → Extensions**: turn on `pg_cron` and `pg_net`. Then SQL Editor
+   (put your project ref and the same secret):
+   ```sql
+   select cron.schedule('bayana-push', '* * * * *', $$
+     select net.http_post(
+       url := 'https://<project-ref>.supabase.co/functions/v1/push-dispatch',
+       headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', '<CRON_SECRET>'),
+       body := '{}'::jsonb)
+   $$);
+   ```
+   Check: Dashboard → Edge Functions → push-dispatch → Logs shows `sent N` every minute.
+
 ## How access works
 
 | Role | Sees | Can change |
@@ -93,5 +127,7 @@ If `PAYMENT_SECRETS_KEY` is ever changed, every studio must connect Razorpay aga
 | Manager | everything in the studio | everything except team, payment settings, deleting the studio |
 | Crew | only their assigned events (date, time, venue, client name + phone, shot list) through `crew_assignments()` | mark their event done |
 | Editor | only bookings assigned to them for delivery through `editor_deliveries()` | delivery stage (server refuses "Delivered" while money is due) |
+| Freelancer (Crew Network) | own profile, own days, own requests (date, event type, venue area, call time, rate; studio phone only once confirmed) | own profile and calendar; accept / decline / counter / cancel; rate, block, report |
+| App admin | the Admin screen lists (studios + plans, freelancers, reports) | studio plans, verify / suspend freelancers, muhurat dates |
 
 Crew and editors have **no read access to any table**, so money columns can never reach their phones.

@@ -33,6 +33,7 @@ import { parsePositiveAmount, rs } from '@/lib/money';
 import { type Booking, type EventType, EVENT_TYPES, type Milestone, MODE_LABEL, STAGES, STAGE_DELIVERED, type WeddingEvent } from '@/lib/types';
 import * as A from '@/store/actions';
 import { useStore } from '@/store/useStore';
+import { cloudStudioId, useAuth } from '@/store/useAuth';
 import { copyText, openWhatsApp, shareText } from '@/utils/share';
 
 export default function BookingDetail() {
@@ -169,7 +170,7 @@ export default function BookingDetail() {
                 {e.date <= today ? (
                   <Btn small label={e.done ? 'Not done' : 'Mark done'} onPress={() => void A.setEventDone(e.id, !e.done)} />
                 ) : null}
-                {data.crew.some((x) => !e.crew.includes(x.id)) ? (
+                {data.crew.some((x) => !e.crew.includes(x.id)) || (cloudStudioId() && e.date >= today) ? (
                   <Btn small kind="primary" label="+ Crew" onPress={() => setCrewFor(e)} />
                 ) : null}
                 <Btn
@@ -474,6 +475,7 @@ function AddMsSheet({ visible, bookingId, today, onClose }: { visible: boolean; 
 /** Pick crew for an event. Shows who is already busy that day so clashes are avoided up front. */
 function CrewPickSheet({ event, onClose }: { event: WeddingEvent | null; onClose: () => void }) {
   const { c } = useTheme();
+  const cloud = useAuth(() => !!cloudStudioId());
   const data = useStore((s) => s.data);
   const busy = useMemo(() => {
     const set = new Set<string>();
@@ -504,6 +506,15 @@ function CrewPickSheet({ event, onClose }: { event: WeddingEvent | null; onClose
         </Row>
       ))}
       {free.length === 0 ? <Txt color={c.mut}>All crew are already on this event.</Txt> : null}
+      {cloud && event ? (
+        <Btn
+          label="🔍 Need someone else? Crew dhoondo"
+          onPress={() => {
+            onClose();
+            router.push({ pathname: '/crew-find', params: { event: event.id } });
+          }}
+        />
+      ) : null}
       <SheetActions>
         <Btn label="Close" onPress={onClose} />
       </SheetActions>

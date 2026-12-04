@@ -7,6 +7,7 @@ import { supabase } from './supabase';
 export class PassError extends Error {}
 
 const KNOWN: [RegExp, string][] = [
+  [/pro feature/, 'Posting a booking pass is a Pro feature. See "Upgrade to Pro" in More.'],
   [/client consent/, 'Ask the client first and tick the box.'],
   [/max 10 passes/, 'You can pass at most 10 clients a day.'],
   [/own pass/, "You can't take your own pass."],

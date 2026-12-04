@@ -14,7 +14,7 @@ export default function StudioSetup() {
   const user = useAuth((s) => s.user);
   const offline = useAuth((s) => s.studioOffline);
   const loading = useAuth((s) => s.loadingStudio);
-  const { loadStudio, createStudio, signOut } = useAuth.getState();
+  const { loadStudio, createStudio, signOut, becomeFreelancer } = useAuth.getState();
   const [name, setName] = useState(user?.meta.studioName ?? '');
   const [city, setCity] = useState(user?.meta.city ?? '');
   const [phone, setPhone] = useState(user?.meta.phone ?? '');
@@ -46,6 +46,11 @@ export default function StudioSetup() {
       <Field label="Mobile number" value={phone} onChangeText={setPhone} error={errs.phone} keyboardType="phone-pad" maxLength={15} />
       <ErrorText text={error} />
       <Btn label="Create studio" kind="primary" loading={busy} onPress={create} />
+      <Txt w="semibold" style={{ marginTop: 8 }}>
+        Freelancer ho?
+      </Txt>
+      <Note>Photographer, cinematographer, drone, editor... Make a Crew Network profile and get booking requests from studios.</Note>
+      <Btn label="Main freelancer hoon" loading={busy} onPress={() => void run(() => becomeFreelancer())} />
       <LinkBtn label="Log out" onPress={() => confirm('Log out?', () => void signOut(), 'Log out')} />
     </AuthShell>
   );

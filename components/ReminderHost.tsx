@@ -5,14 +5,13 @@
 import { useEffect } from 'react';
 import { isOffice } from '@/lib/auth';
 import { planReminders } from '@/lib/reminders';
-import { listenForTaps, scheduleReminders } from '@/services/notifications';
+import { scheduleReminders } from '@/services/notifications';
 import { useRole } from '@/store/useAuth';
 import { useStore } from '@/store/useStore';
 
 export function ReminderHost() {
   const data = useStore((s) => s.data);
   const office = isOffice(useRole());
-  useEffect(() => listenForTaps(), []);
   useEffect(() => {
     if (!office || data.settings.isSample) return;
     // Wait for a quiet moment: sync and typing change data many times in a row.

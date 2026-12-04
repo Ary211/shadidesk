@@ -23,7 +23,11 @@ export async function signUp(f: SignUpForm): Promise<{ needsVerify: boolean }> {
         emailRedirectTo: AUTH_REDIRECT,
         data: {
           full_name: f.fullName.trim(),
-          ...(f.joining ? { joining: true } : { studio_name: f.studioName.trim(), city: f.city.trim(), phone: tenDigitPhone(f.phone) }),
+          ...(f.joining
+            ? { joining: true }
+            : f.freelancer
+              ? { account_type: 'freelancer', city: f.city.trim(), phone: tenDigitPhone(f.phone) }
+              : { studio_name: f.studioName.trim(), city: f.city.trim(), phone: tenDigitPhone(f.phone) }),
         },
       },
     })
@@ -113,5 +117,11 @@ export async function createStudio(name: string, city: string, phone: string, fu
 
 export async function updateStudio(id: string, patch: { name?: string; city?: string; phone?: string; region?: string }): Promise<void> {
   const { error } = await supabase().from('studios').update(patch).eq('id', id);
+  if (error) fail(error);
+}
+
+/** A logged-in person without a studio who wants to work as a freelancer (Crew Network). */
+export async function markFreelancer(): Promise<void> {
+  const { error } = await supabase().auth.updateUser({ data: { account_type: 'freelancer' } }).catch(fail);
   if (error) fail(error);
 }

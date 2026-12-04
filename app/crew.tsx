@@ -17,12 +17,15 @@ import type { Crew } from '@/lib/types';
 import { firstName, normalizeIndianMobile } from '@/lib/whatsapp';
 import * as A from '@/store/actions';
 import { useStore } from '@/store/useStore';
+import { cloudStudioId, useAuth } from '@/store/useAuth';
+import { router } from 'expo-router';
 import { callPhone } from '@/utils/share';
 
 export default function CrewScreen() {
   const { c } = useTheme();
   const data = useStore((s) => s.data);
   const today = useToday();
+  const cloud = useAuth(() => !!cloudStudioId());
   const [form, setForm] = useState<Crew | 'new' | null>(null);
   const [payFor, setPayFor] = useState<Crew | null>(null);
 
@@ -42,6 +45,7 @@ export default function CrewScreen() {
           </Txt>
         </View>
         {data.crew.length ? <Btn label="+ New crew member" kind="primary" onPress={() => setForm('new')} /> : null}
+        {cloud ? <Btn label="🔍 Crew dhoondo (freelancers free on your date)" onPress={() => router.push('/crew-find')} /> : null}
       </View>
 
       {v.owed.length ? (

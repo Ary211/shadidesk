@@ -1,23 +1,28 @@
-/** Sign up: name, email, password (twice), studio name, city, 10-digit phone. Then the verify-email screen. */
+/**
+ * Sign up: name, email, password (twice), account type (studio / freelancer / team invite), then studio name (studios),
+ * city and 10-digit phone. Then the verify-email screen.
+ */
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Switch, View } from 'react-native';
 import { AuthShell, ErrorText, LinkBtn, PasswordField, useSubmit } from '@/components/auth';
-import { Field } from '@/components/form';
-import { Btn, Note, Txt } from '@/components/ui';
-import { useTheme } from '@/hooks/useTheme';
+import { ChipSelect, Field } from '@/components/form';
+import { Btn, Note } from '@/components/ui';
 import { checkSignUp, type FormErrors, hasErrors, MIN_PASSWORD, normEmail, type SignUpForm } from '@/lib/auth';
 import { useAuth } from '@/store/useAuth';
 
-const EMPTY: SignUpForm = { fullName: '', email: '', password: '', confirm: '', joining: false, studioName: '', city: '', phone: '' };
+const EMPTY: SignUpForm = { fullName: '', email: '', password: '', confirm: '', joining: false, freelancer: false, studioName: '', city: '', phone: '' };
+
+type Kind = 'studio' | 'freelancer' | 'team';
+const KINDS: readonly Kind[] = ['studio', 'freelancer', 'team'];
+const KIND_LABEL: Record<Kind, string> = { studio: 'Main studio hoon', freelancer: 'Main freelancer hoon', team: 'Team invite mila hai' };
 
 export default function SignUp() {
-  const { c } = useTheme();
   const signUp = useAuth((s) => s.signUp);
   const [f, setF] = useState<SignUpForm>(EMPTY);
   const [errs, setErrs] = useState<FormErrors<SignUpForm>>({});
   const [tried, setTried] = useState(false);
   const { busy, error, run } = useSubmit();
+  const kind: Kind = f.joining ? 'team' : f.freelancer ? 'freelancer' : 'studio';
 
   const set = <K extends keyof SignUpForm>(k: K, v: SignUpForm[K]) => {
     const next = { ...f, [k]: v };
@@ -64,20 +69,26 @@ export default function SignUp() {
         error={errs.confirm}
         autoComplete="new-password"
       />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
-        <Switch
-          value={f.joining}
-          onValueChange={(v) => set('joining', v)}
-          trackColor={{ true: c.primary, false: c.line }}
-          accessibilityLabel="I am joining a studio team"
-        />
-        <Txt style={{ flex: 1 }}>I'm joining a studio team (I got an invite)</Txt>
-      </View>
+      <ChipSelect
+        label="Account type"
+        options={KINDS}
+        value={kind}
+        render={(k) => KIND_LABEL[k]}
+        onChange={(k) => {
+          const next = { ...f, joining: k === 'team', freelancer: k === 'freelancer' };
+          setF(next);
+          if (tried) setErrs(checkSignUp(next));
+        }}
+      />
       {f.joining ? (
         <Note>Use the same email your studio owner invited. You'll join their studio after you log in.</Note>
       ) : (
         <>
-          <Field label="Studio name" value={f.studioName} onChangeText={(v) => set('studioName', v)} error={errs.studioName} />
+          {f.freelancer ? (
+            <Note>Studios in your city find you in the Crew Network and send booking requests. Always free.</Note>
+          ) : (
+            <Field label="Studio name" value={f.studioName} onChangeText={(v) => set('studioName', v)} error={errs.studioName} />
+          )}
           <Field label="City" value={f.city} onChangeText={(v) => set('city', v)} error={errs.city} placeholder="Chandigarh" />
           <Field
             label="Mobile number"
@@ -89,6 +100,7 @@ export default function SignUp() {
             maxLength={15}
             placeholder="98765 43210"
           />
+          {f.freelancer ? <Note>Your number stays hidden until you confirm a booking.</Note> : null}
         </>
       )}
       <ErrorText text={error} />

@@ -8,3 +8,7 @@ verify_jwt = true
 # Razorpay calls this one without a user login; the X-Razorpay-Signature check is the security.
 [functions.razorpay-webhook]
 verify_jwt = false
+
+# Called by the scheduler (pg_cron) with the x-cron-secret header, not by a logged-in user.
+[functions.push-dispatch]
+verify_jwt = false

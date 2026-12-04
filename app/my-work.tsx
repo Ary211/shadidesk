@@ -23,7 +23,8 @@ import { scheduleReminders } from '@/services/notifications';
 import { type Assignment, byDate, type Delivery } from '@/lib/team';
 import { STAGE_DELIVERED, STAGES } from '@/lib/types';
 import { crewAssignments, editorDeliveries, markEventDone, myEarnings, setDeliveryLinks, setDeliveryStage, TeamError } from '@/services/team';
-import { useAuth } from '@/store/useAuth';
+import { router } from 'expo-router';
+import { useAuth, useIsFreelancer } from '@/store/useAuth';
 import { callPhone, openWhatsApp } from '@/utils/share';
 
 const CACHE = 'bayana_my_work';
@@ -46,6 +47,7 @@ export default function MyWork() {
   const signOut = useAuth((s) => s.signOut);
   const studios = useAuth((s) => s.studios);
   const switchStudio = useAuth((s) => s.switchStudio);
+  const freelancer = useIsFreelancer();
   const [events, setEvents] = useState<Assignment[] | null>(null);
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [earnings, setEarnings] = useState<EarningRow[]>([]);
@@ -169,6 +171,7 @@ export default function MyWork() {
             {studio?.name || 'Studio'} · {studio ? ROLE_LABEL[studio.role] : ''} · {user?.fullName || user?.email}
           </Txt>
         </View>
+        {freelancer ? <Btn label="Crew Network (my freelance requests)" onPress={() => router.push('/freelancer')} /> : null}
         {state === 'offline' ? <Banner tone="gold">No internet. Showing the last saved list.</Banner> : null}
         {err ? <Banner tone="red">{err}</Banner> : null}
 

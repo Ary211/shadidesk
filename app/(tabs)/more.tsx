@@ -6,7 +6,9 @@ import { Chip, Screen, Txt } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
 import { useToday } from '@/hooks/useToday';
 import { clashes, newLeadsCount } from '@/lib/calc';
+import { isOffice } from '@/lib/auth';
 import { useAuth, useRole } from '@/store/useAuth';
+import { useIsPro } from '@/store/usePlan';
 import { useMuhurat } from '@/store/useMuhurat';
 import { useStore } from '@/store/useStore';
 import { TOUCH } from '@/src/theme';
@@ -27,7 +29,10 @@ export default function More() {
   const today = useToday();
   const cloud = useAuth((s) => s.status === 'signedIn' && !!s.studio);
   const admin = useMuhurat((s) => s.isAdmin);
-  const owner = useRole() === 'owner';
+  const role = useRole();
+  const owner = role === 'owner';
+  const office = isOffice(role);
+  const pro = useIsPro();
   const leads = newLeadsCount(data.leads);
   const clash = clashes(data, today).length;
 
@@ -39,7 +44,16 @@ export default function More() {
     { href: '/reports', title: 'Reports', sub: 'Money in, money out, best months', icon: 'bar-chart-outline', show: owner },
     { href: '/activity', title: 'Activity log', sub: 'Who did what', icon: 'time-outline', show: cloud },
     { href: '/studio', title: 'Settings', sub: 'Studio, payments, muhurat, backup', icon: 'settings-outline' },
-    { href: '/admin-muhurat', title: 'Admin', sub: 'Central muhurat dates', icon: 'shield-checkmark-outline', show: admin },
+    { href: '/crew-find', title: 'Crew dhoondo', sub: 'Book free freelancers in your city', icon: 'search-outline', show: cloud && office },
+    {
+      href: '/upgrade',
+      title: pro ? 'Bayana Pro' : 'Upgrade to Pro',
+      sub: pro ? 'Your Pro features' : 'Autopilot, date hold, crew booking, booking pass',
+      icon: 'star-outline',
+      badge: pro ? 'PRO' : undefined,
+      show: cloud && office,
+    },
+    { href: '/admin', title: 'Admin', sub: 'Plans, freelancers, reports, muhurat dates', icon: 'shield-checkmark-outline', show: admin },
   ];
 
   return (
@@ -74,7 +88,7 @@ export default function More() {
                   {i.sub}
                 </Txt>
               </View>
-              {i.badge ? <Chip tone={i.badge === 'Clash!' ? 'red' : 'gold'} label={i.badge} /> : null}
+              {i.badge ? <Chip tone={i.badge === 'Clash!' ? 'red' : i.badge === 'PRO' ? 'maroon' : 'gold'} label={i.badge} /> : null}
               <Ionicons name="chevron-forward" size={18} color={c.mut} />
             </Pressable>
           ))}

@@ -18,7 +18,7 @@ export interface AuthUser {
   email: string;
   fullName: string;
   /** Studio details typed at sign-up (used to create the studio at first login). */
-  meta: { studioName: string; city: string; phone: string; joining: boolean };
+  meta: { studioName: string; city: string; phone: string; joining: boolean; freelancer: boolean };
 }
 
 interface AuthState {
@@ -46,6 +46,8 @@ interface AuthState {
   switchStudio: (id: string) => Promise<void>;
   finishOnboarding: () => Promise<void>;
   finishRecovery: () => void;
+  /** No studio: work as a freelancer instead (opens the freelancer screen). */
+  becomeFreelancer: () => Promise<void>;
   useOffline: () => Promise<void>;
   /** From "local" mode back to the login screens. */
   goToLogin: () => Promise<void>;
@@ -79,7 +81,13 @@ function toUser(u: { id: string; email?: string | null; user_metadata?: Record<s
     id: u.id,
     email: u.email ?? '',
     fullName: String(m.full_name ?? ''),
-    meta: { studioName: String(m.studio_name ?? ''), city: String(m.city ?? ''), phone: String(m.phone ?? ''), joining: !!m.joining },
+    meta: {
+      studioName: String(m.studio_name ?? ''),
+      city: String(m.city ?? ''),
+      phone: String(m.phone ?? ''),
+      joining: !!m.joining,
+      freelancer: m.account_type === 'freelancer',
+    },
   };
 }
 
@@ -159,7 +167,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     try {
       await auth.acceptMyInvites();
       let list = await auth.myStudios();
-      if (!list.length && !user.meta.joining && user.meta.studioName) {
+      if (!list.length && !user.meta.joining && !user.meta.freelancer && user.meta.studioName) {
         await auth.createStudio(user.meta.studioName, user.meta.city, user.meta.phone, user.fullName);
         await AsyncStorage.setItem(kOnboard(user.id), 'pending');
         set({ onboarding: true });
@@ -201,6 +209,13 @@ export const useAuth = create<AuthState>((set, get) => ({
 
   finishRecovery: () => set({ recovering: false }),
 
+  becomeFreelancer: async () => {
+    const user = get().user;
+    if (!user) return;
+    await auth.markFreelancer();
+    set({ user: { ...user, meta: { ...user.meta, freelancer: true, joining: false } } });
+  },
+
   useOffline: async () => {
     await AsyncStorage.setItem(K_OFFLINE, '1').catch(() => undefined);
     set({ status: 'local' });
@@ -224,3 +239,6 @@ export function cloudStudioId(): string | null {
   const a = useAuth.getState();
   return a.status === 'signedIn' && a.studio && isOffice(a.studio.role) ? a.studio.id : null;
 }
+
+/** This login is a Crew Network freelancer (chose "Main freelancer hoon"). */
+export const useIsFreelancer = () => useAuth((s) => s.status === 'signedIn' && !!s.user?.meta.freelancer);
