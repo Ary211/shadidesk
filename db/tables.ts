@@ -67,6 +67,7 @@ export const TABLES = {
       sac: x.sac,
       quote_terms: x.quoteTerms,
       autopilot_days: x.autopilotDays,
+      hold_refund_policy: x.holdRefundPolicy,
     }),
     false,
   ),

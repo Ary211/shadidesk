@@ -7,6 +7,9 @@ import { listenForTaps } from '@/services/notifications';
 import { registerPush } from '@/services/push';
 import { useAuth } from '@/store/useAuth';
 import { usePlan } from '@/store/usePlan';
+import { useHolds } from '@/store/useHolds';
+import { isOffice } from '@/lib/auth';
+import { useRole } from '@/store/useAuth';
 
 export function CloudHost() {
   const signedIn = useAuth((s) => s.status === 'signedIn');
@@ -18,5 +21,14 @@ export function CloudHost() {
   useEffect(() => {
     if (signedIn) void registerPush();
   }, [signedIn]);
+  // Date holds (owner/manager): for "On hold" on the calendar and leads; the server releases them on time.
+  const office = isOffice(useRole());
+  useEffect(() => {
+    const hs = office ? sid : null;
+    void useHolds.getState().load(hs);
+    if (!hs) return;
+    const t = setInterval(() => void useHolds.getState().load(hs), 5 * 60_000);
+    return () => clearInterval(t);
+  }, [sid, office]);
   return null;
 }

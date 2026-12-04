@@ -1,7 +1,7 @@
 // Razorpay -> POST /functions/v1/razorpay-webhook?studio=<studio uuid>
 // No user JWT (Razorpay calls it): the X-Razorpay-Signature with the studio's webhook secret is the check.
 import { admin, env } from '../_shared/http.ts';
-import { decryptSecret, isUuid, parseWebhook, verifyWebhook } from '../_shared/razorpay.ts';
+import { decryptSecret, isUuid, parseHoldWebhook, parseWebhook, verifyWebhook } from '../_shared/razorpay.ts';
 
 const reply = (status: number, text: string) => new Response(text, { status });
 
@@ -19,8 +19,18 @@ Deno.serve(async (req) => {
     const secret = await decryptSecret(a.webhook_secret_enc, env('PAYMENT_SECRETS_KEY'));
     if (!(await verifyWebhook(raw, req.headers.get('x-razorpay-signature'), secret))) return reply(401, 'bad signature');
 
-    const p = parseWebhook(JSON.parse(raw));
-    if (!p) return reply(200, 'ignored'); // other events: acknowledge so Razorpay stops retrying
+    const body = JSON.parse(raw);
+    const p = parseWebhook(body);
+    if (!p) {
+      // Date hold token (phase 10c): the server turns the lead into a booking.
+      const h = parseHoldWebhook(body);
+      if (!h) return reply(200, 'ignored'); // other events: acknowledge so Razorpay stops retrying
+      const { data, error } = await db.rpc('record_hold_payment', {
+        sid, hid: h.holdId, payment_id: h.paymentId, amount_paise: h.amountPaise, method: h.method, paid_at: h.paidAt,
+      });
+      if (error) return reply(500, 'retry');
+      return reply(200, String(data));
+    }
     const { data, error } = await db.rpc('record_razorpay_payment', {
       sid, mid: p.milestoneId, payment_id: p.paymentId, amount_paise: p.amountPaise, method: p.method, paid_at: p.paidAt, link_id: p.linkId,
     });

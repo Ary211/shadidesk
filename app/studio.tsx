@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { AutopilotSettings } from '@/components/Autopilot';
+import { HoldSettings } from '@/components/DateHold';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { AccountCard } from '@/components/AccountCard';
@@ -252,6 +253,7 @@ export default function Studio() {
 
       <ReminderCard />
       <AutopilotSettings />
+      <HoldSettings />
 
       <Card>
         <Title size={22}>Messages</Title>

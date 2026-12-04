@@ -23,3 +23,6 @@ verify_jwt = true
 # Meta calls this one; the X-Hub-Signature-256 check (app secret) is the security.
 [functions.whatsapp-webhook]
 verify_jwt = false
+
+[functions.hold-link]
+verify_jwt = true

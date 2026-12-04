@@ -98,6 +98,9 @@ export interface Settings {
   // Phase 10b
   /** Autopilot reminder days relative to the due date, e.g. '-3,0,3,7'. */
   autopilotDays: string;
+  // Phase 10c
+  /** Refund policy printed on the date hold token message. '' = not shown. */
+  holdRefundPolicy: string;
 }
 
 export interface Booking {
@@ -403,6 +406,7 @@ export const SETTINGS_EXTRAS = {
   sac: '998383',
   quoteTerms: '',
   autopilotDays: '-3,0,3,7',
+  holdRefundPolicy: '',
 } as const satisfies Pick<
   Settings,
   | 'gstin'
@@ -420,5 +424,6 @@ export const SETTINGS_EXTRAS = {
   | 'sac'
   | 'quoteTerms'
   | 'autopilotDays'
+  | 'holdRefundPolicy'
 >;
 

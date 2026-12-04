@@ -20,6 +20,7 @@ import { type Lead, LEAD_SOURCES, LEAD_STAGES, type Quote } from '@/lib/types';
 import { normalizeIndianMobile } from '@/lib/whatsapp';
 import * as A from '@/store/actions';
 import { PassSheet, type PassPrefill } from '@/components/PassSheet';
+import { HoldBox, HoldWarning } from '@/components/DateHold';
 import { useAuth } from '@/store/useAuth';
 import { useMuhurat } from '@/store/useMuhurat';
 import { useStore } from '@/store/useStore';
@@ -170,6 +171,7 @@ function LeadCard({ l, onEdit }: { l: Lead; onEdit: () => void }) {
           ) : null}
         </View>
       ) : null}
+      <HoldBox l={l} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
         {i < 2 ? <Btn small kind="whatsapp" label="Quote" onPress={() => void openWhatsApp(l.phone, quoteText(data.settings, l))} /> : null}
         {i < 2 ? (
@@ -249,6 +251,7 @@ function LeadSheet({ target, onClose }: { target: Lead | 'new' | null; onClose: 
       <Field label="Name" value={f.name} onChangeText={set('name')} error={err.name} />
       <Field label="Phone" keyboardType="phone-pad" value={f.phone} onChangeText={set('phone')} error={err.phone} />
       <DateField label="Wedding date" value={f.date} onChange={set('date')} error={err.date} />
+      <HoldWarning date={f.date} leadId={editing?.id} />
       <PackagePicker
         value={f.packageId}
         onPick={(pk) =>

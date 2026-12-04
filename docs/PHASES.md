@@ -22,6 +22,7 @@ phases are committed one after another and decisions are written here instead of
 | 9b | Parity: crew payouts, delivery tracking, reminders, expenses report, terms acceptance | 11 d–h | ✅ done |
 | 10a | Plans (Free/Pro) + Crew Network (freelancer marketplace) + server push | 12.0, 12.1 | ✅ done |
 | 10b | Wasooli Autopilot: auto payment reminders (tap-to-send or WhatsApp Cloud API) | 12.2 | ✅ done |
+| 10c | Date Hold Token: token link, "On hold" dates, paid → booking on the server, auto release | 12.3 | ✅ done |
 
 The order puts the server (2) before login (3) because login needs the studios/members tables,
 and sync (4) before team (5) because team members only see data once it syncs.
@@ -462,6 +463,45 @@ ratings, blocks, reports, admin, push batch), `booking_pass_test.sql` now also c
 `settings.autopilot_days`; synced). Tests: `supabase/tests/autopilot_test.sql` (41 checks: quiet hours, one per
 client per day, latest step only, toggle/paid/Free skip, no double claim, office-only list, STOP, owner-only
 connect), `lib/__tests__/phase10b.test.ts` (11).
+
+### Phase 10c: Date Hold Token (spec 12.3)
+
+- **Where.** On a lead card (New / Quote sent, with a date): "Date hold karo" → token (default ₹5,000) + hours
+  (default 48, max 168) → the hold is made on the server, then WhatsApp opens with the token message. Owner/manager
+  only, Pro only (server checks both), cloud only (it needs the server clock and the webhook).
+- **Holds live on the server** (`public.date_holds`), not in the phone database: the server must release them on
+  time and turn them into bookings while phones are off. Phones read them through `date_holds_list` and cache the
+  list per studio, so the calendar still shows "Hold: <name>" offline. No local table, no sync change for holds.
+- **One live hold per date per studio, one per lead** (advisory lock, so two phones can't hold the same day).
+  An existing booking on that date does not block a hold: studios run several teams a day. Instead every date check
+  in the app treats a held date as taken: calendar chip, "On hold (tentative)" on the day, and "Date hold pe hai —
+  N ghante baaki" on the new-lead form, booking form and event form.
+- **Pay link.** Razorpay connected → `hold-link` makes a payment link whose `expire_by` is the hold's end (amount and
+  expiry read from the hold, never sent by the phone; link reused if asked again). Else the studio's UPI link, and
+  the office taps "Token mila" → UPI / Cash / Bank. No UPI and no Razorpay → the message goes without a link and
+  the sheet says so.
+- **Paid → booking, on the server**, same rules as the app's "Create booking": from the latest quote if the lead has
+  one (items − discount, its events, its split; quote → accepted), else from the lead (budget or package price,
+  studio split, one event on the lead date with the same event-type guess). Token → payment(s) against the earliest
+  unpaid milestones (advance first) with server receipt numbers; no price yet → a paid "Date hold token" milestone.
+  Lead → Confirmed. Idempotent on the Razorpay payment id; a lead that was already converted gets the payment on
+  its booking instead of a second booking.
+- **Not paid by the end** → `release_expired_holds()` (pg_cron, 5 min) marks it released, logs it and notifies the
+  office "Date khaali ho gayi"; the lead stays a lead. The list already shows a run-out hold as released before
+  the cron runs.
+- **Late token.** Paid after release/cancel: if the date is still free, it books as normal. If another lead holds
+  the date now: nothing is booked, the hold becomes `late_paid` and the office is told to refund. A second payment
+  for the same hold is never booked twice; the office is told.
+- **Messages** are English (client-facing): token request with the full date, deadline, link and the studio's
+  refund policy (Settings → Date hold token, synced, empty = not shown); confirmation with the receipt number via
+  "Send confirmation" on the lead after payment (one tap; the office also gets a push "Token mila").
+- **Logging.** Hold created, link sent, paid (with receipt), released, cancelled, late/twice: all in Activity.
+
+**Files / tests.** Migration `20261204000009_date_hold.sql`; Edge Function `hold-link`; `razorpay-webhook` now
+also takes `notes.hold_id`; app `lib/holds.ts`, `services/holds.ts`, `store/useHolds.ts`, `components/DateHold.tsx`.
+Local DB **v12** (`settings.hold_refund_policy`). Tests: `supabase/tests/date_hold_test.sql` (64 checks: roles,
+Pro, one per date/lead, link context, webhook booking + idempotency, quote booking, UPI confirm, expiry + notify,
+late payment, cancel, no-price lead), `lib/__tests__/phase10c.test.ts` (7).
 
 ### Plan ahead: 9b and the USP phases 10a–10e (spec section 12)
 

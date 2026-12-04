@@ -8,12 +8,15 @@ import { clashEventIds, clashes, type EventItem } from '@/lib/calc';
 import { fmtLong, fmtMonth, monthGrid, parseYMD, WEEKDAYS_HI } from '@/lib/dates';
 import { isDemandDay } from '@/lib/muhurat';
 import { peak } from '@/lib/peak';
+import { rs } from '@/lib/money';
 import { firstName } from '@/lib/whatsapp';
 import { FEATURES } from '@/src/config/features';
 import { toggleMuhurat } from '@/store/actions';
 import { useIsOffice } from '@/store/useAuth';
 import { useMuhurat } from '@/store/useMuhurat';
 import { useStore } from '@/store/useStore';
+import { useHolds } from '@/store/useHolds';
+import { type Hold, holdsByDay, hoursLeft } from '@/lib/holds';
 
 const MAX_CHIPS = 2;
 
@@ -27,6 +30,8 @@ export default function Calendar() {
   const office = useIsOffice();
   const cityBusy = useMuhurat((s) => s.cityBusy);
   const [msg, setMsg] = useState('');
+  const allHolds = useHolds((s) => s.holds);
+  const held = useMemo(() => (office ? holdsByDay(allHolds, new Date()) : new Map<string, Hold>()), [allHolds, office]);
 
   // Long-press: mark / unmark a muhurat date for my studio only (office only; synced to the team).
   const longPress = async (date: string) => {
@@ -112,7 +117,7 @@ export default function Calendar() {
                   onLongPress={() => void longPress(cell.date)}
                   delayLongPress={450}
                   accessibilityRole="button"
-                  accessibilityLabel={`${fmtLong(cell.date)}, ${evs.length} event${isMuh ? ', muhurat' : ''}`}
+                  accessibilityLabel={`${fmtLong(cell.date)}, ${evs.length} event${isMuh ? ', muhurat' : ''}${held.has(cell.date) ? ', on hold' : ''}`}
                   style={{
                     flex: 1,
                     minHeight: 72,
@@ -142,6 +147,13 @@ export default function Calendar() {
                       <Txt w="bold" size={9} color={c.goldText} numberOfLines={1}>
                         {v.mine.has(cell.date) ? 'Muhurat*' : 'Muhurat'}
                       </Txt>
+                    ) : null}
+                    {held.has(cell.date) ? (
+                      <View style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: c.gold, borderRadius: 4, paddingHorizontal: 2, marginTop: 2 }}>
+                        <Txt w="semibold" size={9} color={c.goldText} numberOfLines={1}>
+                          Hold: {firstName(held.get(cell.date)!.client)}
+                        </Txt>
+                      </View>
                     ) : null}
                     {evs.slice(0, MAX_CHIPS).map(({ booking, event }) => (
                       <View
@@ -179,6 +191,14 @@ export default function Calendar() {
           {selPeak.cityDemand ? <Chip tone="gold" label="🔥 City busy" /> : null}
           {selPeak.isPeak && office ? <Chip tone="green" label={`Peak price +${selPeak.markup}%`} /> : null}
         </View>
+        {held.has(sel) ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+            <Chip tone="gold" label="On hold (tentative)" />
+            <Txt>
+              {held.get(sel)!.client} · token {rs(held.get(sel)!.amount)} · {hoursLeft(held.get(sel)!, new Date())}h left
+            </Txt>
+          </View>
+        ) : null}
         {selPeak.cityDemand ? <Txt size={14} muted>3+ studios in your city already have this date. Expect more inquiries.</Txt> : null}
         {selEvents.length === 0 ? (
           <Txt muted>No events on this day. {selPeak.totalCrew ? `${selPeak.free}/${selPeak.totalCrew} crew free.` : ''}</Txt>

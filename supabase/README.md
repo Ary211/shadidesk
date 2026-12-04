@@ -179,6 +179,30 @@ Each studio does this once with their own Meta account. Bayana never uses one sh
 
 Check: Activity log shows "Reminder sent"/"queued"; Edge Functions → autopilot-run → Logs shows `claimed N`.
 
+## 8. Date Hold Token (Pro)
+
+Works with UPI alone (office taps "Token mila" when the money is in). With Razorpay (section 5) the token link
+expires with the hold and a paid token turns the lead into a booking by itself, even if every phone is off.
+
+1. Deploy the link function (the Razorpay webhook from section 5 already handles hold payments; redeploy it once):
+   ```bash
+   npx supabase functions deploy hold-link
+   ```
+   ```bash
+   npx supabase functions deploy razorpay-webhook --no-verify-jwt
+   ```
+2. Release holds that ran out, every 5 minutes (SQL Editor; `pg_cron` is on from section 6). This runs inside the
+   database, no secret needed:
+   ```sql
+   select cron.schedule('bayana-holds', '*/5 * * * *', $$ select public.release_expired_holds() $$);
+   ```
+   Check: `select * from cron.job_run_details order by start_time desc limit 5;`
+3. Razorpay webhook events: keep **payment_link.paid** ticked (same webhook URL as section 5).
+
+What the server does when the token arrives: booking + events + milestones from the lead (or its latest quote),
+token recorded against the advance with a receipt number, lead → Confirmed, quote → accepted, office notified
+"Token mila". Late token after the date went to another lead: nothing is booked, the office is told to refund.
+
 ## How access works
 
 | Role | Sees | Can change |

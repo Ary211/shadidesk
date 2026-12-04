@@ -133,6 +133,7 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
     sac: s(st.sac) || SETTINGS_EXTRAS.sac,
     quoteTerms: s(st.quote_terms),
     autopilotDays: s(st.autopilot_days) || SETTINGS_EXTRAS.autopilotDays,
+    holdRefundPolicy: s(st.hold_refund_policy),
   };
 
   const overrides: MuhuratOverride[] = ovr.map((r) => ({ date: s(r.date), action: s(r.action) === 'hide' ? 'hide' : 'add' }));

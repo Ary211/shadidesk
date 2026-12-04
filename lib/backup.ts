@@ -120,6 +120,7 @@ function settingsFrom(o: unknown, legacy: boolean): Settings {
     sac: isValidSac(str(s.sac)) ? str(s.sac).trim() : d.sac,
     quoteTerms: str(s.quoteTerms),
     autopilotDays: formatDaysPlain(parseAutopilotDays(s.autopilotDays ?? d.autopilotDays)),
+    holdRefundPolicy: str(s.holdRefundPolicy).slice(0, 500),
   };
 }
 

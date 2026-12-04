@@ -302,6 +302,10 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE bookings ADD COLUMN autopilot INTEGER NOT NULL DEFAULT 1;
   ALTER TABLE settings ADD COLUMN autopilot_days TEXT NOT NULL DEFAULT '-3,0,3,7';
   `,
+  // v12: Date Hold Token: the refund policy shown on the token payment message.
+  `
+  ALTER TABLE settings ADD COLUMN hold_refund_policy TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 /**

@@ -13,6 +13,7 @@ import { FEATURES } from '@/src/config/features';
 import { useMuhurat } from '@/store/useMuhurat';
 import { useStore } from '@/store/useStore';
 import { ChipSelect, DateField, Field } from './form';
+import { HoldWarning } from './DateHold';
 import { PackagePicker, packageText } from './Packages';
 import { Sheet, SheetActions } from './Sheet';
 import { Btn, Note, Txt } from './ui';
@@ -157,6 +158,7 @@ export function BookingForm({
                 scroll
               />
               <DateField label="Date" value={e.date} onChange={(v) => setEv(i, { date: v })} />
+              <HoldWarning date={e.date} />
               {evs.length > 1 ? (
                 <View style={{ alignItems: 'flex-start' }}>
                   <Btn

@@ -125,3 +125,59 @@ export function parseWebhook(body: unknown): WebhookPayment | null {
     linkId: String(link.id ?? ''),
   };
 }
+
+/* ---------- date hold token (phase 10c) ---------- */
+
+export interface HoldLinkContext {
+  studio_id: string;
+  studio: string;
+  client: string;
+  phone: string;
+  day: string;
+  /** Token in rupees, read from the hold row. */
+  amount: number;
+  expires_at: string;
+  link_url: string;
+}
+
+/** Payment link that dies with the hold (Razorpay needs expire_by at least 15 minutes ahead). */
+export function holdLinkRequest(ctx: HoldLinkContext, holdId: string) {
+  const phone = String(ctx.phone ?? '').replace(/\D/g, '').slice(-10);
+  return {
+    amount: Math.round(ctx.amount * 100),
+    currency: 'INR',
+    accept_partial: false,
+    reference_id: 'hold' + holdId.replace(/-/g, '').slice(0, 30),
+    description: `Bayana · ${ctx.studio} · date hold token for ${ctx.day}`.slice(0, 2048),
+    customer: { name: ctx.client.slice(0, 100), ...(phone.length === 10 ? { contact: '+91' + phone } : {}) },
+    notify: { sms: false, email: false },
+    reminder_enable: false,
+    expire_by: Math.floor(Date.parse(ctx.expires_at) / 1000),
+    notes: { studio_id: ctx.studio_id, hold_id: holdId },
+  };
+}
+
+export interface WebhookHoldPayment {
+  paymentId: string;
+  amountPaise: number;
+  method: string;
+  paidAt: number;
+  holdId: string;
+}
+
+/** A paid date-hold token (notes.hold_id), or null. */
+export function parseHoldWebhook(body: unknown): WebhookHoldPayment | null {
+  const b = obj(body);
+  const event = String(b.event ?? '');
+  if (event !== 'payment_link.paid' && event !== 'payment.captured') return null;
+  const p = obj(b.payload);
+  const pay = obj(obj(p.payment).entity);
+  const link = obj(obj(p.payment_link).entity);
+  const notes = { ...obj(pay.notes), ...obj(link.notes) };
+  const paymentId = String(pay.id ?? '');
+  const holdId = String(notes.hold_id ?? '');
+  const amountPaise = Number(pay.amount);
+  if (!/^pay_/.test(paymentId) || !isUuid(holdId) || !(amountPaise > 0)) return null;
+  if (pay.status && !['captured', 'authorized'].includes(String(pay.status)) && event === 'payment.captured') return null;
+  return { paymentId, amountPaise: Math.round(amountPaise), method: String(pay.method ?? ''), paidAt: Number(pay.created_at) || 0, holdId };
+}

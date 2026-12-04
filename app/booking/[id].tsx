@@ -1,5 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { AutopilotSwitch } from '@/components/Autopilot';
+import { HoldWarning } from '@/components/DateHold';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { BookingForm } from '@/components/BookingForm';
@@ -420,6 +421,7 @@ function AddEventSheet({
     <Sheet visible={visible} onClose={onClose} title="New event">
       <ChipSelect label="Event" options={EVENT_TYPES} value={type} onChange={setType} />
       <DateField label="Date" value={date} onChange={setDate} error={err.date} />
+      <HoldWarning date={date} />
       <TimeField label="Time" value={time} onChange={setTime} error={err.time} />
       <Field label="Venue" value={venue} onChangeText={setVenue} />
       <SheetActions>
