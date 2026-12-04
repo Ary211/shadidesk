@@ -39,6 +39,20 @@ It builds in Expo's cloud (~10-20 min) and gives you a download link + QR code. 
 
 For the Play Store later, use `--profile production` (makes an .aab bundle). Before every new release, increase `version` and `android.versionCode` in `app.json`.
 
+## Cloud sync (Supabase) set karo
+
+App bina cloud ke bhi poora chalta hai (data phone ki SQLite mein). Cloud sirf do phone / naya phone ke liye hai.
+
+1. supabase.com pe free project banao.
+2. **SQL Editor** → `supabase/schema.sql` paste karke **Run** (dobara chalana safe hai).
+3. **Authentication → Email Templates → Magic Link**: body mein `{{ .Token }}` daalo, taaki email mein 6 digit code aaye (link nahi).
+4. **Project Settings → API** se URL aur `anon` key lo. `.env.example` ko `.env` naam se copy karke bharo.
+5. `npx expo start` dobara chalao. Studio → Cloud sync → email → code → Login.
+
+Kaise kaam karta hai: har row pe `updated_at`; jo naya, wahi jeetega (last-write-wins). Server pe trigger yahi rule lagata hai, aur RLS se har account sirf apna data dekhta hai. Sample data kabhi cloud pe nahi jaata.
+
+Dhyaan: free Supabase project 7 din bina use ke "pause" ho jaata hai — dashboard se resume karna padta hai.
+
 ## Checks
 
 ```bash
