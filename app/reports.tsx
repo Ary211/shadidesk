@@ -105,39 +105,39 @@ export default function Reports() {
     <Screen>
       <View>
         <Title size={30}>Business report</Title>
-        <Txt muted>Saari bookings ka hisaab (sab time ka), aur pichhle 6 mahine.</Txt>
+        <Txt muted>All bookings (all time), plus the last 6 months.</Txt>
       </View>
 
       <Card>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
-          <Kpi label="Baaki wasooli" value={rs(s.outstanding)} color={c.red} accent={c.red} />
-          <Kpi label="Mil chuka" value={rs(s.collected)} color={c.green} accent={c.green} />
+          <Kpi label="Outstanding" value={rs(s.outstanding)} color={c.red} accent={c.red} />
+          <Kpi label="Collected" value={rs(s.collected)} color={c.green} accent={c.green} />
           <Kpi label="Avg booking" value={rs(s.avgBooking)} accent={c.gold} />
           <Kpi label="Lead → booking" value={`${s.conversion}%`} accent={c.gold} />
         </View>
         <Note>
-          {s.bookings} bookings · kul {rs(s.totalBooked)} · {s.leads} leads mein se {s.won} pakki, {s.lost} haath se gayi
+          {s.bookings} bookings · total {rs(s.totalBooked)} · of {s.leads} leads, {s.won} won, {s.lost} lost
         </Note>
       </Card>
 
       <Card>
-        <Title size={20}>Har mahine kitna aaya</Title>
+        <Title size={20}>Collected each month</Title>
         <Bars rows={v.rows} value={(x) => x.collected} sel={sel} onSel={setSel} />
-        <Note>Bar pe tap karo, neeche us mahine ka poora hisaab dikhega.</Note>
+        <Note>Tap a bar to see that month's breakdown below.</Note>
       </Card>
 
       <Card>
-        <Title size={20}>Har mahine ka profit</Title>
+        <Title size={20}>Profit each month</Title>
         <Bars rows={v.rows} value={(x) => x.profit} sel={sel} onSel={setSel} />
-        <Note>Profit = jo aaya − kharche − crew payouts (us mahine mein).</Note>
+        <Note>Profit = collected − expenses − crew payouts (in that month).</Note>
       </Card>
 
       <Card>
         <Title size={20}>{monthLabel(r.month)}</Title>
         {(
           [
-            ['Aaya (payments)', r.collected],
-            ['Kharche', -r.expenses || 0],
+            ['Collected (payments)', r.collected],
+            ['Expenses', -r.expenses || 0],
             ['Crew payouts', -r.payouts || 0],
           ] as const
         ).map(([k, n]) => (
@@ -152,18 +152,18 @@ export default function Reports() {
             {r.profit < 0 ? '− ' + rs(-r.profit) : rs(r.profit)}
           </Txt>
         </View>
-        <Note>{r.newBookings} nayi booking is mahine.</Note>
+        <Note>{r.newBookings} new bookings this month.</Note>
       </Card>
 
       <Card>
-        <Title size={20}>Leads kahan se aaye</Title>
-        {s.sources.length === 0 ? <Txt muted>Abhi koi lead nahi.</Txt> : null}
+        <Title size={20}>Where leads came from</Title>
+        {s.sources.length === 0 ? <Txt muted>No leads yet.</Txt> : null}
         {s.sources.map((x) => (
           <View key={x.source} style={{ gap: 4 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <Txt w="semibold">{x.source}</Txt>
               <Txt muted>
-                {x.leads} leads · {x.won} pakki
+                {x.leads} leads · {x.won} won
               </Txt>
             </View>
             <View style={{ height: 8, borderRadius: 4, backgroundColor: c.line, overflow: 'hidden' }}>
@@ -181,11 +181,11 @@ export default function Reports() {
       </Card>
 
       <Card>
-        <Title size={20}>Sab time ka profit</Title>
+        <Title size={20}>All-time profit</Title>
         {(
           [
-            ['Mil chuka', s.collected],
-            ['Kharche', -s.expenses || 0],
+            ['Collected', s.collected],
+            ['Expenses', -s.expenses || 0],
             ['Crew payouts', -s.crew || 0],
             ['Profit', s.profit],
           ] as const

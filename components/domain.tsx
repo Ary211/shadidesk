@@ -18,10 +18,10 @@ import { Btn, Chip, Txt } from './ui';
 export function MsChip({ m, today }: { m: Milestone; today: YMD }) {
   const s = milestoneStatus(m, today);
   if (s === 'paid') return <Chip tone="green" label={`Paid ${fmtShort(m.paidOn)}`} />;
-  if (s === 'overdue') return <Chip tone="red" label={`${diffDays(today, m.due)} din overdue`} />;
+  if (s === 'overdue') return <Chip tone="red" label={`${diffDays(today, m.due)}d overdue`} />;
   if (s === 'soon') {
     const d = diffDays(m.due, today);
-    return <Chip tone="gold" label={d === 0 ? 'Aaj due' : `${d} din mein`} />;
+    return <Chip tone="gold" label={d === 0 ? 'Due today' : `in ${d}d`} />;
   }
   return <Chip label={fmtShort(m.due)} />;
 }
@@ -29,7 +29,7 @@ export function MsChip({ m, today }: { m: Milestone; today: YMD }) {
 export function BookingStatusChip({ st }: { st: BookingStatus }) {
   switch (st.kind) {
     case 'paid':
-      return <Chip tone="green" label="Poora paid" />;
+      return <Chip tone="green" label="Fully paid" />;
     case 'overdue':
       return <Chip tone="red" label="Overdue" />;
     case 'stage':
@@ -88,13 +88,13 @@ export function Row({
   );
 }
 
-/** "Payment aayi" sheet: choose mode + date, then mark paid. */
+/** "Payment received" sheet: choose mode + date, then mark paid. */
 export function PaySheet({ target, onClose }: { target: { b: Booking; m: Milestone } | null; onClose: () => void }) {
   const [mode, setMode] = useState<PaymentMode>('UPI');
   const [date, setDate] = useState(todayYMD());
   const [busy, setBusy] = useState(false);
   return (
-    <Sheet visible={!!target} onClose={onClose} title="Payment aayi">
+    <Sheet visible={!!target} onClose={onClose} title="Payment received">
       {target ? (
         <>
           <View>
@@ -103,12 +103,12 @@ export function PaySheet({ target, onClose }: { target: { b: Booking; m: Milesto
               {target.m.label} · {rs(target.m.amount)}
             </Txt>
           </View>
-          <ChipSelect label="Kaise aayi" options={PAYMENT_MODES} value={mode} onChange={setMode} />
+          <ChipSelect label="Mode" options={PAYMENT_MODES} value={mode} onChange={setMode} />
           <DateField label="Date" value={date} onChange={setDate} />
           <SheetActions>
             <Btn label="Cancel" onPress={onClose} />
             <Btn
-              label="Paid mark karo"
+              label="Mark paid"
               kind="primary"
               disabled={busy}
               onPress={async () => {

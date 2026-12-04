@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -31,12 +31,12 @@
   <div id="msg"></div>
   <div class="card" id="termsCard" hidden><pre id="terms"></pre></div>
   <div class="card" id="form" hidden>
-    <label for="name">Aapka poora naam</label>
+    <label for="name">Your full name</label>
     <input id="name" type="text" autocomplete="name" maxlength="120" />
-    <div class="row"><input id="agree" type="checkbox" /><label for="agree" style="color:inherit;font-weight:400">Maine upar ki saari terms padh li hain aur main inse sehmat hoon.</label></div>
-    <button id="btn" disabled>Main accept karta/karti hoon</button>
+    <div class="row"><input id="agree" type="checkbox" /><label for="agree" style="color:inherit;font-weight:400">I have read all the terms above and I agree to them.</label></div>
+    <button id="btn" disabled>I accept</button>
   </div>
-  <p class="mut">Yeh page ShaadiDesk ka hai. Aapka naam aur accept karne ka samay studio ke paas save hoga.</p>
+  <p class="mut">This page is from ShaadiDesk. Your name and the time you accept are saved with the studio.</p>
 </main>
 <script>
 (function () {
@@ -44,7 +44,7 @@
   var t = p.get('t'), u = p.get('u'), k = p.get('k');
   var $ = function (id) { return document.getElementById(id); };
   function show(kind, text) { var d = document.createElement('div'); d.className = kind; d.textContent = text; $('msg').replaceChildren(d); }
-  if (!t || !u || !k || !/^https:\/\/[^/]+$/.test(u)) { show('err', 'Yeh link adhoora hai. Studio se dobara link maangiye.'); return; }
+  if (!t || !u || !k || !/^https:\/\/[^/]+$/.test(u)) { show('err', 'This link is incomplete. Please ask the studio for the link again.'); return; }
   function rpc(fn, body) {
     return fetch(u + '/rest/v1/rpc/' + fn, {
       method: 'POST',
@@ -54,11 +54,11 @@
   }
   function done(name, at) {
     $('form').hidden = true;
-    show('ok', '✔ Accepted by ' + name + ' (' + new Date(at).toLocaleString('en-IN') + '). Shukriya! Yeh page band kar sakte hain.');
+    show('ok', '✔ Accepted by ' + name + ' (' + new Date(at).toLocaleString('en-IN') + '). Thank you! You can close this page.');
   }
   rpc('get_contract', { token: t }).then(function (rows) {
     var c = rows && rows[0];
-    if (!c) { show('err', 'Yeh agreement nahi mila. Shayad studio ne hata diya ya naya bheja hai.'); return; }
+    if (!c) { show('err', 'Agreement not found. The studio may have deleted it or sent a new one.'); return; }
     document.title = c.studio + ' · Agreement';
     $('studio').textContent = c.studio;
     $('sub').textContent = 'Agreement · ' + c.client;
@@ -73,10 +73,10 @@
       var name = $('name').value.trim();
       rpc('accept_contract', { token: t, name: name }).then(function (ok) {
         if (ok) done(name, new Date().toISOString());
-        else { show('err', 'Accept nahi hua (shayad pehle hi ho chuka hai). Page refresh karke dekhiye.'); check(); }
-      }).catch(function () { show('err', 'Internet check karke dobara try kijiye.'); check(); });
+        else { show('err', 'Could not accept (it may already be accepted). Please refresh the page.'); check(); }
+      }).catch(function () { show('err', 'Check your internet and try again.'); check(); });
     };
-  }).catch(function () { show('err', 'Agreement load nahi hua. Internet check karke page refresh kijiye.'); });
+  }).catch(function () { show('err', 'Could not load the agreement. Check your internet and refresh the page.'); });
 })();
 </script>
 </body>

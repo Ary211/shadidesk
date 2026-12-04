@@ -53,18 +53,18 @@ export default function Calendar() {
       <View style={{ gap: 6 }}>
         <Title size={30}>{fmtMonth(ym.y, ym.m)}</Title>
         <Txt muted size={14}>
-          {v.monthCount} events is mahine · peeli border = muhurat date · laal = crew clash
+          {v.monthCount} events this month · yellow border = muhurat date · red = crew clash
         </Txt>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Btn label="←" accessibilityLabel="Pichhla mahina" onPress={() => shift(-1)} />
+          <Btn label="←" accessibilityLabel="Previous month" onPress={() => shift(-1)} />
           <Btn
-            label="Aaj"
+            label="Today"
             onPress={() => {
               setYm({ y: t.getFullYear(), m: t.getMonth() });
               setSel(today);
             }}
           />
-          <Btn label="→" accessibilityLabel="Agla mahina" onPress={() => shift(1)} />
+          <Btn label="→" accessibilityLabel="Next month" onPress={() => shift(1)} />
         </View>
       </View>
 
@@ -156,7 +156,7 @@ export default function Calendar() {
           {selPeak.muh ? <Chip tone="gold" label={`Muhurat · +${selPeak.markup}%`} /> : null}
         </View>
         {selEvents.length === 0 ? (
-          <Txt muted>Is din koi event nahi. {selPeak.totalCrew ? `${selPeak.free}/${selPeak.totalCrew} crew free.` : ''}</Txt>
+          <Txt muted>No events on this day. {selPeak.totalCrew ? `${selPeak.free}/${selPeak.totalCrew} crew free.` : ''}</Txt>
         ) : (
           selEvents.map(({ booking: b, event: e }, i) => (
             <Row key={e.id} last={i === selEvents.length - 1} onPress={() => openBooking(b.id)}>
@@ -169,7 +169,7 @@ export default function Calendar() {
               <Txt size={14} muted>
                 {[
                   e.venue,
-                  e.crew.map((x) => data.crew.find((cc) => cc.id === x)?.name.split(' ')[0] ?? '?').join(', ') || 'Crew assign nahi',
+                  e.crew.map((x) => data.crew.find((cc) => cc.id === x)?.name.split(' ')[0] ?? '?').join(', ') || 'No crew assigned',
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -177,7 +177,7 @@ export default function Calendar() {
             </Row>
           ))
         )}
-        <Note>Kisi bhi din pe tap karo, us din ke events yahan dikhenge. Event pe tap = booking khulegi.</Note>
+        <Note>Tap any day to see its events here. Tap an event to open the booking.</Note>
       </Card>
     </Screen>
   );

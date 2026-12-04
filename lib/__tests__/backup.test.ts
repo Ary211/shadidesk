@@ -123,7 +123,7 @@ describe('backup', () => {
       idGen('n'),
     );
     if (!r.ok) throw new Error(r.error);
-    expect(r.data.settings.studio).toBe('Mera Studio');
+    expect(r.data.settings.studio).toBe('My Studio');
     expect(r.data.bookings[0]).toMatchObject({ id: 'n1', client: 'X', total: 0, created: TODAY, lock: true });
     expect(r.data.milestones[0]).toMatchObject({ amount: 5000, bookingId: 'n1' });
     expect(r.data.muhurat.length).toBeGreaterThan(10); // default list

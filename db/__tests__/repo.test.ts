@@ -19,6 +19,22 @@ describe('db', () => {
     expect(v?.user_version).toBe(MIGRATIONS.length);
   });
 
+  test('v4 renames old Shaadi events to Wedding and bumps updated_at', async () => {
+    const db = fakeDb();
+    for (let v = 0; v < 3; v++) await db.execAsync(MIGRATIONS[v]!);
+    await db.execAsync('PRAGMA user_version = 3; PRAGMA foreign_keys = OFF;');
+    await db.runAsync(
+      "INSERT INTO events (id, booking_id, type, date, time, venue, updated_at) VALUES ('e1', 'b1', 'Shaadi', '2026-12-10', '', '', '2020-01-01T00:00:00.000Z')",
+    );
+    await db.runAsync("INSERT INTO shot_templates (event_type, items, updated_at) VALUES ('Shaadi', 'Pheras', '2020-01-01T00:00:00.000Z')");
+    await migrate(db);
+    const e = await db.getFirstAsync<{ type: string; updated_at: string }>("SELECT type, updated_at FROM events WHERE id = 'e1'");
+    expect(e?.type).toBe('Wedding');
+    expect(e!.updated_at > '2020-01-01T00:00:00.000Z').toBe(true);
+    const t = await db.getFirstAsync<{ event_type: string }>('SELECT event_type FROM shot_templates');
+    expect(t?.event_type).toBe('Wedding');
+  });
+
   test('migrate twice is harmless', async () => {
     const db = fakeDb();
     await migrate(db);

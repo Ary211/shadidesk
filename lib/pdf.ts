@@ -63,7 +63,7 @@ function studioBlock(s: Settings, showGstin: boolean) {
 
 function payBlock(pay: PayInfo | null | undefined, amount: number, caption: string) {
   if (!pay || amount <= 0) return '';
-  return `<div class="pay box">${qrSvg(pay.url, 130)}<div><div class="muted">${esc(caption)}</div><div class="big">${rs(amount)}</div><div>Kisi bhi UPI app se scan karo (GPay, PhonePe, Paytm)</div><div class="muted">${esc(pay.label)}</div></div></div>`;
+  return `<div class="pay box">${qrSvg(pay.url, 130)}<div><div class="muted">${esc(caption)}</div><div class="big">${rs(amount)}</div><div>Scan with any UPI app (GPay, PhonePe, Paytm)</div><div class="muted">${esc(pay.label)}</div></div></div>`;
 }
 
 /* ---------- invoice ---------- */
@@ -119,12 +119,12 @@ export function invoiceHtml({ data, booking: b, invoiceNo, date, pay }: InvoiceI
     <h2>Payments</h2>
     <table>
       <tr><th>Date</th><th>Details</th><th class="r">Amount</th></tr>
-      ${paid.map((m) => `<tr><td>${esc(fmtShort(m.paidOn))}</td><td>${esc(m.label)}${m.mode ? ' · ' + esc(m.mode) : ''}</td><td class="r">${rs(m.amount)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Abhi koi payment nahi mili</td></tr>'}
+      ${paid.map((m) => `<tr><td>${esc(fmtShort(m.paidOn))}</td><td>${esc(m.label)}${m.mode ? ' · ' + esc(m.mode) : ''}</td><td class="r">${rs(m.amount)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">No payments received yet</td></tr>'}
       <tr><td colspan="2" class="r">Received</td><td class="r">${rs(received)}</td></tr>
       <tr class="total"><td colspan="2" class="r">Balance due</td><td class="r">${rs(baaki)}</td></tr>
     </table>
-    ${payBlock(pay, baaki, 'Baaki payment')}
-    <div class="foot">${g ? 'Amounts are inclusive of GST. ' : ''}Yeh computer se bana invoice hai. ${esc(s.studio)} ko chunne ke liye shukriya!</div>`;
+    ${payBlock(pay, baaki, 'Balance payment')}
+    <div class="foot">${g ? 'Amounts are inclusive of GST. ' : ''}This is a computer-generated invoice. Thank you for choosing ${esc(s.studio)}!</div>`;
   return page(`${title} ${invoiceNo}`, body);
 }
 
@@ -164,12 +164,12 @@ export function quoteHtml({ settings: s, lead: l, pkg, packages, today, markup =
     <div class="box"><b>${esc(l.name)}</b>${l.phone ? ' · ' + esc(l.phone) : ''}<br/>${esc(l.events)}${l.date ? ' · ' + esc(fmtLong(l.date)) : ''}</div>
     <h2>${list.length > 1 ? 'Packages' : 'Package'}</h2>
     <table>
-      <tr><th>Package</th><th>Kya milega</th><th class="r">Price</th></tr>
+      <tr><th>Package</th><th>Includes</th><th class="r">Price</th></tr>
       ${rows}
     </table>
-    ${markup > 0 ? `<div class="muted" style="margin-top:6px">Aapki date shubh muhurat / peak date hai, isliye price mein ${markup}% peak rate shamil hai.</div>` : ''}
+    ${markup > 0 ? `<div class="muted" style="margin-top:6px">Your date is a muhurat / peak date, so prices include a ${markup}% peak rate.</div>` : ''}
     <h2>Terms</h2>
-    <div class="muted">• Booking pakki karne ke liye advance zaroori hai.<br/>• Travel & stay (shehar ke bahar) client ki taraf se.<br/>• Yeh quote ${validDays} din tak valid hai.</div>
+    <div class="muted">• An advance is required to confirm the booking.<br/>• Travel & stay (outside the city) paid by the client.<br/>• This quote is valid for ${validDays} days.</div>
     <div class="foot">${esc(s.studio)}${s.phone ? ' · ' + esc(s.phone) : ''}</div>`;
   return page('Quotation ' + l.name, body);
 }
@@ -183,6 +183,6 @@ export function paymentRequestHtml(s: Settings, p: { client: string; label: stri
     <h2>Payment request</h2>
     <div class="box"><b>${esc(p.client)}</b><br/>${esc(p.label)}${p.due ? ' · due ' + esc(fmtLong(p.due)) : ''}</div>
     ${payBlock(pay, p.amount, p.label)}
-    <div class="foot">Payment karke screenshot WhatsApp pe bhej dijiye. Dhanyavaad!</div>`;
+    <div class="foot">After paying, please send the screenshot on WhatsApp. Thank you!</div>`;
   return page('Payment ' + p.client, body);
 }

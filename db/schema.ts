@@ -208,6 +208,12 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (event_id, item)
   );
   `,
+  // v4: the app is in English now: event type 'Shaadi' becomes 'Wedding' (updated_at bumped so it syncs)
+  `
+  UPDATE events SET type = 'Wedding', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE type = 'Shaadi';
+  UPDATE shot_templates SET event_type = 'Wedding', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+    WHERE event_type = 'Shaadi' AND NOT EXISTS (SELECT 1 FROM shot_templates WHERE event_type = 'Wedding');
+  `,
 ];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {

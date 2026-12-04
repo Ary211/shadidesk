@@ -32,7 +32,7 @@ import { Sheet, SheetActions } from './Sheet';
 import { Banner, Btn, Card, Chip, Note, Title, Txt } from './ui';
 
 const oops = (title: string, e: unknown) =>
-  showDialog({ title, message: e instanceof Error ? e.message : String(e), buttons: [{ label: 'Theek hai', kind: 'primary' }] });
+  showDialog({ title, message: e instanceof Error ? e.message : String(e), buttons: [{ label: 'OK', kind: 'primary' }] });
 
 /* ---------- gallery link ---------- */
 
@@ -42,7 +42,7 @@ export function GalleryCard({ b }: { b: Booking }) {
   useEffect(() => setV(b.galleryLink), [b.galleryLink]);
   const dirty = v.trim() !== b.galleryLink;
   const save = async () => {
-    if (v.trim() && !isValidUrl(v)) return setErr('Poora link daalo (https://...)');
+    if (v.trim() && !isValidUrl(v)) return setErr('Enter the full link (https://...)');
     setErr('');
     await A.setGallery(b.id, v);
   };
@@ -63,7 +63,7 @@ export function GalleryCard({ b }: { b: Booking }) {
         {dirty ? <Btn label="Save" kind="primary" onPress={() => void save()} /> : null}
         {b.galleryLink && !dirty ? (
           <Btn
-            label="Gallery WhatsApp pe bhejo"
+            label="Send gallery on WhatsApp"
             kind="whatsapp"
             onPress={() =>
               void openWhatsApp(
@@ -89,17 +89,19 @@ export function LabCard({ b }: { b: Booking }) {
   return (
     <Card>
       <Title size={24}>Album lab</Title>
-      {orders.length === 0 ? <Txt muted>Album ya print lab ko bheja? Yahan likho, late hua to Aaj screen pe yaad dilayenge.</Txt> : null}
+      {orders.length === 0 ? (
+        <Txt muted>Sent an album or print to the lab? Note it here; if it's late, the Today screen will remind you.</Txt>
+      ) : null}
       {orders.map((o, i) => {
         const st = labStatus(o, today);
         const label =
           st === 'received'
-            ? `Aa gaya ${fmtShort(o.received)}`
+            ? `Received ${fmtShort(o.received)}`
             : st === 'late'
               ? 'Late!'
               : o.expected
                 ? `Expected ${fmtShort(o.expected)}`
-                : 'Bheja';
+                : 'Sent';
         return (
           <Row
             key={o.id}
@@ -109,7 +111,7 @@ export function LabCard({ b }: { b: Booking }) {
             right={<Chip tone={LAB_TONE[st]} label={label} />}
             actions={
               st !== 'received' ? (
-                <Btn small kind="primary" label="Aa gaya ✓" onPress={() => void A.saveLabOrder({ ...o, received: todayYMD() })} />
+                <Btn small kind="primary" label="Received ✓" onPress={() => void A.saveLabOrder({ ...o, received: todayYMD() })} />
               ) : undefined
             }
           >
@@ -152,25 +154,25 @@ function LabSheet({ target, bookingId, onClose }: { target: LabOrder | 'new' | n
   }, [target]);
   const set = (k: keyof ReturnType<typeof blank>) => (v: string) => setF((p) => ({ ...p, [k]: v }));
   return (
-    <Sheet visible={!!target} onClose={onClose} title={editing ? 'Lab order' : 'Naya lab order'}>
+    <Sheet visible={!!target} onClose={onClose} title={editing ? 'Lab order' : 'New lab order'}>
       <Field label="Lab" value={f.lab} onChangeText={set('lab')} error={err.lab} placeholder="Classic Album Lab" />
-      <Field label="Kya bheja" value={f.item} onChangeText={set('item')} error={err.item} placeholder="2 albums 12x36" />
-      <DateField label="Bheja" value={f.sent} onChange={set('sent')} error={err.sent} />
-      <DateField label="Kab tak aayega" value={f.expected} onChange={set('expected')} error={err.expected} />
-      {f.expected ? <Btn small kind="ghost" label="Expected date hatao" onPress={() => set('expected')('')} /> : null}
+      <Field label="Item sent" value={f.item} onChangeText={set('item')} error={err.item} placeholder="2 albums 12x36" />
+      <DateField label="Sent" value={f.sent} onChange={set('sent')} error={err.sent} />
+      <DateField label="Expected by" value={f.expected} onChange={set('expected')} error={err.expected} />
+      {f.expected ? <Btn small kind="ghost" label="Clear expected date" onPress={() => set('expected')('')} /> : null}
       {editing ? (
         <>
-          <DateField label="Aa gaya (date)" value={f.received} onChange={set('received')} error={err.received} />
-          {f.received ? <Btn small kind="ghost" label="Abhi nahi aaya" onPress={() => set('received')('')} /> : null}
+          <DateField label="Received (date)" value={f.received} onChange={set('received')} error={err.received} />
+          {f.received ? <Btn small kind="ghost" label="Not received yet" onPress={() => set('received')('')} /> : null}
         </>
       ) : null}
       <Field label="Note" value={f.note} onChangeText={set('note')} />
       <SheetActions>
         {editing ? (
           <Btn
-            label="Hatao"
+            label="Delete"
             kind="danger"
-            onPress={() => confirm(`"${editing.item}" order hatana hai?`, async () => (await A.deleteLabOrder(editing.id)) && onClose())}
+            onPress={() => confirm(`Delete order "${editing.item}"?`, async () => (await A.deleteLabOrder(editing.id)) && onClose())}
           />
         ) : null}
         <Btn label="Cancel" onPress={onClose} />
@@ -232,7 +234,9 @@ export function ContractCard({ b }: { b: Booking }) {
   const pdf = async () => {
     const kk = k ?? (await create());
     if (!kk) return;
-    await sharePdf(contractHtml(data.settings, b, kk), `Agreement-${b.client}`, 'Agreement bhejo').catch((e) => oops('PDF nahi bana', e));
+    await sharePdf(contractHtml(data.settings, b, kk), `Agreement-${b.client}`, 'Send agreement').catch((e) =>
+      oops('Could not create PDF', e),
+    );
   };
   const canLink = loggedIn && !!CONTRACT_PAGE_URL;
 
@@ -241,38 +245,36 @@ export function ContractCard({ b }: { b: Booking }) {
       <Title size={24}>Agreement</Title>
       {st === 'accepted' && k ? (
         <Banner tone="green">
-          ✔ {k.acceptedName} ne accept kiya · {fmtLong(k.acceptedAt.slice(0, 10))}
+          ✔ {k.acceptedName} accepted · {fmtLong(k.acceptedAt.slice(0, 10))}
         </Banner>
       ) : st === 'sent' && k ? (
-        <Banner tone="gold">Bheja {fmtShort(k.created.slice(0, 10))}, abhi accept nahi hua.</Banner>
+        <Banner tone="gold">Sent {fmtShort(k.created.slice(0, 10))}, not accepted yet.</Banner>
       ) : (
-        <Txt muted>Terms Studio settings se aayengi (booking ki details khud bhar jayengi).</Txt>
+        <Txt muted>Terms come from Studio settings (booking details are filled in automatically).</Txt>
       )}
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        {st !== 'accepted' && canLink ? <Btn label="Accept link WhatsApp pe" kind="whatsapp" onPress={() => void sendLink()} /> : null}
+        {st !== 'accepted' && canLink ? <Btn label="Send accept link on WhatsApp" kind="whatsapp" onPress={() => void sendLink()} /> : null}
         <Btn label="PDF" onPress={() => void pdf()} />
-        {st !== 'accepted' ? <Btn label="Haath se accept mark karo" kind="ghost" onPress={() => setManual(true)} /> : null}
+        {st !== 'accepted' ? <Btn label="Mark accepted manually" kind="ghost" onPress={() => setManual(true)} /> : null}
         {k ? (
           <Btn
             small
             kind="ghost"
-            label="Naya banao"
+            label="Create new"
             onPress={() =>
               confirm(
-                'Purana agreement hata ke nayi terms ke saath naya banayein?',
+                'Delete the old agreement and create a new one with the current terms?',
                 async () => (await A.deleteContract(k.id)) && void (await create()),
               )
             }
           />
         ) : null}
       </View>
-      {!canLink ? (
-        <Note>Client se online accept karwane ke liye Cloud login aur accept page chahiye (README dekho). Tab tak PDF bhejo.</Note>
-      ) : null}
-      <Sheet visible={manual} onClose={() => setManual(false)} title="Accept mark karo">
-        <Txt>Client ne kagaz pe sign kiya ya WhatsApp pe "haan" bola? Unka naam likho.</Txt>
-        <Field label="Client ka naam" value={name} onChangeText={setName} />
-        {name.trim().length > 0 && name.trim().length < 2 ? <Txt color={c.red}>Poora naam</Txt> : null}
+      {!canLink ? <Note>Online accept needs a Cloud login and the accept page (see README). Until then, send the PDF.</Note> : null}
+      <Sheet visible={manual} onClose={() => setManual(false)} title="Mark accepted">
+        <Txt>Client signed on paper or said "yes" on WhatsApp? Enter their name.</Txt>
+        <Field label="Client name" value={name} onChangeText={setName} />
+        {name.trim().length > 0 && name.trim().length < 2 ? <Txt color={c.red}>Full name</Txt> : null}
         <SheetActions>
           <Btn label="Cancel" onPress={() => setManual(false)} />
           <Btn
@@ -324,7 +326,7 @@ function ShotSheet({ e, onClose }: { e: WeddingEvent | null; onClose: () => void
   const { doneSet } = shotProgress(data, e);
   return (
     <Sheet visible onClose={onClose} title={`${e.type} shot list`}>
-      <Note>{fmtShort(e.date)} · tick karte jao. List Studio settings mein badal sakte ho.</Note>
+      <Note>{fmtShort(e.date)} · tick as you go. Edit the list in Studio settings.</Note>
       {list.map((item) => {
         const on = doneSet.has(item);
         return (
@@ -360,7 +362,7 @@ function ShotSheet({ e, onClose }: { e: WeddingEvent | null; onClose: () => void
         );
       })}
       <SheetActions>
-        <Btn label="Band karo" kind="primary" onPress={onClose} />
+        <Btn label="Close" kind="primary" onPress={onClose} />
       </SheetActions>
     </Sheet>
   );
@@ -368,7 +370,7 @@ function ShotSheet({ e, onClose }: { e: WeddingEvent | null; onClose: () => void
 
 export function ShotTemplatesCard() {
   const data = useStore((s) => s.data);
-  const [type, setType] = useState<EventType>('Shaadi');
+  const [type, setType] = useState<EventType>('Wedding');
   const [text, setText] = useState('');
   const current = useMemo(() => shotList(data, type).join('\n'), [data, type]);
   useEffect(() => setText(current), [current]);
@@ -376,22 +378,22 @@ export function ShotTemplatesCard() {
   return (
     <Card>
       <Title size={22}>Shot lists</Title>
-      <Note>Har event type ki list. Booking mein har event pe 📋 se tick karo. Team photographer ko bhi yahi dikhegi.</Note>
+      <Note>A list per event type. Tick it with 📋 on each event in a booking. Team photographers see it too.</Note>
       <ChipSelect options={EVENT_TYPES} value={type} onChange={setType} scroll />
       <Field
-        label={custom ? 'Aapki list (ek line = ek shot)' : 'Default list (ek line = ek shot)'}
+        label={custom ? 'Your list (one line = one shot)' : 'Default list (one line = one shot)'}
         multiline
         value={text}
         onChangeText={setText}
         style={{ minHeight: 180 }}
       />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        <Btn label="List save karo" kind="primary" disabled={text.trim() === current} onPress={() => void A.setShotTemplate(type, text)} />
+        <Btn label="Save list" kind="primary" disabled={text.trim() === current} onPress={() => void A.setShotTemplate(type, text)} />
         {custom ? (
           <Btn
-            label="Default wapas lao"
+            label="Restore default"
             kind="ghost"
-            onPress={() => confirm(`${type} ki default list wapas laayein?`, () => A.setShotTemplate(type, ''))}
+            onPress={() => confirm(`Restore the default ${type} list?`, () => A.setShotTemplate(type, ''))}
           />
         ) : null}
       </View>
@@ -416,7 +418,7 @@ export function ContractTemplateCard() {
       <Note>Placeholders: {'{studio} {client} {events} {package} {total} {schedule}'}</Note>
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         <Btn
-          label="Terms save karo"
+          label="Save terms"
           kind="primary"
           disabled={t === saved}
           onPress={() => void A.saveSettings({ ...settings, contractTemplate: t.trim() === DEFAULT_CONTRACT_TEMPLATE ? '' : t })}
@@ -425,11 +427,11 @@ export function ContractTemplateCard() {
           <Btn
             label="Default terms"
             kind="ghost"
-            onPress={() => confirm('Default terms wapas laayein?', () => A.saveSettings({ ...settings, contractTemplate: '' }))}
+            onPress={() => confirm('Restore default terms?', () => A.saveSettings({ ...settings, contractTemplate: '' }))}
           />
         ) : null}
       </View>
-      <Note>Bheje hue agreements nahi badlenge; nayi terms agle agreement se lagengi.</Note>
+      <Note>Agreements already sent won't change; new terms apply from the next agreement.</Note>
     </Card>
   );
 }
@@ -458,13 +460,13 @@ export function TeamCard() {
   }, [userId]);
 
   if (!userId) return null;
-  const name = (id: string) => crew.find((x) => x.id === id)?.name ?? '(crew hata diya)';
+  const name = (id: string) => crew.find((x) => x.id === id)?.name ?? '(crew deleted)';
   return (
     <Card>
       <Title size={22}>Team login</Title>
       <Note>
-        Photographer ka email daalo aur use crew member se jodo. Woh app mein usi email se login karega aur use sirf apne assigned events
-        dikhenge (client, venue, time, shot list) — paisa bilkul nahi.
+        Enter the photographer's email and link it to a crew member. They log in to the app with that email and see only their assigned
+        events (client, venue, time, shot list) — no money at all.
       </Note>
       {list?.map((m, i) => (
         <Row
@@ -474,10 +476,10 @@ export function TeamCard() {
             <Btn
               small
               kind="ghost"
-              label="Hatao"
+              label="Delete"
               onPress={() =>
-                confirm(`${m.email} ka access hatana hai?`, async () => {
-                  await removeTeamMember(m.email).catch((e) => oops('Nahi hua', e));
+                confirm(`Remove access for ${m.email}?`, async () => {
+                  await removeTeamMember(m.email).catch((e) => oops('Failed', e));
                   await load();
                 })
               }
@@ -490,15 +492,15 @@ export function TeamCard() {
           </Txt>
         </Row>
       ))}
-      {list && list.length === 0 ? <Txt muted>Abhi koi team login nahi.</Txt> : null}
+      {list && list.length === 0 ? <Txt muted>No team logins yet.</Txt> : null}
       {crew.length === 0 ? (
-        <Txt muted>Pehle Crew tab mein crew member add karo.</Txt>
+        <Txt muted>Add a crew member in the Crew tab first.</Txt>
       ) : (
         <>
-          <Field label="Photographer ka email" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
-          <ChipSelect label="Kaun hai (crew)" options={crew.map((x) => x.id)} value={crewId} render={name} onChange={setCrewId} scroll />
+          <Field label="Photographer email" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
+          <ChipSelect label="Who (crew)" options={crew.map((x) => x.id)} value={crewId} render={name} onChange={setCrewId} scroll />
           <Btn
-            label="Access do"
+            label="Give access"
             kind="primary"
             disabled={busy || !isEmail(email) || !crewId}
             onPress={async () => {
@@ -510,7 +512,7 @@ export function TeamCard() {
                 await load();
                 void useSync.getState().syncNow(); // their events must be in the cloud for them to see
               } catch (e) {
-                oops('Access nahi diya', e);
+                oops('Could not give access', e);
               } finally {
                 setBusy(false);
               }
@@ -519,7 +521,7 @@ export function TeamCard() {
         </>
       )}
       {err ? <Txt color={c.red}>{err}</Txt> : null}
-      <Note>Unhe batao: app install karo → Studio → Cloud sync → yahi email → code. Bas.</Note>
+      <Note>Tell them: install the app → Studio → Cloud sync → this email → code. That's it.</Note>
     </Card>
   );
 }

@@ -13,7 +13,7 @@ import { Btn, Card, Note, Title, Txt } from './ui';
 
 const NONE = '__none__';
 
-/** Chips: "Koi nahi" + each package. Calls onPick(pkg | null). */
+/** Chips: "None" + each package. Calls onPick(pkg | null). */
 export function PackagePicker({
   value,
   onPick,
@@ -32,7 +32,7 @@ export function PackagePicker({
       scroll
       options={opts}
       value={value ?? NONE}
-      render={(id) => (id === NONE ? 'Koi nahi' : (packages.find((p) => p.id === id)?.name ?? '?'))}
+      render={(id) => (id === NONE ? 'None' : (packages.find((p) => p.id === id)?.name ?? '?'))}
       onChange={(id) => onPick(id === NONE ? null : (packages.find((p) => p.id === id) ?? null))}
     />
   );
@@ -59,8 +59,8 @@ function PackageSheet({ target, onClose }: { target: Package | 'new' | null; onC
   const save = async () => {
     const price = parsePositiveAmount(f.price);
     const e: typeof err = {};
-    if (!f.name.trim()) e.name = 'Naam daalo';
-    if (price === null) e.price = 'Price 0 se zyada';
+    if (!f.name.trim()) e.name = 'Enter a name';
+    if (price === null) e.price = 'Price must be more than 0';
     setErr(e);
     if (Object.keys(e).length) return;
     setBusy(true);
@@ -76,11 +76,11 @@ function PackageSheet({ target, onClose }: { target: Package | 'new' | null; onC
   };
 
   return (
-    <Sheet visible={!!target} onClose={onClose} title={editing ? 'Package badlo' : 'Naya package'}>
-      <Field label="Naam" value={f.name} onChangeText={set('name')} error={err.name} placeholder="Gold" />
-      <Field label="Events" value={f.events} onChangeText={set('events')} placeholder="Haldi, Sangeet, Shaadi" />
+    <Sheet visible={!!target} onClose={onClose} title={editing ? 'Edit package' : 'New package'}>
+      <Field label="Name" value={f.name} onChangeText={set('name')} error={err.name} placeholder="Gold" />
+      <Field label="Events" value={f.events} onChangeText={set('events')} placeholder="Haldi, Sangeet, Wedding" />
       <Field
-        label="Kya milega (har line ek cheez)"
+        label="Includes (one item per line)"
         multiline
         value={f.deliverables}
         onChangeText={set('deliverables')}
@@ -90,7 +90,7 @@ function PackageSheet({ target, onClose }: { target: Package | 'new' | null; onC
       <Field label="Price (₹)" keyboardType="number-pad" value={f.price} onChangeText={set('price')} error={err.price} />
       <SheetActions>
         <Btn label="Cancel" onPress={onClose} />
-        <Btn label="Save karo" kind="primary" disabled={busy} onPress={save} />
+        <Btn label="Save" kind="primary" disabled={busy} onPress={save} />
       </SheetActions>
     </Sheet>
   );
@@ -103,26 +103,24 @@ export function PackagesCard() {
     <Card>
       <Title size={22}>Packages</Title>
       <Note>
-        Yahan apne packages banao. Lead ya nayi booking mein package chuno to price aur detail khud bhar jayegi, aur "Quote banao" se PDF
-        jayegi.
+        Create your packages here. Pick one in a lead or new booking and the price and details fill in automatically; "Create quote" sends a
+        PDF.
       </Note>
-      {packages.length === 0 ? <Txt muted>Abhi koi package nahi.</Txt> : null}
+      {packages.length === 0 ? <Txt muted>No packages yet.</Txt> : null}
       <View>
         {packages.map((p, i) => (
           <Row
             key={p.id}
             last={i === packages.length - 1}
             onPress={() => setEdit(p)}
-            a11y={`${p.name} package badlo`}
+            a11y={`${p.name} package edit`}
             right={<Txt w="bold">{rs(p.price)}</Txt>}
             actions={
               <Btn
                 small
                 kind="ghost"
-                label="Hatao"
-                onPress={() =>
-                  confirm(`"${p.name}" package hatana hai? Purani bookings ka text waisa hi rahega.`, () => A.deletePackage(p.id))
-                }
+                label="Delete"
+                onPress={() => confirm(`Delete package "${p.name}"? Existing bookings keep their text.`, () => A.deletePackage(p.id))}
               />
             }
           >
@@ -131,7 +129,7 @@ export function PackagesCard() {
           </Row>
         ))}
       </View>
-      <Btn label="+ Naya package" onPress={() => setEdit('new')} />
+      <Btn label="+ New package" onPress={() => setEdit('new')} />
       <PackageSheet target={edit} onClose={() => setEdit(null)} />
     </Card>
   );

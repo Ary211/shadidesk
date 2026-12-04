@@ -21,7 +21,7 @@ function initial(b: Booking | undefined, split: SplitKey): BookingInput {
     city: b?.city ?? '',
     pkg: b?.package ?? '',
     total: b ? String(b.total) : '',
-    type: 'Shaadi',
+    type: 'Wedding',
     date: addDays(todayYMD(), 30),
     venue: '',
     split,
@@ -85,9 +85,9 @@ export function BookingForm({
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title={isNew ? 'Nayi booking' : 'Booking edit'}>
+    <Sheet visible={visible} onClose={onClose} title={isNew ? 'New booking' : 'Edit booking'}>
       <Field
-        label="Client (dulha-dulhan)"
+        label="Client (couple)"
         placeholder="Simran & Aditya"
         value={f.client}
         onChangeText={(v) => set('client', v)}
@@ -101,20 +101,20 @@ export function BookingForm({
         onChangeText={(v) => set('phone', v)}
         error={err.phone}
       />
-      <Field label="Shehar" value={f.city} onChangeText={(v) => set('city', v)} />
+      <Field label="City" value={f.city} onChangeText={(v) => set('city', v)} />
       <PackagePicker
         value={f.packageId ?? null}
         onPick={(p) => setF((x) => ({ ...x, packageId: p?.id ?? null, ...(p ? { pkg: packageText(p), total: String(p.price) } : {}) }))}
       />
-      <Field label="Package" placeholder="Gold: 3 din, album, film" value={f.pkg} onChangeText={(v) => set('pkg', v)} />
+      <Field label="Package" placeholder="Gold: 3 days, album, film" value={f.pkg} onChangeText={(v) => set('pkg', v)} />
       <Field label="Total amount (₹)" keyboardType="number-pad" value={f.total} onChangeText={(v) => set('total', v)} error={err.total} />
 
       {isNew ? (
         <>
           <ChipSelect<EventType>
-            label="Pehla event"
+            label="First event"
             options={EVENT_TYPES}
-            value={f.type ?? 'Shaadi'}
+            value={f.type ?? 'Wedding'}
             onChange={(v) => set('type', v)}
             scroll
           />
@@ -125,18 +125,18 @@ export function BookingForm({
       {hint ? (
         <View style={{ backgroundColor: c.goldBg, borderRadius: 12, padding: 12, gap: 8 }}>
           <Txt w="semibold" color={c.goldText}>
-            {hint.p.muh ? 'Yeh muhurat date hai.' : 'Is din pehle se 2+ events hain.'} Us din tumhare {hint.p.ev} event pehle se hain,{' '}
-            {hint.p.free}/{hint.p.totalCrew} crew free{hint.p.leads ? `, aur ${hint.p.leads} aur inquiry isi date ki` : ''}.{' '}
-            {hint.total ? `Suggested price: ${rs(hint.sug)} (+${hint.p.markup}%)` : `Price ${hint.p.markup}% zyada rakho.`}
+            {hint.p.muh ? 'This is a muhurat date.' : 'This day already has 2+ events.'} You already have {hint.p.ev} events that day,{' '}
+            {hint.p.free}/{hint.p.totalCrew} crew free{hint.p.leads ? `, and ${hint.p.leads} more inquiries for this date` : ''}.{' '}
+            {hint.total ? `Suggested price: ${rs(hint.sug)} (+${hint.p.markup}%)` : `Quote ${hint.p.markup}% higher.`}
           </Txt>
           {hint.p.free === 0 ? (
             <Txt w="bold" color={c.red}>
-              Koi crew free nahi — pehle crew dekho.
+              No crew free — check crew first.
             </Txt>
           ) : null}
           {hint.total && hint.sug !== hint.total ? (
             <View style={{ alignItems: 'flex-start' }}>
-              <Btn small label="Yeh price lagao" onPress={() => set('total', String(hint.sug))} />
+              <Btn small label="Use this price" onPress={() => set('total', String(hint.sug))} />
             </View>
           ) : null}
         </View>
@@ -152,14 +152,15 @@ export function BookingForm({
             onChange={(v) => set('split', v)}
           />
           <Note>
-            Advance aaj due, beech wali payment pehle event se 7 din pehle, last wali aakhri event ke 30 din baad. Baad mein badal sakte ho.
+            Advance due today, the middle payment 7 days before the first event, the last one 30 days after the last event. You can change
+            these later.
           </Note>
         </>
       ) : null}
 
       <SheetActions>
         <Btn label="Cancel" onPress={onClose} />
-        <Btn label={isNew ? 'Booking banao' : 'Save'} kind="primary" disabled={busy} onPress={submit} />
+        <Btn label={isNew ? 'Create booking' : 'Save'} kind="primary" disabled={busy} onPress={submit} />
       </SheetActions>
     </Sheet>
   );

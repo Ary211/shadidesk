@@ -10,8 +10,8 @@ describe('makeMilestones', () => {
     const m = makeMilestones(320000, '30-40-30', '2027-01-20', '2027-01-22', TODAY, 'b1', idGen());
     expect(m.map((x) => [x.label, x.amount, x.due])).toEqual([
       ['Advance (30%)', 96000, TODAY],
-      ['Shaadi se pehle (40%)', 128000, '2027-01-13'],
-      ['Delivery pe (30%)', 96000, '2027-02-21'],
+      ['Before wedding (40%)', 128000, '2027-01-13'],
+      ['On delivery (30%)', 96000, '2027-02-21'],
     ]);
     expect(m.every((x) => !x.paid && x.bookingId === 'b1')).toBe(true);
   });
@@ -28,17 +28,17 @@ describe('makeMilestones', () => {
     expect(m.map((x) => x.amount)).toEqual([30000, 40000, 30001]);
   });
 
-  test('100 split = one "Poori payment" due today', () => {
+  test('100 split = one "Full payment" due today', () => {
     const m = makeMilestones(50000, '100', '2027-01-20', '2027-01-20', TODAY, 'b', idGen());
     expect(m).toHaveLength(1);
-    expect(m[0]).toMatchObject({ label: 'Poori payment', amount: 50000, due: TODAY });
+    expect(m[0]).toMatchObject({ label: 'Full payment', amount: 50000, due: TODAY });
   });
 
   test('50-50: advance today, last 30 days after last event', () => {
     const m = makeMilestones(45000, '50-50', '2026-12-06', '2026-12-06', TODAY, 'b', idGen());
     expect(m.map((x) => [x.label, x.amount, x.due])).toEqual([
       ['Advance (50%)', 22500, TODAY],
-      ['Delivery pe (50%)', 22500, '2027-01-05'],
+      ['On delivery (50%)', 22500, '2027-01-05'],
     ]);
   });
 

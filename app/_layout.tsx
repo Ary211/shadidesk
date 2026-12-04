@@ -30,7 +30,7 @@ export default function RootLayout() {
   if (error) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: c.bg }}>
-        <Text style={{ fontSize: 18, fontWeight: '700', color: c.red, marginBottom: 8 }}>Data load nahi hua</Text>
+        <Text style={{ fontSize: 18, fontWeight: '700', color: c.red, marginBottom: 8 }}>Could not load data</Text>
         <Text style={{ color: c.mut, textAlign: 'center' }}>{error}</Text>
       </View>
     );
@@ -66,7 +66,7 @@ export default function RootLayout() {
           options={{
             headerShown: true,
             title: 'Reports',
-            headerBackTitle: 'Wapas',
+            headerBackTitle: 'Back',
             headerStyle: { backgroundColor: c.rail },
             headerTintColor: c.onRail,
             headerTitleStyle: { fontFamily: fonts.semibold },

@@ -39,9 +39,9 @@ export default function Leads() {
       <View style={{ gap: 8 }}>
         <View>
           <Title size={30}>Leads</Title>
-          <Txt muted>Inquiry se booking tak · {cols[2]?.leads.length ?? 0} pakke · side mein swipe karo</Txt>
+          <Txt muted>From inquiry to booking · {cols[2]?.leads.length ?? 0} confirmed · swipe sideways</Txt>
         </View>
-        <Btn label="+ Naya lead" kind="primary" onPress={() => setForm('new')} />
+        <Btn label="+ New lead" kind="primary" onPress={() => setForm('new')} />
       </View>
 
       <ScrollView
@@ -88,12 +88,12 @@ function LeadCard({ l, onEdit }: { l: Lead; onEdit: () => void }) {
     sharePdf(
       quoteHtml({ settings: data.settings, lead: l, pkg, packages: data.packages, today: todayYMD(), markup: p.muh ? p.markup : 0 }),
       `Quote-${l.name}`,
-      'Quote bhejo',
+      'Send quote',
     ).catch((e) =>
       showDialog({
-        title: 'Quote nahi bana',
+        title: 'Could not create quote',
         message: e instanceof Error ? e.message : String(e),
-        buttons: [{ label: 'Theek hai', kind: 'primary' }],
+        buttons: [{ label: 'OK', kind: 'primary' }],
       }),
     );
   return (
@@ -116,14 +116,14 @@ function LeadCard({ l, onEdit }: { l: Lead; onEdit: () => void }) {
       </Pressable>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
         {i < 2 ? <Btn small kind="whatsapp" label="Quote" onPress={() => void openWhatsApp(l.phone, quoteText(data.settings, l))} /> : null}
-        {i < 2 && (pkg || data.packages.length) ? <Btn small label="Quote banao (PDF)" onPress={() => void quotePdf()} /> : null}
-        {i > 0 ? <Btn small label="←" accessibilityLabel="Peeche" onPress={() => void A.moveLead(l, -1)} /> : null}
-        {i < 3 ? <Btn small label="→" accessibilityLabel="Aage" onPress={() => void A.moveLead(l, 1)} /> : null}
+        {i < 2 && (pkg || data.packages.length) ? <Btn small label="Create quote (PDF)" onPress={() => void quotePdf()} /> : null}
+        {i > 0 ? <Btn small label="←" accessibilityLabel="Back" onPress={() => void A.moveLead(l, -1)} /> : null}
+        {i < 3 ? <Btn small label="→" accessibilityLabel="Next" onPress={() => void A.moveLead(l, 1)} /> : null}
         {i === 2 ? (
           <Btn
             small
             kind="primary"
-            label="Booking banao"
+            label="Create booking"
             onPress={async () => {
               const id = await A.convertLead(l);
               if (id) {
@@ -133,7 +133,7 @@ function LeadCard({ l, onEdit }: { l: Lead; onEdit: () => void }) {
             }}
           />
         ) : null}
-        <Btn small kind="ghost" label="Hatao" onPress={() => confirm(`${l.name} ka lead hatana hai?`, () => A.deleteLead(l.id))} />
+        <Btn small kind="ghost" label="Delete" onPress={() => confirm(`Delete lead ${l.name}?`, () => A.deleteLead(l.id))} />
       </View>
     </View>
   );
@@ -176,23 +176,23 @@ function LeadSheet({ target, onClose }: { target: Lead | 'new' | null; onClose: 
   const sources = editing && !LEAD_SOURCES.includes(editing.source as never) ? [...LEAD_SOURCES, editing.source] : [...LEAD_SOURCES];
 
   return (
-    <Sheet visible={!!target} onClose={onClose} title={editing ? 'Lead edit' : 'Naya lead'}>
-      <Field label="Naam" value={f.name} onChangeText={set('name')} error={err.name} />
+    <Sheet visible={!!target} onClose={onClose} title={editing ? 'Edit lead' : 'New lead'}>
+      <Field label="Name" value={f.name} onChangeText={set('name')} error={err.name} />
       <Field label="Phone" keyboardType="phone-pad" value={f.phone} onChangeText={set('phone')} error={err.phone} />
-      <DateField label="Shaadi ki date" value={f.date} onChange={set('date')} error={err.date} />
+      <DateField label="Wedding date" value={f.date} onChange={set('date')} error={err.date} />
       <PackagePicker
         value={f.packageId}
         onPick={(pk) =>
           setF((x) => ({ ...x, packageId: pk?.id ?? null, ...(pk ? { events: pk.events || x.events, budget: String(pk.price) } : {}) }))
         }
       />
-      <Field label="Events" placeholder="Haldi, Sangeet, Shaadi" value={f.events} onChangeText={set('events')} />
+      <Field label="Events" placeholder="Haldi, Sangeet, Wedding" value={f.events} onChangeText={set('events')} />
       <Field label="Budget (₹)" keyboardType="number-pad" value={f.budget} onChangeText={set('budget')} error={err.budget} />
-      <ChipSelect label="Kahan se aaya" options={sources} value={f.source} onChange={set('source')} />
+      <ChipSelect label="Source" options={sources} value={f.source} onChange={set('source')} />
       <SheetActions>
         <Btn label="Cancel" onPress={onClose} />
         <Btn
-          label={editing ? 'Save' : 'Add karo'}
+          label={editing ? 'Save' : 'Add'}
           kind="primary"
           onPress={async () => {
             const e = validateLead(f);
@@ -203,7 +203,7 @@ function LeadSheet({ target, onClose }: { target: Lead | 'new' | null; onClose: 
               name: f.name.trim(),
               phone: normalizeIndianMobile(f.phone) ?? f.phone.trim(),
               date: f.date,
-              events: f.events.trim() || 'Shaadi',
+              events: f.events.trim() || 'Wedding',
               budget: parseAmount(f.budget) ?? 0,
               source: f.source,
               stage: editing?.stage ?? 0,

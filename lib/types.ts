@@ -6,16 +6,22 @@
 
 export type YMD = string;
 
-export const EVENT_TYPES = ['Roka', 'Engagement', 'Haldi', 'Mehendi', 'Sangeet', 'Shaadi', 'Reception', 'Pre-wedding'] as const;
+export const EVENT_TYPES = ['Roka', 'Engagement', 'Haldi', 'Mehendi', 'Sangeet', 'Wedding', 'Reception', 'Pre-wedding'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
+/** Older data (and the web prototype) said 'Shaadi'; the app now says 'Wedding'. */
+export function normalizeEventType(v: string): EventType | null {
+  if (v === 'Shaadi') return 'Wedding';
+  return (EVENT_TYPES as readonly string[]).includes(v) ? (v as EventType) : null;
+}
+
 /** Delivery stages, index = booking.stage (0-5). */
-export const STAGES = ['Shoot ho gaya', 'Editing', 'Client selection', 'Album design', 'Album print', 'Delivered'] as const;
+export const STAGES = ['Shoot done', 'Editing', 'Client selection', 'Album design', 'Album print', 'Delivered'] as const;
 export const STAGE_ALBUM_PRINT = 4;
 export const STAGE_DELIVERED = 5;
 
 /** Lead pipeline stages, index = lead.stage (0-3). */
-export const LEAD_STAGES = ['Naya', 'Quote bheja', 'Pakka', 'Haath se gaya'] as const;
+export const LEAD_STAGES = ['New', 'Quote sent', 'Confirmed', 'Lost'] as const;
 export const LEAD_LOST = 3;
 
 export const PAYMENT_MODES = ['UPI', 'Cash', 'Bank', 'Cheque'] as const;

@@ -28,12 +28,12 @@ export function lateLabOrders(
 
 export function validateLabOrder(i: { lab: string; item: string; sent: string; expected: string; received: string }) {
   const e: Partial<Record<'lab' | 'item' | 'sent' | 'expected' | 'received', string>> = {};
-  if (!i.lab.trim()) e.lab = 'Lab ka naam daalo';
-  if (!i.item.trim()) e.item = 'Kya bheja?';
-  if (!isValidYMD(i.sent)) e.sent = 'Sahi date chuno';
-  if (i.expected && !isValidYMD(i.expected)) e.expected = 'Sahi date chuno';
-  else if (i.expected && i.expected < i.sent) e.expected = 'Bhejne se pehle nahi ho sakti';
-  if (i.received && !isValidYMD(i.received)) e.received = 'Sahi date chuno';
-  else if (i.received && i.received < i.sent) e.received = 'Bhejne se pehle nahi ho sakti';
+  if (!i.lab.trim()) e.lab = 'Enter the lab name';
+  if (!i.item.trim()) e.item = 'What was sent?';
+  if (!isValidYMD(i.sent)) e.sent = 'Pick a valid date';
+  if (i.expected && !isValidYMD(i.expected)) e.expected = 'Pick a valid date';
+  else if (i.expected && i.expected < i.sent) e.expected = 'Cannot be before the sent date';
+  if (i.received && !isValidYMD(i.received)) e.received = 'Pick a valid date';
+  else if (i.received && i.received < i.sent) e.received = 'Cannot be before the sent date';
   return e;
 }

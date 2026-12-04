@@ -2,31 +2,31 @@
 import type { Data, EventType, WeddingEvent } from './types';
 
 export const DEFAULT_SHOTS: Record<EventType, string[]> = {
-  Roka: ['Dono families entry', 'Shagun ki thali', 'Tilak / roka rasam', 'Couple ke saath elders', 'Family group photo'],
-  Engagement: ['Venue decor', 'Rings close-up', 'Ring exchange', 'Couple portraits', 'Cake / dance', 'Dono families group'],
-  Haldi: [
-    'Haldi setup + decor',
-    'Dulhan/dulha ki entry',
-    'Haldi lagate hue (close-ups)',
-    'Family masti candids',
-    'Haldi baad couple/solo portrait',
+  Roka: ['Both families arriving', 'Shagun thali', 'Tilak / roka ritual', 'Couple with elders', 'Family group photo'],
+  Engagement: ['Venue decor', 'Rings close-up', 'Ring exchange', 'Couple portraits', 'Cake / dance', 'Both families group'],
+  Haldi: ['Haldi setup + decor', 'Bride / groom entry', 'Haldi being applied (close-ups)', 'Family fun candids', 'Portrait after haldi'],
+  Mehendi: [
+    'Mehendi design close-up',
+    'Bride portraits',
+    'Friends dancing',
+    'Mehendi artist at work',
+    "Groom's name hidden in design (detail)",
   ],
-  Mehendi: ['Mehendi design close-up', 'Dulhan portraits', 'Friends dance', 'Mehendi artist kaam karte hue', 'Naam chhupa hai? (detail)'],
-  Sangeet: ['Stage + lights', 'Couple entry', 'Har performance', 'Family dance', 'Crowd reactions', 'Couple dance'],
-  Shaadi: [
-    'Getting ready: dulhan',
-    'Getting ready: dulha + sehra',
+  Sangeet: ['Stage + lights', 'Couple entry', 'Every performance', 'Family dance', 'Crowd reactions', 'Couple dance'],
+  Wedding: [
+    'Getting ready: bride',
+    'Getting ready: groom + sehra',
     'Baraat',
     'Milni',
-    'Var mala',
-    'Pheras / Laavan (har ek)',
+    'Varmala',
+    'Pheras / Laavan (each one)',
     'Sindoor + mangalsutra',
     'Vidaai',
     'Couple portraits',
-    'Dono families group',
+    'Both families group',
     'Decor + details',
   ],
-  Reception: ['Venue + stage decor', 'Couple entry', 'Stage pe guests (har group)', 'Couple portraits', 'Cake cutting', 'First dance'],
+  Reception: ['Venue + stage decor', 'Couple entry', 'Guests on stage (every group)', 'Couple portraits', 'Cake cutting', 'First dance'],
   'Pre-wedding': [
     'Location 1: wide + candid',
     'Location 2: outfit change',

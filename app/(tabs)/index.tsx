@@ -18,7 +18,7 @@ import { useStore } from '@/store/useStore';
 
 const WASOOLI_SHOW = 8;
 
-export default function Aaj() {
+export default function Today() {
   const { c } = useTheme();
   const data = useStore((s) => s.data);
   const today = useToday();
@@ -51,27 +51,27 @@ export default function Aaj() {
     <Screen>
       <View style={{ gap: 10 }}>
         <View>
-          <Title size={32}>Aaj ka hisaab</Title>
+          <Title size={32}>Today</Title>
           <Txt muted>
             {fmtLong(today)} · {data.settings.studio}
           </Txt>
         </View>
-        <Btn label="+ Nayi booking" kind="primary" onPress={() => setNewOpen(true)} />
+        <Btn label="+ New booking" kind="primary" onPress={() => setNewOpen(true)} />
       </View>
 
       {data.bookings.length === 0 ? (
         <Card>
-          <Title size={22}>Shuru kaise karein</Title>
-          <Txt>1. Studio tab mein apna studio naam, phone aur UPI ID daalo.</Txt>
-          <Txt>2. Crew tab mein apne photographers / video wale add karo.</Txt>
-          <Txt>3. "+ Nayi booking" se pehli shaadi daalo — payment schedule apne aap ban jayega.</Txt>
-          <Note>Purana data hai? Studio tab → "Backup file se wapas lao".</Note>
+          <Title size={22}>Getting started</Title>
+          <Txt>1. In the Studio tab, enter your studio name, phone and UPI ID.</Txt>
+          <Txt>2. In the Crew tab, add your photographers / videographers.</Txt>
+          <Txt>3. Add your first wedding with "+ New booking" — the payment schedule is created automatically.</Txt>
+          <Note>Have old data? Studio tab → "Restore from backup file".</Note>
         </Card>
       ) : null}
 
       <Card>
         <Txt w="semibold" muted>
-          Season mein abhi baaki
+          Still to collect this season
         </Txt>
         <Title size={48} numberOfLines={1} adjustsFontSizeToFit>
           {rs(v.s.baaki)}
@@ -79,25 +79,25 @@ export default function Aaj() {
         <Txt w="semibold">
           {v.s.overdue > 0 ? (
             <Txt w="semibold" color={c.red}>
-              {rs(v.s.overdue)} overdue hai ·{' '}
+              {rs(v.s.overdue)} overdue ·{' '}
             </Txt>
           ) : null}
-          {rs(v.s.collected)} aa chuka, total {rs(v.s.total)}
+          {rs(v.s.collected)} collected, total {rs(v.s.total)}
         </Txt>
         <MoneyBar s={v.s} />
-        <Btn small kind="ghost" label="📊 Poori report dekho →" onPress={() => router.push('/reports')} />
+        <Btn small kind="ghost" label="📊 Full report →" onPress={() => router.push('/reports')} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
           <Kpi label="Bookings" value={data.bookings.length} />
-          <Kpi label="Agle 14 din events" value={v.up.length} />
+          <Kpi label="Events next 14 days" value={v.up.length} />
           <Kpi label="Crew clash" value={v.cl.length} color={v.cl.length ? c.red : undefined} />
-          <Kpi label="Naye leads" value={v.leads} />
+          <Kpi label="New leads" value={v.leads} />
         </View>
       </Card>
 
       <Card>
-        <Title size={24}>Paisa wasooli</Title>
+        <Title size={24}>Collections</Title>
         {v.due.length === 0 ? (
-          <Txt muted>Agle 14 din mein koi payment due nahi. Badhiya!</Txt>
+          <Txt muted>No payments due in the next 14 days. Nice!</Txt>
         ) : (
           <View>
             {dueList.map(({ booking: b, milestone: m }, i) => (
@@ -127,7 +127,7 @@ export default function Aaj() {
             {v.due.length > WASOOLI_SHOW ? (
               <Btn
                 kind="ghost"
-                label={showAllDue ? 'Kam dikhao' : `Aur ${v.due.length - WASOOLI_SHOW} dekho`}
+                label={showAllDue ? 'Show less' : `Show ${v.due.length - WASOOLI_SHOW} more`}
                 onPress={() => setShowAllDue((x) => !x)}
               />
             ) : null}
@@ -141,28 +141,28 @@ export default function Aaj() {
           {v.cl
             .map(
               (x) =>
-                `${crewName(x.crewId)} ek hi din (${fmtShort(x.date)}) ${x.items.length} jagah: ${x.items.map((i) => firstName(i.booking.client)).join(' aur ')}`,
+                `${crewName(x.crewId)} is at ${x.items.length} places on ${fmtShort(x.date)}: ${x.items.map((i) => firstName(i.booking.client)).join(' and ')}`,
             )
             .join('; ')}
-          . Crew tab mein badlo.
+          . Fix it in the Crew tab.
         </Banner>
       ) : null}
       {v.lab.length ? (
         <Banner tone="gold">
-          Lab se late: {v.lab.map((x) => `${firstName(x.booking.client)} ka ${x.order.item} (${x.days} din)`).join(', ')}. Lab ko call karo.
+          Late from lab: {v.lab.map((x) => `${firstName(x.booking.client)}'s ${x.order.item} (${x.days} days)`).join(', ')}. Call the lab.
         </Banner>
       ) : null}
       {v.locked.length ? (
         <Banner>
-          Album ready hai par paisa baaki: {v.locked.map((x) => `${firstName(x.booking.client)} (${rs(x.baaki)})`).join(', ')}. Delivery
-          lock lagi hai.
+          Album ready but payment due: {v.locked.map((x) => `${firstName(x.booking.client)} (${rs(x.baaki)})`).join(', ')}. Delivery is
+          locked.
         </Banner>
       ) : null}
 
       <Card>
-        <Title size={24}>Agle 14 din ke events</Title>
+        <Title size={24}>Events in the next 14 days</Title>
         {v.up.length === 0 ? (
-          <Txt muted>Agle 14 din koi event nahi.</Txt>
+          <Txt muted>No events in the next 14 days.</Txt>
         ) : (
           v.up.map(({ booking: b, event: e }, i) => (
             <Row key={e.id} last={i === v.up.length - 1} onPress={() => openBooking(b.id)}>
@@ -184,7 +184,7 @@ export default function Aaj() {
                     {[e.venue, 'Crew: ' + (e.crew.map((x) => crewName(x).split(' ')[0]).join(', ') || '')].filter(Boolean).join(' · ')}
                     {e.crew.length === 0 ? (
                       <Txt size={14} color={c.red}>
-                        koi assign nahi
+                        none assigned
                       </Txt>
                     ) : null}
                   </Txt>
@@ -196,9 +196,9 @@ export default function Aaj() {
       </Card>
 
       <Card>
-        <Title size={24}>Agle muhurat — yahan zyada kamaai hai</Title>
+        <Title size={24}>Upcoming muhurat dates — earn more here</Title>
         {v.muh.length === 0 ? (
-          <Txt muted>Agle 90 din mein koi muhurat date list mein nahi. Studio tab mein dates daalo.</Txt>
+          <Txt muted>No muhurat dates in the next 90 days. Add dates in the Studio tab.</Txt>
         ) : (
           <>
             {v.muh.map(({ d, p }, i) => (
@@ -221,15 +221,15 @@ export default function Aaj() {
               </Row>
             ))}
             <Note>
-              Muhurat dates pe har koi shaadi karna chahta hai aur har photographer busy hota hai. In dates ki inquiry pe quote{' '}
-              {data.settings.markup}% zyada rakho; agar us din pehle se event hai toh +10% aur. Dates Studio tab mein badal sakte ho.
+              Everyone wants to marry on muhurat dates and every photographer is busy. Quote {data.settings.markup}% higher for inquiries on
+              these dates; +10% more if you already have an event that day. Change dates in the Studio tab.
             </Note>
           </>
         )}
       </Card>
 
       {data.settings.isSample ? (
-        <Note>Yeh sample data hai taaki app chalta hua dikhe. Studio tab se reset karke apna data daalo.</Note>
+        <Note>This is sample data so you can see the app working. Reset it from the Studio tab and add your own data.</Note>
       ) : null}
 
       <BookingForm visible={newOpen} onClose={() => setNewOpen(false)} onSaved={openBooking} />

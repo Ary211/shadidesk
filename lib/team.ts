@@ -3,7 +3,7 @@
  * my_assignments(), which returns their events without any money). This file only shapes what
  * that function returns for the screen.
  */
-import type { EventType, Role, YMD } from './types';
+import { type EventType, normalizeEventType, type Role, type YMD } from './types';
 
 export interface Permissions {
   money: boolean;
@@ -40,7 +40,7 @@ export function parseAssignments(rows: unknown): Assignment[] {
     .filter((r): r is Raw => typeof r === 'object' && r !== null)
     .map((r) => ({
       eventId: s(r.event_id),
-      type: s(r.type) as EventType,
+      type: (normalizeEventType(s(r.type)) ?? 'Wedding') as EventType,
       date: s(r.date),
       time: s(r.time),
       venue: s(r.venue),

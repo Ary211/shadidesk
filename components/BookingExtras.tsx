@@ -23,7 +23,7 @@ import { Sheet, SheetActions } from './Sheet';
 import { Btn, Card, Kpi, Note, Title, Txt } from './ui';
 
 const oops = (title: string, e: unknown) =>
-  showDialog({ title, message: e instanceof Error ? e.message : String(e), buttons: [{ label: 'Theek hai', kind: 'primary' }] });
+  showDialog({ title, message: e instanceof Error ? e.message : String(e), buttons: [{ label: 'OK', kind: 'primary' }] });
 
 async function payInfo(amount: number, note: string): Promise<PayInfo | null> {
   const s = useStore.getState().data.settings;
@@ -39,10 +39,10 @@ export async function makeInvoice(b: Booking): Promise<void> {
   const fresh = data.bookings.find((x) => x.id === b.id) ?? b;
   try {
     const baaki = baakiAmount(fresh.total, msOf(data, fresh.id));
-    const pay = baaki > 0 ? await payInfo(baaki, `${no} baaki`) : null;
-    await sharePdf(invoiceHtml({ data, booking: fresh, invoiceNo: no, date: todayYMD(), pay }), `Invoice-${no}`, 'Invoice bhejo');
+    const pay = baaki > 0 ? await payInfo(baaki, `${no} balance`) : null;
+    await sharePdf(invoiceHtml({ data, booking: fresh, invoiceNo: no, date: todayYMD(), pay }), `Invoice-${no}`, 'Send invoice');
   } catch (e) {
-    oops('Invoice nahi bana', e);
+    oops('Could not create invoice', e);
   }
 }
 
@@ -58,13 +58,13 @@ export function GstCard({ b }: { b: Booking }) {
     <Card>
       <Title size={24}>Invoice</Title>
       <ToggleRow
-        label="GST lagao (total mein GST shamil hai)"
+        label="Apply GST (total includes GST)"
         value={b.gst}
         onChange={(x) => void A.setGst(b.id, x ? { gst: true, gstRate: b.gstRate || settings.gstRate } : { gst: false })}
       />
       {b.gst ? (
         <>
-          {!settings.gstin ? <Txt color={c.red}>Studio mein GSTIN nahi daala. Tax invoice ke liye GSTIN zaroori hai.</Txt> : null}
+          {!settings.gstin ? <Txt color={c.red}>No GSTIN in Studio settings. A tax invoice needs a GSTIN.</Txt> : null}
           <ChipSelect
             label="GST %"
             options={RATES}
@@ -72,7 +72,7 @@ export function GstCard({ b }: { b: Booking }) {
             render={(r) => r + '%'}
             onChange={(r) => void A.setGst(b.id, { gstRate: Number(r) })}
           />
-          <ToggleRow label="Client doosre state ka hai (IGST)" value={b.igst} onChange={(x) => void A.setGst(b.id, { igst: x })} />
+          <ToggleRow label="Client is in another state (IGST)" value={b.igst} onChange={(x) => void A.setGst(b.id, { igst: x })} />
           <View style={{ gap: 2 }}>
             <Line k="Taxable value" v={rs(g.taxable)} />
             {b.igst ? (
@@ -87,14 +87,14 @@ export function GstCard({ b }: { b: Booking }) {
           </View>
         </>
       ) : (
-        <Note>GST off: simple invoice banega, tax nahi dikhega.</Note>
+        <Note>GST off: a simple invoice without tax.</Note>
       )}
       {b.invoiceNo ? (
-        <Note>Invoice number: {b.invoiceNo} (yeh hamesha same rahega)</Note>
+        <Note>Invoice number: {b.invoiceNo} (this never changes)</Note>
       ) : (
-        <Note>Pehli baar banane pe agla invoice number lagega.</Note>
+        <Note>The next invoice number is assigned the first time you create it.</Note>
       )}
-      <Btn label="📄 Invoice banao (PDF)" kind="primary" onPress={() => void makeInvoice(b)} />
+      <Btn label="📄 Create invoice (PDF)" kind="primary" onPress={() => void makeInvoice(b)} />
     </Card>
   );
 }
@@ -151,11 +151,11 @@ export function QrSheet({ target, onClose }: { target: { b: Booking; m: Mileston
               >
                 <QrCode text={pay.url} />
               </View>
-              <Note>Client kisi bhi UPI app (GPay, PhonePe, Paytm) se scan kare. Amount pehle se bhara hoga. {pay.label}</Note>
+              <Note>The client can scan with any UPI app (GPay, PhonePe, Paytm). The amount is pre-filled. {pay.label}</Note>
               <SheetActions>
-                <Btn label="Band karo" onPress={onClose} />
+                <Btn label="Close" onPress={onClose} />
                 <Btn
-                  label="PDF WhatsApp pe bhejo"
+                  label="Send PDF on WhatsApp"
                   kind="whatsapp"
                   onPress={() =>
                     void sharePdf(
@@ -165,17 +165,17 @@ export function QrSheet({ target, onClose }: { target: { b: Booking; m: Mileston
                         pay,
                       ),
                       `Payment-${target.b.client}-${target.m.label}`,
-                      'QR bhejo',
-                    ).catch((e) => oops('PDF nahi bana', e))
+                      'Send QR',
+                    ).catch((e) => oops('Could not create PDF', e))
                   }
                 />
               </SheetActions>
             </>
           ) : (
             <>
-              <Txt color={c.red}>Studio settings mein sahi UPI ID daalo (jaise studio@okaxis), tabhi QR banega.</Txt>
+              <Txt color={c.red}>Enter a valid UPI ID in Studio settings (e.g. studio@okaxis) to create a QR.</Txt>
               <SheetActions>
-                <Btn label="Theek hai" kind="primary" onPress={onClose} />
+                <Btn label="OK" kind="primary" onPress={onClose} />
               </SheetActions>
             </>
           )}
@@ -208,12 +208,12 @@ export function ExpensesCard({ b }: { b: Booking }) {
   ].sort((a, b2) => a.date.localeCompare(b2.date));
   return (
     <Card>
-      <Title size={24}>Kharche aur profit</Title>
+      <Title size={24}>Expenses & profit</Title>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-        <Kpi label="Kharche" value={rs(p.cost)} accent={c.red} />
+        <Kpi label="Expenses" value={rs(p.cost)} accent={c.red} />
         <Kpi label={`Profit (${p.margin}%)`} value={rs(p.profit)} color={p.profit < 0 ? c.red : c.green} accent={c.green} />
       </View>
-      {rows.length === 0 ? <Txt muted>Abhi koi kharcha nahi. Freelancer, travel, album/lab, rent sab yahan daalo.</Txt> : null}
+      {rows.length === 0 ? <Txt muted>No expenses yet. Add freelancers, travel, album/lab, rent here.</Txt> : null}
       {rows.map((r, i) => (
         <Row
           key={r.key}
@@ -223,9 +223,9 @@ export function ExpensesCard({ b }: { b: Booking }) {
             <Btn
               small
               kind="ghost"
-              label="Hatao"
-              accessibilityLabel={`${r.title} ${rs(r.amount)} hatao`}
-              onPress={() => confirm(`${r.title} ${rs(r.amount)} hatana hai?`, r.del)}
+              label="Delete"
+              accessibilityLabel={`Delete ${r.title} ${rs(r.amount)}`}
+              onPress={() => confirm(`Delete ${r.title} ${rs(r.amount)}?`, r.del)}
             />
           }
         >
@@ -236,8 +236,8 @@ export function ExpensesCard({ b }: { b: Booking }) {
           </Txt>
         </Row>
       ))}
-      <Btn label="+ Kharcha" onPress={() => setAdd(true)} />
-      <Note>Crew tab mein payout dete waqt yeh booking chuno, to woh bhi yahan kharche mein judega.</Note>
+      <Btn label="+ Expense" onPress={() => setAdd(true)} />
+      <Note>When paying crew in the Crew tab, pick this booking and it will be added to these expenses.</Note>
       <ExpenseSheet visible={add} bookingId={b.id} onClose={() => setAdd(false)} />
     </Card>
   );
@@ -259,22 +259,22 @@ function ExpenseSheet({ visible, bookingId, onClose }: { visible: boolean; booki
     }
   }, [visible]);
   return (
-    <Sheet visible={visible} onClose={onClose} title="Naya kharcha">
-      <ChipSelect label="Kis cheez ka" options={EXPENSE_CATEGORIES} value={category} onChange={setCategory} />
+    <Sheet visible={visible} onClose={onClose} title="New expense">
+      <ChipSelect label="Category" options={EXPENSE_CATEGORIES} value={category} onChange={setCategory} />
       <Field label="Amount (₹)" keyboardType="number-pad" value={amount} onChangeText={setAmount} error={err.amount} />
       <DateField label="Date" value={date} onChange={setDate} error={err.date} />
-      <Field label="Note (optional)" value={note} onChangeText={setNote} placeholder="Jaise: Amritsar travel" />
+      <Field label="Note (optional)" value={note} onChangeText={setNote} placeholder="e.g. Amritsar travel" />
       <SheetActions>
         <Btn label="Cancel" onPress={onClose} />
         <Btn
-          label="Save karo"
+          label="Save"
           kind="primary"
           disabled={busy}
           onPress={async () => {
             const a = parsePositiveAmount(amount);
             const e: typeof err = {};
-            if (a === null) e.amount = 'Amount 0 se zyada';
-            if (!isValidYMD(date)) e.date = 'Sahi date chuno';
+            if (a === null) e.amount = 'Amount must be more than 0';
+            if (!isValidYMD(date)) e.date = 'Pick a valid date';
             setErr(e);
             if (Object.keys(e).length) return;
             setBusy(true);
@@ -294,10 +294,10 @@ export function askReview(b: Booking) {
   const s = useStore.getState().data.settings;
   if (!s.reviewLink.trim()) {
     showDialog({
-      title: 'Review link nahi hai',
+      title: 'No review link',
       message:
-        'Studio settings mein apna Google review link daalo (Google Business Profile → "Ask for reviews"). Phir yeh button seedha WhatsApp kholega.',
-      buttons: [{ label: 'Theek hai', kind: 'primary' }],
+        'Add your Google review link in Studio settings (Google Business Profile → "Ask for reviews"). Then this button opens WhatsApp directly.',
+      buttons: [{ label: 'OK', kind: 'primary' }],
     });
     return;
   }

@@ -6,19 +6,19 @@ import { esc } from './pdf';
 import type { Booking, Contract, Data, Settings } from './types';
 import { fillTemplate } from './whatsapp';
 
-export const DEFAULT_CONTRACT_TEMPLATE = `{studio} aur {client} ke beech photography/videography agreement.
+export const DEFAULT_CONTRACT_TEMPLATE = `Photography/videography agreement between {studio} and {client}.
 
 1. Events: {events}
 2. Package: {package}
 3. Total amount: {total}. Payment schedule:
 {schedule}
-4. Booking advance milne pe hi date pakki hogi. Advance wapas nahi hoga (non-refundable).
-5. Date cancel ya badalne pe kam se kam 30 din pehle batana hoga. Nayi date available ho to advance adjust hoga.
-6. Shehar ke bahar travel, stay aur khana client ki taraf se.
-7. Edited photos aur film aakhri event ke 45-60 din mein. Album, client ke photo select karne ke baad.
-8. Final files aur album poori payment ke baad hi diye jayenge.
-9. Raw (unedited) files is package mein shamil nahi hain.
-10. Studio apne kaam ki kuch photos portfolio/social media pe use kar sakta hai. Mana karna ho to likh ke batayein.`;
+4. The date is confirmed only after the booking advance is received. The advance is non-refundable.
+5. Cancelling or changing the date needs at least 30 days' notice. If the new date is free, the advance is adjusted.
+6. Travel, stay and food outside the city are paid by the client.
+7. Edited photos and film are delivered 45-60 days after the last event. The album after the client selects photos.
+8. Final files and the album are handed over only after full payment.
+9. Raw (unedited) files are not included in this package.
+10. The studio may use some photos of its work on its portfolio/social media. Tell us in writing if you do not want this.`;
 
 export function contractTerms(data: Pick<Data, 'settings' | 'events' | 'milestones'>, b: Booking): string {
   const s = data.settings;
@@ -30,7 +30,7 @@ export function contractTerms(data: Pick<Data, 'settings' | 'events' | 'mileston
     events: evs.map((e) => `${e.type} ${fmtShort(e.date)}${e.venue ? ` (${e.venue})` : ''}`).join(', ') || '—',
     package: b.package || '—',
     total: rs(b.total),
-    schedule: ms.map((m) => `   - ${m.label}: ${rs(m.amount)} (${fmtShort(m.due)})`).join('\n') || '   - Jaisa tay hua',
+    schedule: ms.map((m) => `   - ${m.label}: ${rs(m.amount)} (${fmtShort(m.due)})`).join('\n') || '   - As agreed',
   });
 }
 

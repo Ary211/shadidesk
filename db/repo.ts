@@ -6,7 +6,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import {
   type Data,
   EXPENSE_CATEGORIES,
-  type EventType,
+  normalizeEventType,
   type ExpenseCategory,
   type Lead,
   type Milestone,
@@ -107,7 +107,7 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
     events: events.map((r) => ({
       id: s(r.id),
       bookingId: s(r.booking_id),
-      type: s(r.type) as EventType,
+      type: normalizeEventType(s(r.type)) ?? 'Wedding',
       date: s(r.date),
       time: s(r.time),
       venue: s(r.venue),
@@ -175,7 +175,10 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
       acceptedAt: s(r.accepted_at),
       acceptedName: s(r.accepted_name),
     })),
-    shotTemplates: shotT.map((r) => ({ eventType: s(r.event_type) as EventType, items: s(r.items) })),
+    shotTemplates: shotT.flatMap((r) => {
+      const t = normalizeEventType(s(r.event_type));
+      return t ? [{ eventType: t, items: s(r.items) }] : [];
+    }),
     shotDone: shotD.map((r) => ({ eventId: s(r.event_id), item: s(r.item) })),
   };
 }

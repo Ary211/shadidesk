@@ -65,15 +65,15 @@ export default function TeamHome() {
   return (
     <Screen>
       <View>
-        <Title size={30}>Mere events</Title>
+        <Title size={30}>My events</Title>
         <Txt muted>
           {member?.studio || 'Studio'} · {member?.crewName || email}
         </Txt>
       </View>
-      {state === 'offline' ? <Banner tone="gold">Internet nahi mila. Pichhli baar ki list dikha rahe hain.</Banner> : null}
+      {state === 'offline' ? <Banner tone="gold">No internet. Showing the last saved list.</Banner> : null}
       {list && list.length === 0 ? (
         <Card>
-          <Txt muted>Abhi aapko koi event assign nahi hua. Studio owner se poochiye.</Txt>
+          <Txt muted>No events assigned to you yet. Ask the studio owner.</Txt>
         </Card>
       ) : null}
       {byDate(list ?? []).map(([date, items]) => {
@@ -84,7 +84,7 @@ export default function TeamHome() {
               <Txt w="bold" size={17}>
                 {fmtLong(date)}
               </Txt>
-              {d === 0 ? <Chip tone="gold" label="Aaj" /> : d === 1 ? <Chip label="Kal" /> : d < 0 ? <Chip label="Kal tha" /> : null}
+              {d === 0 ? <Chip tone="gold" label="Today" /> : d === 1 ? <Chip label="Tomorrow" /> : d < 0 ? <Chip label="Past" /> : null}
             </View>
             {items.map((a) => {
               const shots = a.shots.length ? a.shots : (DEFAULT_SHOTS[a.type] ?? []);
@@ -113,7 +113,7 @@ export default function TeamHome() {
                       </Txt>
                     </Pressable>
                   ) : null}
-                  {a.crew.length ? <Note>Saath mein: {a.crew.join(', ')}</Note> : null}
+                  {a.crew.length ? <Note>With: {a.crew.join(', ')}</Note> : null}
                   <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                     {a.phone ? <Btn small label="Call client" onPress={() => void callPhone(a.phone)} /> : null}
                     {a.phone ? <Btn small kind="whatsapp" label="WhatsApp" onPress={() => void openWhatsApp(a.phone)} /> : null}
@@ -166,8 +166,8 @@ export default function TeamHome() {
           </View>
         );
       })}
-      <Btn label={state === 'loading' ? 'Load ho raha hai…' : 'Refresh'} disabled={state === 'loading'} onPress={() => void refresh()} />
-      <Btn label="Logout" kind="ghost" onPress={() => confirm('Logout karna hai?', () => logout(), 'Logout')} />
+      <Btn label={state === 'loading' ? 'Loading…' : 'Refresh'} disabled={state === 'loading'} onPress={() => void refresh()} />
+      <Btn label="Logout" kind="ghost" onPress={() => confirm('Log out?', () => logout(), 'Logout')} />
     </Screen>
   );
 }

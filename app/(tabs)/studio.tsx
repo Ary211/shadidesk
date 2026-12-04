@@ -60,17 +60,17 @@ export default function Studio() {
 
   const save = async () => {
     const e: typeof err = {};
-    if (!f.studio.trim()) e.studio = 'Studio ka naam daalo';
+    if (!f.studio.trim()) e.studio = 'Enter the studio name';
     if (f.phone.trim() && !normalizeIndianMobile(f.phone)) e.phone = '10 digit mobile';
-    if (f.upi.trim() && !isValidVpa(f.upi)) e.upi = 'UPI ID jaise naam@bank';
+    if (f.upi.trim() && !isValidVpa(f.upi)) e.upi = 'UPI ID like name@bank';
     if (f.gstin.trim() && !isValidGstin(f.gstin)) e.gstin = '15 character GSTIN (jaise 03ABCDE1234F1Z5)';
     const gr = parseAmount(f.gstRate);
-    if (gr === null || gr > 28) e.gstRate = '0 se 28 ke beech';
+    if (gr === null || gr > 28) e.gstRate = 'Between 0 and 28';
     if (!/^[A-Za-z0-9-]{1,10}$/.test(f.invoicePrefix.trim())) e.invoicePrefix = '1-10 letters/numbers';
-    if (f.reviewLink.trim() && !/^https?:\/\/\S+$/.test(f.reviewLink.trim())) e.reviewLink = 'https:// se shuru hona chahiye';
+    if (f.reviewLink.trim() && !/^https?:\/\/\S+$/.test(f.reviewLink.trim())) e.reviewLink = 'Must start with https://';
     const mk = parseAmount(f.markup);
-    if (mk === null || mk > 200) e.markup = '0 se 200 ke beech';
-    if (muh.invalid.length) e.muhurat = `Galat: ${muh.invalid.slice(0, 3).join(', ')}`;
+    if (mk === null || mk > 200) e.markup = 'Between 0 and 200';
+    if (muh.invalid.length) e.muhurat = `Invalid: ${muh.invalid.slice(0, 3).join(', ')}`;
     setErr(e);
     if (Object.keys(e).length) return;
     setBusy(true);
@@ -93,7 +93,7 @@ export default function Studio() {
         reviewLink: f.reviewLink.trim(),
       })) && (await A.saveMuhurat(muh.dates));
     setBusy(false);
-    setMsg(ok ? 'Settings save ho gayi ✓' : '');
+    setMsg(ok ? 'Settings saved ✓' : '');
   };
 
   const doExport = async () => {
@@ -101,9 +101,9 @@ export default function Studio() {
       await exportBackup(data);
     } catch (e) {
       showDialog({
-        title: 'Backup nahi bana',
+        title: 'Could not create backup',
         message: e instanceof Error ? e.message : String(e),
-        buttons: [{ label: 'Theek hai', kind: 'primary' }],
+        buttons: [{ label: 'OK', kind: 'primary' }],
       });
     }
   };
@@ -114,29 +114,29 @@ export default function Studio() {
       text = await pickBackupText();
     } catch (e) {
       showDialog({
-        title: 'File nahi khuli',
+        title: 'Could not open file',
         message: e instanceof Error ? e.message : String(e),
-        buttons: [{ label: 'Theek hai', kind: 'primary' }],
+        buttons: [{ label: 'OK', kind: 'primary' }],
       });
       return;
     }
     if (text === null) return;
     const r = parseBackup(text, todayYMD(), newId);
     if (!r.ok) {
-      showDialog({ title: 'Backup sahi nahi', message: r.error, buttons: [{ label: 'Theek hai', kind: 'primary' }] });
+      showDialog({ title: 'Invalid backup', message: r.error, buttons: [{ label: 'OK', kind: 'primary' }] });
       return;
     }
     const k = r.counts;
     showDialog({
-      title: 'Backup wapas lao?',
-      message: `Isme ${k.bookings} bookings, ${k.events} events, ${k.payments} payments, ${k.crew} crew aur ${k.leads} leads hain${r.format === 'prototype' ? ' (purane web app ka backup)' : ''}. Abhi ka saara data iski jagah aa jayega.`,
+      title: 'Restore backup?',
+      message: `It has ${k.bookings} bookings, ${k.events} events, ${k.payments} payments, ${k.crew} crew and ${k.leads} leads${r.format === 'prototype' ? ' (backup from the old web app)' : ''}. It will replace all current data.`,
       buttons: [
-        { label: 'Nahi' },
+        { label: 'No' },
         {
-          label: 'Haan, restore karo',
+          label: 'Yes, restore',
           kind: 'primary',
           onPress: async () => {
-            if (await A.restoreData(r.data)) setMsg('Backup restore ho gaya ✓');
+            if (await A.restoreData(r.data)) setMsg('Backup restored ✓');
           },
         },
       ],
@@ -147,14 +147,14 @@ export default function Studio() {
     <Screen>
       <View>
         <Title size={30}>Studio settings</Title>
-        <Txt muted>Sab kuch is phone mein save hota hai, internet ki zaroorat nahi.</Txt>
+        <Txt muted>Everything is saved on this phone; no internet needed.</Txt>
       </View>
 
-      <Btn label="📊 Reports dekho" onPress={() => router.push('/reports')} />
+      <Btn label="📊 View reports" onPress={() => router.push('/reports')} />
 
       <Card>
-        <Field label="Studio ka naam" value={f.studio} onChangeText={set('studio')} error={err.studio} />
-        <Field label="Aapka naam" value={f.owner} onChangeText={set('owner')} />
+        <Field label="Studio name" value={f.studio} onChangeText={set('studio')} error={err.studio} />
+        <Field label="Your name" value={f.owner} onChangeText={set('owner')} />
         <Field label="Phone" keyboardType="phone-pad" value={f.phone} onChangeText={set('phone')} error={err.phone} />
         <Field label="UPI ID" autoCapitalize="none" value={f.upi} onChangeText={set('upi')} error={err.upi} placeholder="studio@okaxis" />
         <ChipSelect<SplitKey>
@@ -164,7 +164,7 @@ export default function Studio() {
           onChange={(v) => setF((p) => ({ ...p, split: v }))}
         />
         <Field
-          label="Muhurat date pe price kitna badhao (%)"
+          label="Price increase on muhurat dates (%)"
           keyboardType="number-pad"
           value={f.markup}
           onChangeText={set('markup')}
@@ -173,10 +173,10 @@ export default function Studio() {
       </Card>
 
       <Card>
-        <Title size={22}>Invoice aur GST</Title>
-        <Field label="Studio address (invoice pe)" multiline value={f.address} onChangeText={set('address')} style={{ minHeight: 70 }} />
+        <Title size={22}>Invoice & GST</Title>
+        <Field label="Studio address (on invoice)" multiline value={f.address} onChangeText={set('address')} style={{ minHeight: 70 }} />
         <Field
-          label="GSTIN (agar registered ho)"
+          label="GSTIN (if registered)"
           autoCapitalize="characters"
           maxLength={15}
           value={f.gstin}
@@ -199,8 +199,8 @@ export default function Studio() {
           </View>
         </View>
         <Note>
-          Invoice number aise banenge: {(f.invoicePrefix.trim() || 'SD').toUpperCase()}/{data.settings.invoiceFy || 'YYYY-YY'}/
-          {String(data.settings.invoiceNext).padStart(3, '0')} (har April 001 se dobara).
+          Invoice numbers will look like: {(f.invoicePrefix.trim() || 'SD').toUpperCase()}/{data.settings.invoiceFy || 'YYYY-YY'}/
+          {String(data.settings.invoiceNext).padStart(3, '0')} (restarts at 001 every April).
         </Note>
         <Field
           label="Google review link"
@@ -212,13 +212,13 @@ export default function Studio() {
           placeholder="https://g.page/r/..."
         />
         <Note>
-          Google Business Profile → "Ask for reviews" → link copy karke yahan daalo. Delivery ke baad "Review maango" se yahi jayega.
+          Google Business Profile → "Ask for reviews" → copy the link and paste it here. "Ask for review" after delivery sends this link.
         </Note>
       </Card>
 
       <Card>
         <Title size={22}>Muhurat dates</Title>
-        <Note>YYYY-MM-DD, comma ya nayi line se. Sample list North India ki hai — apne pandit/panchang se milao.</Note>
+        <Note>YYYY-MM-DD, separated by commas or new lines. The sample list is for North India — check with your pandit/panchang.</Note>
         <Field
           label={`${muh.dates.length} dates`}
           multiline
@@ -227,7 +227,7 @@ export default function Studio() {
           error={err.muhurat}
           style={{ minHeight: 140 }}
         />
-        {muh.invalid.length ? <Txt color={c.red}>Yeh dates samajh nahi aayi: {muh.invalid.slice(0, 5).join(', ')}</Txt> : null}
+        {muh.invalid.length ? <Txt color={c.red}>Could not read these dates: {muh.invalid.slice(0, 5).join(', ')}</Txt> : null}
       </Card>
 
       <Card>
@@ -245,8 +245,8 @@ export default function Studio() {
       </Card>
 
       {msg ? <Banner tone="green">{msg}</Banner> : null}
-      {Object.keys(err).length ? <Banner>Upar kuch galat hai, laal wali jagah dekho.</Banner> : null}
-      <Btn label="Save karo" kind="primary" disabled={busy} onPress={save} />
+      {Object.keys(err).length ? <Banner>Something above is wrong, check the fields in red.</Banner> : null}
+      <Btn label="Save" kind="primary" disabled={busy} onPress={save} />
 
       <PackagesCard />
       <ContractTemplateCard />
@@ -258,12 +258,12 @@ export default function Studio() {
       <Card>
         <Title size={22}>Backup</Title>
         <Txt>
-          Poora data ek file mein nikaal ke WhatsApp/Drive/Email pe safe rakh lo. Phone kho gaya ya badla toh yahi file se sab wapas aa
-          jayega.
+          Export all data to one file and keep it safe on WhatsApp/Drive/Email. If you lose or change your phone, this file brings
+          everything back.
         </Txt>
         <View style={{ gap: 8 }}>
-          <Btn label="Backup file banao aur share karo" kind="primary" onPress={doExport} />
-          <Btn label="Backup file se wapas lao" onPress={doImport} />
+          <Btn label="Create & share backup file" kind="primary" onPress={doExport} />
+          <Btn label="Restore from backup file" onPress={doImport} />
         </View>
       </Card>
 
@@ -271,31 +271,31 @@ export default function Studio() {
         <Title size={22}>Reset</Title>
         <View style={{ gap: 8 }}>
           <Btn
-            label="Sab khaali karo"
+            label="Clear all data"
             kind="danger"
             onPress={() =>
               confirm(
-                `Saari bookings, crew, leads, packages aur kharche hat jayenge${loggedIn ? ' (cloud aur doosre phones se bhi)' : ''}. Settings aur muhurat dates rahenge. Pehle backup le lo!`,
+                `All bookings, crew, leads, packages and expenses will be deleted${loggedIn ? ' (from the cloud and other phones too)' : ''}. Settings and muhurat dates stay. Take a backup first!`,
                 async () => {
                   await clearAll();
-                  setMsg('Sab khaali ho gaya. Ab apna data daalo.');
+                  setMsg('All cleared. Now add your own data.');
                 },
               )
             }
           />
           {loggedIn ? (
-            <Note>Cloud login ke saath sample data nahi aata (aapka asli data cloud mein hai).</Note>
+            <Note>Sample data is not available while logged in to the cloud (your real data is in the cloud).</Note>
           ) : (
             <Btn
-              label="Sample data wapas lao"
+              label="Load sample data"
               onPress={() =>
                 confirm(
-                  'Abhi ka data hata ke sample data wapas aayega.',
+                  'Current data will be replaced with sample data.',
                   async () => {
                     await loadSample();
-                    setMsg('Sample data aa gaya.');
+                    setMsg('Sample data loaded.');
                   },
-                  'Haan, sample lao',
+                  'Yes, load sample',
                 )
               }
             />

@@ -188,6 +188,7 @@ describe('team', () => {
     const a = parseAssignments(rows);
     expect(a.map((x) => x.eventId)).toEqual(['e1', 'e3', 'e2']);
     expect(a[2]!.crew).toEqual(['A']);
+    expect(a[2]!.type).toBe('Wedding'); // old 'Shaadi' from the cloud is normalized
     expect(a[0]!.shots).toEqual([]);
     expect(byDate(a).map(([d, l]) => [d, l.length])).toEqual([
       ['2026-12-09', 2],

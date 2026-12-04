@@ -15,7 +15,7 @@ const safeName = (s: string) =>
  * HTML -> PDF -> share sheet (pick WhatsApp, then the client's chat).
  * On web there's no file sharing, so it opens the browser's print dialog ("Save as PDF").
  */
-export async function sharePdf(html: string, name: string, title = 'PDF bhejo'): Promise<void> {
+export async function sharePdf(html: string, name: string, title = 'Send PDF'): Promise<void> {
   if (Platform.OS === 'web') {
     await Print.printAsync({ html });
     return;
@@ -26,6 +26,6 @@ export async function sharePdf(html: string, name: string, title = 'PDF bhejo'):
   const dest = new File(Paths.cache, safeName(name) + '.pdf');
   if (dest.exists) dest.delete();
   src.move(dest);
-  if (!(await Sharing.isAvailableAsync())) throw new Error('Is phone pe share nahi ho sakta');
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this phone');
   await Sharing.shareAsync(dest.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: title });
 }

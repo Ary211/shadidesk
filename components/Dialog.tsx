@@ -1,6 +1,6 @@
 /**
  * In-app dialog (not the system Alert, so it matches the app's look in light and dark).
- * Use: `confirm('Booking hatani hai?', () => deleteBooking(id))` or `showDialog({...})`.
+ * Use: `confirm('Delete booking?', () => deleteBooking(id))` or `showDialog({...})`.
  */
 import { Modal, Pressable, View } from 'react-native';
 import { create } from 'zustand';
@@ -27,9 +27,9 @@ const useDialog = create<DialogState>((set) => ({
 
 export const showDialog = (d: { title: string; message: string; buttons: DialogButton[] }) => useDialog.getState().show(d);
 
-/** Destructive confirmation: "Pakka?" with Nahi / Haan. */
-export function confirm(message: string, onYes: () => void | Promise<unknown>, yesLabel = 'Haan, hatao') {
-  showDialog({ title: 'Pakka?', message, buttons: [{ label: 'Nahi' }, { label: yesLabel, kind: 'danger', onPress: onYes }] });
+/** Destructive confirmation: "Are you sure?" with No / Yes. */
+export function confirm(message: string, onYes: () => void | Promise<unknown>, yesLabel = 'Yes, delete') {
+  showDialog({ title: 'Are you sure?', message, buttons: [{ label: 'No' }, { label: yesLabel, kind: 'danger', onPress: onYes }] });
 }
 
 export function DialogHost() {

@@ -24,8 +24,7 @@ export function CloudCard() {
       <Card>
         <Title size={22}>Cloud sync</Title>
         <Txt muted>
-          Is build mein cloud set nahi hai. Data sirf is phone mein hai, isliye Backup zaroor lete raho. (Setup: README mein "Cloud sync"
-          dekho.)
+          Cloud is not set up in this build. Data is only on this phone, so keep taking backups. (Setup: see "Cloud sync" in the README.)
         </Txt>
       </Card>
     );
@@ -48,7 +47,8 @@ export function CloudCard() {
       <Card>
         <Title size={22}>Cloud sync</Title>
         <Txt>
-          Login karo to data cloud mein bhi rahega: naya phone lo ya do phone chalao, sab same dikhega. Bina internet bhi app chalta rahega.
+          Log in to keep your data in the cloud too: switch phones or use two phones and everything stays the same. The app still works
+          without internet.
         </Txt>
         {step === 'email' ? (
           <>
@@ -62,7 +62,7 @@ export function CloudCard() {
               placeholder="studio@gmail.com"
             />
             <Btn
-              label="Code bhejo"
+              label="Send code"
               kind="primary"
               disabled={busy || !/^\S+@\S+\.\S+$/.test(email.trim())}
               onPress={() =>
@@ -75,17 +75,17 @@ export function CloudCard() {
           </>
         ) : (
           <>
-            <Txt>{email.trim()} pe 6 digit ka code bheja hai. (Spam folder bhi dekh lo.)</Txt>
+            <Txt>{email.trim()} — we sent a 6-digit code there. (Check the spam folder too.)</Txt>
             <Field label="Code" keyboardType="number-pad" autoComplete="one-time-code" maxLength={8} value={code} onChangeText={setCode} />
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
               <Btn
-                label="Login karo"
+                label="Log in"
                 kind="primary"
                 disabled={busy || code.trim().length < 6}
                 onPress={() => go(() => s.verify(email, code))}
               />
               <Btn
-                label="Email badlo"
+                label="Change email"
                 onPress={() => {
                   setStep('email');
                   setCode('');
@@ -95,43 +95,39 @@ export function CloudCard() {
           </>
         )}
         {isSample ? (
-          <Note>Abhi sample data hai: woh cloud pe nahi jayega. Agar is email pe pehle se data hai to woh is phone pe aa jayega.</Note>
+          <Note>You have sample data now: it won't go to the cloud. If this email already has data, it will come to this phone.</Note>
         ) : null}
         {err ? <Txt color={c.red}>{err}</Txt> : null}
       </Card>
     );
   }
 
-  const last = s.lastSync ? formatDistanceToNow(new Date(s.lastSync), { addSuffix: true }) : 'abhi tak nahi';
+  const last = s.lastSync ? formatDistanceToNow(new Date(s.lastSync), { addSuffix: true }) : 'never';
   return (
     <Card>
       <Title size={22}>Cloud sync</Title>
       <Txt>
         Login: <Txt w="bold">{s.email}</Txt>
       </Txt>
-      <Txt muted>{s.status === 'syncing' ? 'Sync ho raha hai…' : `Last sync: ${last}`}</Txt>
+      <Txt muted>{s.status === 'syncing' ? 'Syncing…' : `Last sync: ${last}`}</Txt>
       {s.message ? (
-        <Banner tone={s.status === 'error' ? 'red' : 'green'}>{s.status === 'error' ? 'Sync nahi hua: ' + s.message : s.message}</Banner>
+        <Banner tone={s.status === 'error' ? 'red' : 'green'}>{s.status === 'error' ? 'Sync failed: ' + s.message : s.message}</Banner>
       ) : null}
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        <Btn label="Abhi sync karo" kind="primary" disabled={s.status === 'syncing'} onPress={() => void s.syncNow()} />
+        <Btn label="Sync now" kind="primary" disabled={s.status === 'syncing'} onPress={() => void s.syncNow()} />
         <Btn
           small
           kind="ghost"
-          label="Poora dobara sync"
+          label="Full re-sync"
           onPress={() =>
-            confirm(
-              'Saara data cloud se dobara milaya jayega (kuch delete nahi hoga). Thoda time lag sakta hai.',
-              () => s.fullResync(),
-              'Haan',
-            )
+            confirm('All data will be re-matched with the cloud (nothing is deleted). This may take a while.', () => s.fullResync(), 'Yes')
           }
         />
         <Btn
           small
           kind="ghost"
           label="Logout"
-          onPress={() => confirm('Logout karna hai? Data is phone mein rahega, bas sync band ho jayega.', () => s.logout(), 'Logout')}
+          onPress={() => confirm('Log out? Data stays on this phone; only sync stops.', () => s.logout(), 'Logout')}
         />
       </View>
     </Card>

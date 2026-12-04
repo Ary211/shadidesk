@@ -11,8 +11,8 @@ export async function exportBackup(data: Data): Promise<void> {
   if (file.exists) file.delete();
   file.create();
   await file.write(JSON.stringify(makeBackup(data, new Date().toISOString())));
-  if (!(await Sharing.isAvailableAsync())) throw new Error('Is phone pe share nahi ho sakta');
-  await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: 'Backup kahan rakhna hai?', UTI: 'public.json' });
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this phone');
+  await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: 'Where to save the backup?', UTI: 'public.json' });
 }
 
 /** Let the user pick a backup file; returns its text, or null if they cancelled. */

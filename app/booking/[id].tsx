@@ -63,8 +63,8 @@ export default function BookingDetail() {
     return (
       <Screen>
         <Stack.Screen options={{ title: 'Booking' }} />
-        <Txt muted>Yeh booking nahi mili (shayad hata di gayi).</Txt>
-        <Btn label="← Saari bookings" onPress={() => router.back()} />
+        <Txt muted>Booking not found (it may have been deleted).</Txt>
+        <Btn label="← All bookings" onPress={() => router.back()} />
       </Screen>
     );
   }
@@ -75,11 +75,11 @@ export default function BookingDetail() {
     if (isDeliveryBlocked(b, v.baaki, s)) {
       const m = v.ms.find((x) => !x.paid);
       showDialog({
-        title: 'Delivery lock hai',
-        message: `${b.client} ka ${rs(v.baaki)} abhi baaki hai. Pehle payment lo, ya lock hatao.`,
+        title: 'Delivery is locked',
+        message: `${b.client} still owes ${rs(v.baaki)}. Collect the payment first, or turn off the lock.`,
         buttons: [
-          ...(m ? [{ label: 'Reminder bhejo', kind: 'whatsapp' as const, onPress: () => sendReminder(b, m) }] : []),
-          { label: 'Theek hai', kind: 'primary' as const },
+          ...(m ? [{ label: 'Send reminder', kind: 'whatsapp' as const, onPress: () => sendReminder(b, m) }] : []),
+          { label: 'OK', kind: 'primary' as const },
         ],
       });
       return;
@@ -107,7 +107,7 @@ export default function BookingDetail() {
             label="Delete"
             kind="danger"
             onPress={() =>
-              confirm(`${b.client} ki booking poori hatani hai? Events aur payments bhi hat jayenge.`, async () => {
+              confirm(`Delete ${b.client}'s whole booking? Its events and payments will be deleted too.`, async () => {
                 if (await A.deleteBooking(b.id)) router.back();
               })
             }
@@ -117,15 +117,15 @@ export default function BookingDetail() {
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         <Kpi label="Total" value={rs(b.total)} />
-        <Kpi label="Aa gaya" value={rs(v.paid)} accent={c.green} />
-        <Kpi label="Baaki" value={rs(v.baaki)} accent={v.baaki ? c.gold : c.green} />
+        <Kpi label="Received" value={rs(v.paid)} accent={c.green} />
+        <Kpi label="Balance" value={rs(v.baaki)} accent={v.baaki ? c.gold : c.green} />
         <Kpi label="Events" value={v.evs.length} />
       </View>
 
       {/* Events */}
       <Card>
         <Title size={24}>Events</Title>
-        {v.evs.length === 0 ? <Txt muted>Koi event nahi.</Txt> : null}
+        {v.evs.length === 0 ? <Txt muted>No events.</Txt> : null}
         {v.evs.map((e, i) => (
           <Row
             key={e.id}
@@ -137,7 +137,7 @@ export default function BookingDetail() {
                     key={cid}
                     small
                     label={`${crewName(cid)} ×`}
-                    accessibilityLabel={`${crewName(cid)} ko hatao`}
+                    accessibilityLabel={`Remove ${crewName(cid)}`}
                     onPress={() => void A.unassignCrew(e.id, cid)}
                   />
                 ))}
@@ -148,8 +148,8 @@ export default function BookingDetail() {
                 <Btn
                   small
                   kind="ghost"
-                  label="Event hatao"
-                  onPress={() => confirm(`${e.type} (${fmtShort(e.date)}) hatana hai?`, () => A.deleteEvent(e.id))}
+                  label="Delete event"
+                  onPress={() => confirm(`Delete ${e.type} (${fmtShort(e.date)})?`, () => A.deleteEvent(e.id))}
                 />
               </>
             }
@@ -175,10 +175,11 @@ export default function BookingDetail() {
         <Title size={24}>Payment schedule</Title>
         {v.mismatch !== 0 ? (
           <Banner>
-            Milestones ka total {rs(b.total + v.mismatch)} hai, booking total {rs(b.total)} se {v.mismatch > 0 ? 'zyada' : 'kam'}.
+            Milestones add up to {rs(b.total + v.mismatch)}, which is {v.mismatch > 0 ? 'more' : 'less'} than the booking total{' '}
+            {rs(b.total)}.
           </Banner>
         ) : null}
-        {v.ms.length === 0 ? <Txt muted>Koi payment milestone nahi.</Txt> : null}
+        {v.ms.length === 0 ? <Txt muted>No payment milestones.</Txt> : null}
         {v.ms.map((m, i) => (
           <Row
             key={m.id}
@@ -190,16 +191,16 @@ export default function BookingDetail() {
                 ) : (
                   <>
                     <Btn small kind="whatsapp" label="Reminder" onPress={() => sendReminder(b, m)} />
-                    <Btn small label="QR" accessibilityLabel={`${m.label} ka UPI QR`} onPress={() => setQr({ b, m })} />
+                    <Btn small label="QR" accessibilityLabel={`UPI QR for ${m.label}`} onPress={() => setQr({ b, m })} />
                     <Btn small kind="primary" label="Paid" onPress={() => setPay({ b, m })} />
                   </>
                 )}
                 <Btn
                   small
                   kind="ghost"
-                  label="Hatao"
-                  accessibilityLabel={`${m.label} milestone hatao`}
-                  onPress={() => confirm(`"${m.label}" (${rs(m.amount)}) hatana hai?`, () => A.deleteMilestone(m.id))}
+                  label="Delete"
+                  accessibilityLabel={`Delete milestone ${m.label}`}
+                  onPress={() => confirm(`Delete "${m.label}" (${rs(m.amount)})?`, () => A.deleteMilestone(m.id))}
                 />
               </>
             }
@@ -256,14 +257,14 @@ export default function BookingDetail() {
           })}
         </View>
         <ToggleRow
-          label='Pehle paisa, phir delivery (poora paid hone tak "Delivered" nahi hoga)'
+          label='Payment before delivery (cannot mark "Delivered" until fully paid)'
           value={b.lock}
           onChange={(x) => void A.setLock(b.id, x)}
         />
         {b.lock && v.baaki > 0 && b.stage >= 3 ? (
-          <Banner>{rs(v.baaki)} baaki hai. Client ko watermark wali preview bhejo, final files payment ke baad.</Banner>
+          <Banner>{rs(v.baaki)} still due. Send the client watermarked previews; final files after payment.</Banner>
         ) : null}
-        {b.stage === STAGE_DELIVERED ? <Btn label="⭐ Google review maango" kind="whatsapp" onPress={() => askReview(b)} /> : null}
+        {b.stage === STAGE_DELIVERED ? <Btn label="⭐ Ask for Google review" kind="whatsapp" onPress={() => askReview(b)} /> : null}
       </Card>
 
       <GstCard b={b} />
@@ -317,7 +318,7 @@ function NotesBox({ id, initial }: { id: string; initial: string }) {
         timer.current = setTimeout(() => flush(t), 800);
       }}
       onBlur={() => flush(text)}
-      placeholder="Client ki koi baat yaad rakhni hai…"
+      placeholder="Anything to remember about this client…"
       placeholderTextColor={c.mut}
       accessibilityLabel="Notes"
       style={{
@@ -347,7 +348,7 @@ function AddEventSheet({
   defaultDate: string;
   onClose: () => void;
 }) {
-  const [type, setType] = useState<EventType>('Shaadi');
+  const [type, setType] = useState<EventType>('Wedding');
   const [date, setDate] = useState(defaultDate);
   const [time, setTime] = useState('18:00');
   const [venue, setVenue] = useState('');
@@ -360,7 +361,7 @@ function AddEventSheet({
     }
   }, [visible, defaultDate]);
   return (
-    <Sheet visible={visible} onClose={onClose} title="Naya event">
+    <Sheet visible={visible} onClose={onClose} title="New event">
       <ChipSelect label="Event" options={EVENT_TYPES} value={type} onChange={setType} />
       <DateField label="Date" value={date} onChange={setDate} error={err.date} />
       <TimeField label="Time" value={time} onChange={setTime} error={err.time} />
@@ -396,8 +397,8 @@ function AddMsSheet({ visible, bookingId, today, onClose }: { visible: boolean; 
     }
   }, [visible, today]);
   return (
-    <Sheet visible={visible} onClose={onClose} title="Naya milestone">
-      <Field label="Label" placeholder="Jaise: Album pe" value={label} onChangeText={setLabel} error={err.label} />
+    <Sheet visible={visible} onClose={onClose} title="New milestone">
+      <Field label="Label" placeholder="e.g. On album" value={label} onChangeText={setLabel} error={err.label} />
       <Field label="Amount (₹)" keyboardType="number-pad" value={amount} onChangeText={setAmount} error={err.amount} />
       <DateField label="Due date" value={due} onChange={setDue} error={err.due} />
       <SheetActions>
@@ -428,7 +429,7 @@ function CrewPickSheet({ event, onClose }: { event: WeddingEvent | null; onClose
   }, [data, event]);
   const free = event ? data.crew.filter((x) => !event.crew.includes(x.id)) : [];
   return (
-    <Sheet visible={!!event} onClose={onClose} title="Crew add karo">
+    <Sheet visible={!!event} onClose={onClose} title="Add crew">
       {event ? (
         <Txt muted>
           {event.type} · {fmtShort(event.date)}
@@ -441,7 +442,7 @@ function CrewPickSheet({ event, onClose }: { event: WeddingEvent | null; onClose
           onPress={async () => {
             if (event && (await A.assignCrew(event.id, x.id))) onClose();
           }}
-          right={busy.has(x.id) ? <Chip tone="red" label="Us din busy" /> : <Chip tone="green" label="Free" />}
+          right={busy.has(x.id) ? <Chip tone="red" label="Busy that day" /> : <Chip tone="green" label="Free" />}
         >
           <Txt w="bold">{x.name}</Txt>
           <Txt size={14} muted>
@@ -449,9 +450,9 @@ function CrewPickSheet({ event, onClose }: { event: WeddingEvent | null; onClose
           </Txt>
         </Row>
       ))}
-      {free.length === 0 ? <Txt color={c.mut}>Saara crew pehle se is event pe hai.</Txt> : null}
+      {free.length === 0 ? <Txt color={c.mut}>All crew are already on this event.</Txt> : null}
       <SheetActions>
-        <Btn label="Band karo" onPress={onClose} />
+        <Btn label="Close" onPress={onClose} />
       </SheetActions>
     </Sheet>
   );
@@ -477,10 +478,10 @@ function ReceiptSheet({ visible, booking, onClose }: { visible: boolean; booking
       <SheetActions>
         <Btn
           label="Copy"
-          onPress={async () => setCopied((await copyText(text)) ? 'Copy ho gaya' : 'Copy nahi hua, text daba ke select karo')}
+          onPress={async () => setCopied((await copyText(text)) ? 'Copied' : 'Could not copy, long-press the text to select it')}
         />
         <Btn label="Share" onPress={() => void shareText(text)} />
-        <Btn label="WhatsApp pe bhejo" kind="whatsapp" onPress={() => void openWhatsApp(booking.phone, text)} />
+        <Btn label="Send on WhatsApp" kind="whatsapp" onPress={() => void openWhatsApp(booking.phone, text)} />
       </SheetActions>
     </Sheet>
   );

@@ -94,7 +94,7 @@ export function DateField({
         <PickerButton
           a11y={label}
           error={error}
-          text={isValidYMD(value) ? fmtLong(value) : 'Date chuno'}
+          text={isValidYMD(value) ? fmtLong(value) : 'Pick date'}
           onPress={() =>
             DateTimePickerAndroid.open({
               value: date,
@@ -136,7 +136,7 @@ export function TimeField({
         <PickerButton
           a11y={label}
           error={error}
-          text={value || 'Time chuno'}
+          text={value || 'Pick time'}
           onPress={() => DateTimePickerAndroid.open({ value: d, mode: 'time', is24Hour: true, onValueChange: (_e, x) => set(x) })}
         />
       ) : (

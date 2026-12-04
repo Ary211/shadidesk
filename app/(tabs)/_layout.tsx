@@ -13,7 +13,7 @@ import { useSync } from '@/store/useSync';
 type IconName = keyof typeof Ionicons.glyphMap;
 
 const TABS: { name: string; title: string; icon: IconName }[] = [
-  { name: 'index', title: 'Aaj', icon: 'sunny-outline' },
+  { name: 'index', title: 'Today', icon: 'sunny-outline' },
   { name: 'bookings', title: 'Bookings', icon: 'book-outline' },
   { name: 'calendar', title: 'Calendar', icon: 'calendar-outline' },
   { name: 'crew', title: 'Crew', icon: 'people-outline' },

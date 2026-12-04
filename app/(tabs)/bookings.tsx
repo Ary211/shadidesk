@@ -52,16 +52,16 @@ export default function Bookings() {
             <View>
               <Title size={32}>Bookings</Title>
               <Txt muted>
-                {data.bookings.length} shaadiyan · {rs(totalBaaki)} baaki
+                {data.bookings.length} weddings · {rs(totalBaaki)} due
               </Txt>
             </View>
-            <Btn label="+ Nayi booking" kind="primary" onPress={() => setNewOpen(true)} />
-            <Field label="Dhoondho" placeholder="Naam, shehar ya phone" value={q} onChangeText={setQ} returnKeyType="search" />
+            <Btn label="+ New booking" kind="primary" onPress={() => setNewOpen(true)} />
+            <Field label="Search" placeholder="Name, city or phone" value={q} onChangeText={setQ} returnKeyType="search" />
           </View>
         }
         ListEmptyComponent={
           <Txt muted style={{ paddingVertical: 16 }}>
-            {data.bookings.length ? 'Kuch nahi mila.' : 'Abhi koi booking nahi. "+ Nayi booking" dabao.'}
+            {data.bookings.length ? 'Nothing found.' : 'No bookings yet. Tap "+ New booking".'}
           </Txt>
         }
         renderItem={({ item: r, index }) => (

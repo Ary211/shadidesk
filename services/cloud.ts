@@ -18,7 +18,7 @@ export const cloudConfigured = () => !!URL && !!KEY;
 let client: SupabaseClient | null = null;
 
 export function supabase(): SupabaseClient {
-  if (!cloudConfigured()) throw new Error('Cloud set nahi hai (.env mein Supabase keys daalo)');
+  if (!cloudConfigured()) throw new Error('Cloud is not set up (add Supabase keys to .env)');
   if (!client) {
     client = createClient(URL, KEY, {
       auth: {
@@ -44,7 +44,7 @@ export async function sendCode(email: string): Promise<void> {
 /** Step 2: verify the code from the email. */
 export async function verifyCode(email: string, code: string): Promise<Session> {
   const { data, error } = await supabase().auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: 'email' });
-  if (error || !data.session) throw new Error(friendly(error?.message ?? 'Code galat hai'));
+  if (error || !data.session) throw new Error(friendly(error?.message ?? 'Wrong code'));
   return data.session;
 }
 
@@ -60,9 +60,9 @@ export async function signOut(): Promise<void> {
 
 function friendly(msg: string): string {
   const m = msg.toLowerCase();
-  if (m.includes('expired') || m.includes('invalid')) return 'Code galat hai ya expire ho gaya. Naya code mangao.';
-  if (m.includes('rate') || m.includes('seconds')) return 'Thoda ruko, phir se try karo (bahut jaldi jaldi code maanga).';
-  if (m.includes('network') || m.includes('fetch')) return 'Internet nahi mil raha.';
+  if (m.includes('expired') || m.includes('invalid')) return 'Wrong or expired code. Request a new one.';
+  if (m.includes('rate') || m.includes('seconds')) return 'Please wait a bit and try again (too many code requests).';
+  if (m.includes('network') || m.includes('fetch')) return 'No internet connection.';
   return msg;
 }
 

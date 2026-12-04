@@ -35,28 +35,28 @@ export default function CrewScreen() {
     <Screen>
       <View style={{ gap: 8 }}>
         <View>
-          <Title size={30}>Crew aur freelancers</Title>
+          <Title size={30}>Crew & freelancers</Title>
           <Txt muted>
-            {data.crew.length} log · {rs(v.dueTotal)} payout baaki
+            {data.crew.length} people · {rs(v.dueTotal)} payouts due
           </Txt>
         </View>
-        <Btn label="+ Naya crew member" kind="primary" onPress={() => setForm('new')} />
+        <Btn label="+ New crew member" kind="primary" onPress={() => setForm('new')} />
       </View>
 
       {v.cl.length ? (
         v.cl.map((x) => (
           <Banner key={x.date + x.crewId}>
-            {name(x.crewId)} {fmtShort(x.date)} ko {x.items.length} jagah assigned hai:{' '}
+            {name(x.crewId)} {fmtShort(x.date)} is assigned to {x.items.length} places on{' '}
             {x.items.map((i) => `${firstName(i.booking.client)} (${i.event.type} ${i.event.time})`).join(', ')}
           </Banner>
         ))
       ) : data.crew.length ? (
-        <Banner tone="green">Koi crew clash nahi.</Banner>
+        <Banner tone="green">No crew clashes.</Banner>
       ) : null}
 
       {v.rows.length === 0 ? (
         <Card>
-          <Txt muted>Abhi koi crew nahi. Apne photographers, video wale aur editors yahan daalo, phir events pe assign karo.</Txt>
+          <Txt muted>No crew yet. Add your photographers, videographers and editors here, then assign them to events.</Txt>
         </Card>
       ) : (
         <Card>
@@ -73,9 +73,11 @@ export default function CrewScreen() {
                   <Btn
                     small
                     kind="ghost"
-                    label="Hatao"
+                    label="Delete"
                     onPress={() =>
-                      confirm(`${r.x.name} ko hatana hai? Events se bhi hat jayenge. (Payout history rahegi.)`, () => A.deleteCrew(r.x.id))
+                      confirm(`Delete ${r.x.name}? They will be removed from events too. (Payout history is kept.)`, () =>
+                        A.deleteCrew(r.x.id),
+                      )
                     }
                   />
                 </>
@@ -86,10 +88,10 @@ export default function CrewScreen() {
                 {r.x.role} · {rs(r.x.rate)}/event
               </Txt>
               <Txt size={14}>
-                Ho gaye {r.done} · Aane wale {r.upcoming} · Kamaya {rs(r.earned)} · Diya {rs(r.paid)}
+                Done {r.done} · Upcoming {r.upcoming} · Earned {rs(r.earned)} · Paid {rs(r.paid)}
               </Txt>
               <Txt w="bold" size={14} color={r.due ? c.red : c.green}>
-                {r.due ? `Baaki payout ${rs(r.due)}` : 'Payout clear'}
+                {r.due ? `Payout due ${rs(r.due)}` : 'Payout clear'}
               </Txt>
             </Row>
           ))}
@@ -119,15 +121,15 @@ function CrewSheet({ target, onClose }: { target: Crew | 'new' | null; onClose: 
   }, [target]);
   const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }));
   return (
-    <Sheet visible={!!target} onClose={onClose} title={editing ? 'Crew edit' : 'Naya crew member'}>
-      <Field label="Naam" value={f.name} onChangeText={set('name')} error={err.name} />
-      <Field label="Kaam" placeholder="Candid photographer" value={f.role} onChangeText={set('role')} error={err.role} />
+    <Sheet visible={!!target} onClose={onClose} title={editing ? 'Edit crew' : 'New crew member'}>
+      <Field label="Name" value={f.name} onChangeText={set('name')} error={err.name} />
+      <Field label="Role" placeholder="Candid photographer" value={f.role} onChangeText={set('role')} error={err.role} />
       <Field label="Rate per event (₹)" keyboardType="number-pad" value={f.rate} onChangeText={set('rate')} error={err.rate} />
       <Field label="Phone (optional)" keyboardType="phone-pad" value={f.phone} onChangeText={set('phone')} error={err.phone} />
       <SheetActions>
         <Btn label="Cancel" onPress={onClose} />
         <Btn
-          label={editing ? 'Save' : 'Add karo'}
+          label={editing ? 'Save' : 'Add'}
           kind="primary"
           onPress={async () => {
             const e = validateCrew(f);
@@ -176,21 +178,21 @@ function PayoutSheet({ crew, onClose }: { crew: Crew | null; onClose: () => void
 
   const NONE = '';
   return (
-    <Sheet visible={!!crew} onClose={onClose} title={crew ? `${crew.name} ko payout` : 'Payout'}>
+    <Sheet visible={!!crew} onClose={onClose} title={crew ? `Payout to ${crew.name}` : 'Payout'}>
       {crew && st ? (
         <Txt>
-          Baaki: <Txt w="bold">{rs(st.due)}</Txt> ({st.done} events × {rs(crew.rate)} − {rs(st.paid)} diya)
+          Due: <Txt w="bold">{rs(st.due)}</Txt> ({st.done} events × {rs(crew.rate)} − {rs(st.paid)} paid)
         </Txt>
       ) : null}
-      <Field label="Kitna diya (₹)" keyboardType="number-pad" value={amount} onChangeText={setAmount} error={err} />
+      <Field label="Amount paid (₹)" keyboardType="number-pad" value={amount} onChangeText={setAmount} error={err} />
       <DateField label="Date" value={date} onChange={setDate} />
       {worked.length ? (
         <ChipSelect
-          label="Kis booking ke liye? (optional, profit mein kharcha gina jayega)"
+          label="For which booking? (optional, counted as a cost in its profit)"
           options={[NONE, ...worked.map((b) => b.id)]}
           value={bookingId}
           onChange={setBookingId}
-          render={(id) => (id ? firstName(data.bookings.find((b) => b.id === id)?.client ?? '?') : 'Koi nahi')}
+          render={(id) => (id ? firstName(data.bookings.find((b) => b.id === id)?.client ?? '?') : 'None')}
           scroll
         />
       ) : null}
@@ -201,7 +203,7 @@ function PayoutSheet({ crew, onClose }: { crew: Crew | null; onClose: () => void
           kind="primary"
           onPress={async () => {
             const amt = parsePositiveAmount(amount);
-            if (amt === null) return setErr('Amount 0 se zyada');
+            if (amt === null) return setErr('Amount must be more than 0');
             if (crew && (await A.recordPayout(crew.id, amt, date, bookingId || null))) onClose();
           }}
         />

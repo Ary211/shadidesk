@@ -30,7 +30,7 @@ export function ms(p: Partial<Milestone> = {}): Milestone {
 }
 
 export function ev(p: Partial<WeddingEvent> = {}): WeddingEvent {
-  return { id: 'e1', bookingId: 'b1', type: 'Shaadi', date: TODAY, time: '18:00', venue: '', crew: [], ...p };
+  return { id: 'e1', bookingId: 'b1', type: 'Wedding', date: TODAY, time: '18:00', venue: '', crew: [], ...p };
 }
 
 export function crew(p: Partial<Crew> = {}): Crew {

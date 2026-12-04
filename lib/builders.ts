@@ -45,10 +45,10 @@ export type BookingField = 'client' | 'phone' | 'total' | 'date';
 
 export function validateBooking(i: BookingInput, isNew: boolean): Errors<BookingField> {
   const e: Errors<BookingField> = {};
-  if (!i.client.trim()) e.client = 'Client ka naam daalo';
-  if (!normalizeIndianMobile(i.phone)) e.phone = '10 digit mobile number daalo';
-  if (parsePositiveAmount(i.total) === null) e.total = 'Amount 0 se zyada hona chahiye';
-  if (isNew && !isValidYMD(i.date)) e.date = 'Sahi date chuno';
+  if (!i.client.trim()) e.client = 'Enter the client name';
+  if (!normalizeIndianMobile(i.phone)) e.phone = 'Enter a 10-digit mobile number';
+  if (parsePositiveAmount(i.total) === null) e.total = 'Amount must be more than 0';
+  if (isNew && !isValidYMD(i.date)) e.date = 'Pick a valid date';
   return e;
 }
 
@@ -78,7 +78,7 @@ export function newBookingRecords(
   const event: WeddingEvent = {
     id: newId(),
     bookingId: id,
-    type: i.type ?? 'Shaadi',
+    type: i.type ?? 'Wedding',
     date,
     time: '18:00',
     venue: (i.venue ?? '').trim(),
@@ -106,10 +106,12 @@ export const packageText = (p: Pick<Package, 'name' | 'events'>) => (p.events ? 
 
 /* ---------- lead -> booking ---------- */
 
-/** Guess the event type from the lead's free text ("Haldi, Shaadi" -> Haldi). Defaults to Shaadi. */
+/** Guess the event type from the lead's free text ("Haldi, Wedding" -> Haldi). Defaults to Wedding. */
 export function guessEventType(text: string): EventType {
   const t = text.toLowerCase();
-  return EVENT_TYPES.find((x) => t.includes(x.toLowerCase())) ?? 'Shaadi';
+  if (/pre[\s-]?wedding/.test(t)) return 'Pre-wedding';
+  const hit = EVENT_TYPES.find((x) => x !== 'Pre-wedding' && x !== 'Wedding' && t.includes(x.toLowerCase()));
+  return hit ?? 'Wedding'; // "Shaadi", "Wedding", "Anand Karaj"... or nothing recognisable
 }
 
 export function leadToBooking(
@@ -132,7 +134,7 @@ export function leadToBooking(
     package: pkg ? packageText(pkg) : l.events,
     total,
     created: today,
-    notes: 'Lead se aaya: ' + l.source,
+    notes: 'From lead: ' + l.source,
     stage: 0,
     lock: true,
   };
@@ -145,24 +147,24 @@ export function leadToBooking(
 
 export function validateEvent(i: { date: string; time: string }): Errors<'date' | 'time'> {
   const e: Errors<'date' | 'time'> = {};
-  if (!isValidYMD(i.date)) e.date = 'Sahi date chuno';
-  if (i.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(i.time)) e.time = 'Time HH:MM mein';
+  if (!isValidYMD(i.date)) e.date = 'Pick a valid date';
+  if (i.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(i.time)) e.time = 'Time as HH:MM';
   return e;
 }
 
 export function validateMilestone(i: { label: string; amount: string; due: string }): Errors<'label' | 'amount' | 'due'> {
   const e: Errors<'label' | 'amount' | 'due'> = {};
-  if (!i.label.trim()) e.label = 'Label daalo';
-  if (parsePositiveAmount(i.amount) === null) e.amount = 'Amount 0 se zyada';
-  if (!isValidYMD(i.due)) e.due = 'Sahi date chuno';
+  if (!i.label.trim()) e.label = 'Enter a label';
+  if (parsePositiveAmount(i.amount) === null) e.amount = 'Amount must be more than 0';
+  if (!isValidYMD(i.due)) e.due = 'Pick a valid date';
   return e;
 }
 
 export function validateCrew(i: { name: string; role: string; rate: string; phone: string }): Errors<'name' | 'role' | 'rate' | 'phone'> {
   const e: Errors<'name' | 'role' | 'rate' | 'phone'> = {};
-  if (!i.name.trim()) e.name = 'Naam daalo';
-  if (!i.role.trim()) e.role = 'Kaam daalo';
-  if (parseAmount(i.rate) === null) e.rate = 'Rate number mein';
+  if (!i.name.trim()) e.name = 'Enter a name';
+  if (!i.role.trim()) e.role = 'Enter their role';
+  if (parseAmount(i.rate) === null) e.rate = 'Rate must be a number';
   if (i.phone.trim() && !normalizeIndianMobile(i.phone)) e.phone = '10 digit mobile ya khaali chhodo';
   return e;
 }
@@ -174,10 +176,10 @@ export function validateLead(i: {
   budget: string;
 }): Errors<'name' | 'phone' | 'date' | 'budget'> {
   const e: Errors<'name' | 'phone' | 'date' | 'budget'> = {};
-  if (!i.name.trim()) e.name = 'Naam daalo';
-  if (!normalizeIndianMobile(i.phone)) e.phone = '10 digit mobile number daalo';
-  if (!isValidYMD(i.date)) e.date = 'Sahi date chuno';
-  if (i.budget.trim() && parseAmount(i.budget) === null) e.budget = 'Budget number mein';
+  if (!i.name.trim()) e.name = 'Enter a name';
+  if (!normalizeIndianMobile(i.phone)) e.phone = 'Enter a 10-digit mobile number';
+  if (!isValidYMD(i.date)) e.date = 'Pick a valid date';
+  if (i.budget.trim() && parseAmount(i.budget) === null) e.budget = 'Budget must be a number';
   return e;
 }
 

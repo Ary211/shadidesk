@@ -75,10 +75,10 @@ export function bookingProfit(data: Pick<Data, 'expenses' | 'payouts'>, b: Booki
   return { total: b.total, expenses, crew, cost, profit, margin: b.total > 0 ? Math.round((profit / b.total) * 100) : 0 };
 }
 
-/** "Referral (Mehra family)" -> "Referral"; blank -> "Pata nahi". */
+/** "Referral (Mehra family)" -> "Referral"; blank -> "Unknown". */
 export function sourceKey(src: string): string {
   const s = src.replace(/\(.*$/, '').trim();
-  if (!s) return 'Pata nahi';
+  if (!s) return 'Unknown';
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 

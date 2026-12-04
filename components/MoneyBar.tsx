@@ -7,15 +7,15 @@ import { Txt } from './ui';
 export function MoneyBar({ s }: { s: Season }) {
   const { c } = useTheme();
   const parts = [
-    { pct: s.pctCollected, color: c.green, label: 'Aa gaya' },
-    { pct: s.pctUpcoming, color: c.gold, label: 'Aane wala' },
+    { pct: s.pctCollected, color: c.green, label: 'Received' },
+    { pct: s.pctUpcoming, color: c.gold, label: 'Upcoming' },
     { pct: s.pctOverdue, color: c.red, label: 'Overdue' },
   ];
   return (
     <View style={{ gap: 8 }}>
       <View
         accessible
-        accessibilityLabel={`Aa gaya ${s.pctCollected} percent, aane wala ${s.pctUpcoming} percent, overdue ${s.pctOverdue} percent`}
+        accessibilityLabel={`Received ${s.pctCollected} percent, upcoming ${s.pctUpcoming} percent, overdue ${s.pctOverdue} percent`}
         style={{ flexDirection: 'row', height: 30, borderRadius: 10, overflow: 'hidden', backgroundColor: c.line }}
       >
         {parts.map((p) => (p.pct > 0 ? <View key={p.label} style={{ width: `${p.pct}%`, backgroundColor: p.color }} /> : null))}

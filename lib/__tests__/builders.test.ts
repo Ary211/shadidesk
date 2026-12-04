@@ -22,7 +22,7 @@ const okInput = {
   city: 'Delhi',
   pkg: 'Gold',
   total: '1,50,000',
-  type: 'Shaadi' as const,
+  type: 'Wedding' as const,
   date: '2027-01-20',
   venue: ' Taj ',
   split: '30-40-30' as const,
@@ -54,7 +54,7 @@ describe('booking form', () => {
       lock: true,
     });
     expect(r.events).toEqual([
-      expect.objectContaining({ type: 'Shaadi', date: '2027-01-20', venue: 'Taj', bookingId: r.booking.id, crew: [] }),
+      expect.objectContaining({ type: 'Wedding', date: '2027-01-20', venue: 'Taj', bookingId: r.booking.id, crew: [] }),
     ]);
     expect(r.milestones.map((m) => m.amount)).toEqual([45000, 60000, 45000]);
     expect(r.milestones[1]!.due).toBe('2027-01-13');
@@ -87,12 +87,14 @@ describe('lead conversion', () => {
   test('guessEventType', () => {
     expect(guessEventType('Haldi, Shaadi')).toBe('Haldi');
     expect(guessEventType('sangeet + reception')).toBe('Sangeet');
-    expect(guessEventType('Destination, 3 din')).toBe('Shaadi');
-    expect(guessEventType('')).toBe('Shaadi');
+    expect(guessEventType('Destination, 3 din')).toBe('Wedding');
+    expect(guessEventType('')).toBe('Wedding');
+    expect(guessEventType('Pre-wedding shoot')).toBe('Pre-wedding');
+    expect(guessEventType('Anand Karaj')).toBe('Wedding');
   });
   test('creates a booking and marks the lead converted (not deleted)', () => {
     const r = leadToBooking(lead, '50-50', TODAY, idGen());
-    expect(r.booking).toMatchObject({ client: 'Tanvi Bhatia', total: 150000, notes: 'Lead se aaya: Instagram', package: 'Haldi, Shaadi' });
+    expect(r.booking).toMatchObject({ client: 'Tanvi Bhatia', total: 150000, notes: 'From lead: Instagram', package: 'Haldi, Shaadi' });
     expect(r.events[0]).toMatchObject({ type: 'Haldi', date: '2027-01-15' });
     expect(r.milestones.reduce((a, m) => a + m.amount, 0)).toBe(150000);
     expect(r.lead).toMatchObject({ id: 'l1', convertedBookingId: r.booking.id });
@@ -163,7 +165,7 @@ describe('messages', () => {
     expect(t).toContain('2 Nov  Advance  ₹30,000 (UPI)');
     expect(t).toContain('Mila: ₹30,000');
     expect(t).toContain('Baaki: ₹70,000');
-    expect(t).toContain('Shaadi 20 Dec');
+    expect(t).toContain('Wedding 20 Dec');
   });
   test('receipt with nothing paid and empty settings does not crash', () => {
     const d = data({ bookings: [booking({ package: '' })] });

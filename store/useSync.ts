@@ -117,7 +117,8 @@ export const useSync = create<SyncState>((set, get) => ({
       if (plan === 'keep-sample') {
         set({
           status: 'idle',
-          message: 'Abhi sample data hai, woh cloud pe nahi jaata. Studio > "Sab khaali karo" karke apna data daalo, phir sync hoga.',
+          message:
+            'You have sample data, which does not go to the cloud. Use Studio > "Clear all data", add your own data, then it will sync.',
         });
         return;
       }
@@ -139,7 +140,7 @@ export const useSync = create<SyncState>((set, get) => ({
           quiet = false;
         }
       }
-      set({ status: 'idle', lastSync: t, message: r.pulled || r.pushed ? `${r.pushed} bheje, ${r.pulled} aaye` : 'Sab sync hai ✓' });
+      set({ status: 'idle', lastSync: t, message: r.pulled || r.pushed ? `${r.pushed} sent, ${r.pulled} received` : 'All synced ✓' });
     } catch (e) {
       set({ status: 'error', message: e instanceof Error ? e.message : String(e) });
     }

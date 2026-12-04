@@ -25,6 +25,7 @@ import {
   type CrewPayout,
   type Data,
   EVENT_TYPES,
+  normalizeEventType,
   type EventType,
   type IdGen,
   type Lead,
@@ -74,7 +75,7 @@ const int = (v: unknown): number => {
 };
 const bool = (v: unknown) => v === true || v === 1 || v === '1' || v === 'true';
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
-const evType = (v: unknown): EventType => ((EVENT_TYPES as readonly string[]).includes(str(v)) ? (str(v) as EventType) : 'Shaadi');
+const evType = (v: unknown): EventType => normalizeEventType(str(v)) ?? 'Wedding';
 const mode = (v: unknown): PaymentMode | '' => ((PAYMENT_MODES as readonly string[]).includes(str(v)) ? (str(v) as PaymentMode) : '');
 const time = (v: unknown) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(str(v)) ? str(v) : '');
 
@@ -153,7 +154,7 @@ function clean(d: Data): Data {
 function bookingFrom(o: Obj, today: YMD, legacy: boolean): Booking {
   return {
     id: str(o.id),
-    client: str(o.client).trim() || 'Bina naam',
+    client: str(o.client).trim() || 'No name',
     phone: str(o.phone),
     city: str(o.city),
     package: str(legacy ? o.pkg : o.package),
@@ -287,7 +288,7 @@ function fromOwn(o: Obj, today: YMD): Data {
       ),
     shotTemplates: arr(d.shotTemplates)
       .filter(isObj)
-      .map((x): ShotTemplate => ({ eventType: str(x.eventType) as EventType, items: str(x.items) })),
+      .map((x): ShotTemplate => ({ eventType: normalizeEventType(str(x.eventType)) ?? ('?' as EventType), items: str(x.items) })),
     shotDone: arr(d.shotDone)
       .filter(isObj)
       .map((x): ShotDone => ({ eventId: str(x.eventId), item: str(x.item) })),
@@ -372,21 +373,22 @@ export function parseBackup(text: string, today: YMD, newId: IdGen): ParseResult
   try {
     o = JSON.parse(text);
   } catch {
-    return { ok: false, error: 'Yeh file JSON nahi hai. Sahi backup file chuno.' };
+    return { ok: false, error: 'This file is not JSON. Pick a ShaadiDesk backup file.' };
   }
-  if (!isObj(o)) return { ok: false, error: 'Yeh backup sahi nahi lag raha.' };
+  if (!isObj(o)) return { ok: false, error: 'This does not look like a ShaadiDesk backup.' };
 
   let data: Data;
   let format: 'shaadidesk' | 'prototype';
   if (o.app === 'shaadidesk' && isObj(o.data)) {
-    if (int(o.version) > BACKUP_VERSION) return { ok: false, error: 'Yeh backup app ke naye version ka hai. Pehle app update karo.' };
+    if (int(o.version) > BACKUP_VERSION)
+      return { ok: false, error: 'This backup is from a newer version of the app. Please update the app first.' };
     data = fromOwn(o, today);
     format = 'shaadidesk';
   } else if (Array.isArray(o.bookings) && isObj(o.settings)) {
     data = fromPrototype(o, today, newId);
     format = 'prototype';
   } else {
-    return { ok: false, error: 'Yeh backup sahi nahi lag raha.' };
+    return { ok: false, error: 'This does not look like a ShaadiDesk backup.' };
   }
   const c = clean(data);
   return {

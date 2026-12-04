@@ -146,7 +146,7 @@ describe('reports', () => {
 
   test('source names are grouped', () => {
     expect(sourceKey('Referral (Mehra family)')).toBe('Referral');
-    expect(sourceKey('  ')).toBe('Pata nahi');
+    expect(sourceKey('  ')).toBe('Unknown');
     expect(sourceKey('instagram')).toBe('Instagram');
   });
 
