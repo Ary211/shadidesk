@@ -1,0 +1,64 @@
+# Bayana cloud (Supabase) setup
+
+Everything the server needs is in `migrations/` (run in file-name order). `legacy/` is the old ShaadiDesk
+schema, kept only for reference: do not run it.
+
+## 1. Create the project (once)
+
+1. https://supabase.com → **New project**. Region: **Mumbai (ap-south-1)**. Plan: Free. Save the database password somewhere safe.
+2. **Project Settings → API**: copy the **Project URL** and the **anon public** key into the app's `.env`
+   (copy `.env.example` to `.env`):
+   ```
+   EXPO_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+   EXPO_PUBLIC_SUPABASE_ANON_KEY=eyJ...
+   ```
+   Never put the **service_role** key in `.env` or anywhere in the app.
+3. **Authentication → Sign In / Providers → Email**: keep **Confirm email** ON.
+4. **Authentication → URL Configuration**: set **Site URL** to `shaadidesk://auth` and add `shaadidesk://**`
+   to **Redirect URLs**. (The app's hidden link name is still `shaadidesk`, so email links open the installed app.)
+
+## 2. Run the migrations
+
+**Option A: SQL Editor (no install).** Dashboard → **SQL Editor** → **New query** → paste each file from
+`supabase/migrations/` in name order → **Run**. Run each file once.
+
+**Option B: Supabase CLI.**
+```bash
+npx supabase login
+```
+```bash
+npx supabase link --project-ref <your-project-ref>
+```
+```bash
+npx supabase db push
+```
+
+## 3. Check the security rules
+
+SQL Editor → paste `supabase/tests/rls_test.sql` → **Run**. The last line must say **ALL RLS TESTS PASSED**.
+It creates test users and studios inside a transaction and rolls everything back, so nothing is left behind.
+
+On a computer with PostgreSQL installed you can run the same tests without Supabase:
+```bash
+bash scripts/db-test.sh
+```
+
+## 4. Make yourself an app admin (for the Muhurat admin screen)
+
+Sign up in the app first, then in the SQL Editor (put your own email):
+```sql
+insert into public.app_admins (user_id)
+select id from auth.users where email = 'you@example.com'
+on conflict (user_id) do nothing;
+```
+
+## How access works
+
+| Role | Sees | Can change |
+|------|------|------------|
+| Owner | everything in the studio | everything, team, payment settings, delete studio |
+| Manager | everything in the studio | everything except team, payment settings, deleting the studio |
+| Crew | only their assigned events (date, time, venue, client name + phone, shot list) through `crew_assignments()` | mark their event done |
+| Editor | only bookings assigned to them for delivery through `editor_deliveries()` | delivery stage (server refuses "Delivered" while money is due) |
+
+Crew and editors have **no read access to any table**, so money columns can never reach their phones.

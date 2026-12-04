@@ -8,7 +8,7 @@ then waits for the owner to say "Phase N karo".
 | # | What | Spec sections | Status |
 |---|------|---------------|--------|
 | 1 | Rename to Bayana (one brand file, icon, splash, headers) + English receipts/documents, receipt numbers BAY-YYYY-NNNN | 1, 2 | ✅ done |
-| 2 | Supabase backend v2: migrations folder, studios + members + roles, RLS on every table, money-safe views/RPCs for Crew/Editor, policy test script | 3 (schema), 5 (server side) | next |
+| 2 | Supabase backend v2: migrations folder, studios + members + roles, RLS on every table, money-safe views/RPCs for Crew/Editor, policy test script | 3 (schema), 5 (server side) | ✅ done |
 | 3 | Accounts: welcome, sign up, email verify, login, password reset, session in secure store, onboarding | 4 | |
 | 4 | Sync v2: offline write queue, realtime, sync status chip, "Purana data upload karein?" | 3 (sync) | |
 | 5 | Team in the app: invites (7 days), roles, crew/editor home, activity log | 5 | |
@@ -35,3 +35,17 @@ and sync (4) before team (5) because team members only see data once it syncs.
   numbers never reused. Phase 7 moves numbering to the server so two phones offline can't clash.
 - **GST invoice numbers** keep their own series (`PREFIX/2026-27/001`). New studios get prefix `BAY`;
   existing studios keep `SD` because issued invoice numbers must not change.
+- **Cloud model switched from "one account = its own rows" (owner_id) to studios (studio_id + members).**
+  Safe because no cloud project was ever set up: there was no cloud data to move. The old schema is in
+  `supabase/legacy/` for reference only.
+- **Crew and editors get no table access at all**; they read through `crew_assignments()` /
+  `editor_deliveries()` and write through `mark_event_done()` / `set_delivery_stage()`. Simpler and safer
+  than column-level policies: there is no query that can return money to them.
+- **Editors are linked to a crew row** (like photographers): `bookings.editor_crew_id` says who delivers it.
+- **Synced rows keep the phone's `updated_at` (text ISO)** for last-write-wins; `server_updated_at` drives
+  pulls. Changes made on the server use `private.next_ts()` so they are never older than the row.
+- **Activity log is written by database triggers/functions**, so it can't be faked from a phone:
+  booking edited/deleted, marked paid/unpaid, event done, member invited/joined/removed, role changed
+  (payment links are added in phase 7). Creating rows is not logged, so uploading old data doesn't flood it.
+- **One studio per account for v1** (`create_studio` is idempotent). A person can still be a member of
+  other studios through invites.
