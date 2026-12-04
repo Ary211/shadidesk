@@ -25,9 +25,12 @@ import {
 import { TABLES } from '@/db/tables';
 import { isOffice } from '@/lib/auth';
 import { emptyData } from '@/lib/sample';
+import { FEATURES } from '@/src/config/features';
+import { cachedCityDemand, refreshMuhurat } from '@/services/muhurat';
 import { isOfflineError, SyncError, studioRemote, watchStudio } from '@/services/syncRemote';
 import { saveSafetyCopy } from '@/utils/backupIO';
 import { useAuth } from './useAuth';
+import { useMuhurat } from './useMuhurat';
 import { useStore } from './useStore';
 
 export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline' | 'error';
@@ -116,6 +119,8 @@ export const useSync = create<SyncState>((set, get) => ({
       const s = get().status;
       if (s === 'offline' || s === 'error' || get().pending > 0) void get().syncNow();
     }, 60_000);
+    void useMuhurat.getState().loadCached();
+    void useMuhurat.getState().checkAdmin();
     void (async () => {
       const db = await getDb();
       set({ lastSync: await getMeta(db, 'sync_last_ok'), pending: await pendingCount(db) });
@@ -173,7 +178,12 @@ export const useSync = create<SyncState>((set, get) => ({
           "INSERT INTO app_meta (key, value) VALUES ('sync_last_ok', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
           t,
         );
-        if (r.pulled > 0 || plan !== 'sync') await reloadQuietly();
+        let muhuratNew = false;
+        if (FEATURES.muhurat) {
+          muhuratNew = await refreshMuhurat(db, studio, useAuth.getState().studio?.region ?? '').catch(() => false);
+          if (muhuratNew) useMuhurat.getState().setCityBusy(await cachedCityDemand(db));
+        }
+        if (r.pulled > 0 || plan !== 'sync' || muhuratNew) await reloadQuietly();
         set({ status: 'synced', lastSync: t, message: '', pending: await pendingCount(db) });
       } catch (e) {
         const db = await getDb().catch(() => null);

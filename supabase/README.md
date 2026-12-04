@@ -36,6 +36,7 @@ npx supabase db push
 ## 3. Check the security rules
 
 SQL Editor → paste `supabase/tests/rls_test.sql` → **Run**. The last line must say **ALL RLS TESTS PASSED**.
+Then the same with `supabase/tests/muhurat_test.sql` (**ALL MUHURAT TESTS PASSED**).
 It creates test users and studios inside a transaction and rolls everything back, so nothing is left behind.
 
 On a computer with PostgreSQL installed you can run the same tests without Supabase:
@@ -51,6 +52,8 @@ insert into public.app_admins (user_id)
 select id from auth.users where email = 'you@example.com'
 on conflict (user_id) do nothing;
 ```
+Then open the app → Settings → Muhurat dates → **Admin: central muhurat dates**, and paste lines like
+`2027-01-22,north,Drik Panchang` (one date per line; region north/south/east/west).
 
 ## How access works
 

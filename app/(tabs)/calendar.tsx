@@ -6,8 +6,13 @@ import { useTheme } from '@/hooks/useTheme';
 import { useToday } from '@/hooks/useToday';
 import { clashEventIds, clashes, type EventItem } from '@/lib/calc';
 import { fmtLong, fmtMonth, monthGrid, parseYMD, WEEKDAYS_HI } from '@/lib/dates';
+import { isDemandDay } from '@/lib/muhurat';
 import { peak } from '@/lib/peak';
 import { firstName } from '@/lib/whatsapp';
+import { FEATURES } from '@/src/config/features';
+import { toggleMuhurat } from '@/store/actions';
+import { useIsOffice } from '@/store/useAuth';
+import { useMuhurat } from '@/store/useMuhurat';
 import { useStore } from '@/store/useStore';
 
 const MAX_CHIPS = 2;
@@ -19,6 +24,17 @@ export default function Calendar() {
   const t = parseYMD(today);
   const [ym, setYm] = useState({ y: t.getFullYear(), m: t.getMonth() });
   const [sel, setSel] = useState<string>(today);
+  const office = useIsOffice();
+  const cityBusy = useMuhurat((s) => s.cityBusy);
+  const [msg, setMsg] = useState('');
+
+  // Long-press: mark / unmark a muhurat date for my studio only (office only; synced to the team).
+  const longPress = async (date: string) => {
+    if (!FEATURES.muhurat || !office) return;
+    setSel(date);
+    const now = await toggleMuhurat(date);
+    if (now) setMsg(`${fmtLong(date)}: ${now === 'muhurat' ? 'marked as muhurat' : 'not a muhurat'} for your studio. Long-press again to undo.`);
+  };
 
   const v = useMemo(() => {
     const byDate = new Map<string, EventItem[]>();
@@ -35,6 +51,7 @@ export default function Calendar() {
       byDate,
       clIds: clashEventIds(clashes(data, today)),
       muh: new Set(data.muhurat),
+      mine: new Set(data.muhuratOverrides.map((o) => o.date)),
       monthCount: data.events.filter((e) => e.date.startsWith(prefix)).length,
     };
   }, [data, today, ym]);
@@ -46,14 +63,14 @@ export default function Calendar() {
     });
 
   const selEvents = v.byDate.get(sel) ?? [];
-  const selPeak = peak(data, sel);
+  const selPeak = peak(data, sel, cityBusy);
 
   return (
     <Screen>
       <View style={{ gap: 6 }}>
         <Title size={30}>{fmtMonth(ym.y, ym.m)}</Title>
         <Txt muted size={14}>
-          {v.monthCount} events this month · yellow border = muhurat date · red = crew clash
+          {v.monthCount} events this month · gold ring = muhurat · 🔥 = demand day · red = crew clash
         </Txt>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Btn label="←" accessibilityLabel="Previous month" onPress={() => shift(-1)} />
@@ -86,11 +103,14 @@ export default function Calendar() {
             {v.grid.slice(w * 7, w * 7 + 7).map((cell) => {
               const evs = v.byDate.get(cell.date) ?? [];
               const isMuh = v.muh.has(cell.date);
+              const hot = FEATURES.muhurat && (cityBusy.has(cell.date) || isDemandDay(data, cell.date));
               const isSel = cell.date === sel;
               return (
                 <Pressable
                   key={cell.date}
                   onPress={() => setSel(cell.date)}
+                  onLongPress={() => void longPress(cell.date)}
+                  delayLongPress={450}
                   accessibilityRole="button"
                   accessibilityLabel={`${fmtLong(cell.date)}, ${evs.length} event${isMuh ? ', muhurat' : ''}`}
                   style={{
@@ -116,10 +136,11 @@ export default function Calendar() {
                   >
                     <Txt w="bold" size={13}>
                       {cell.day}
+                      {hot ? ' 🔥' : ''}
                     </Txt>
                     {isMuh ? (
                       <Txt w="bold" size={9} color={c.goldText} numberOfLines={1}>
-                        Muhurat
+                        {v.mine.has(cell.date) ? 'Muhurat*' : 'Muhurat'}
                       </Txt>
                     ) : null}
                     {evs.slice(0, MAX_CHIPS).map(({ booking, event }) => (
@@ -153,8 +174,12 @@ export default function Calendar() {
       <Card>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
           <Title size={22}>{fmtLong(sel)}</Title>
-          {selPeak.muh ? <Chip tone="gold" label={`Muhurat · +${selPeak.markup}%`} /> : null}
+          {selPeak.muh ? <Chip tone="gold" label="Muhurat" /> : null}
+          {selPeak.demand ? <Chip tone="gold" label="🔥 Demand day" /> : null}
+          {selPeak.cityDemand ? <Chip tone="gold" label="🔥 City busy" /> : null}
+          {selPeak.isPeak && office ? <Chip tone="green" label={`Peak price +${selPeak.markup}%`} /> : null}
         </View>
+        {selPeak.cityDemand ? <Txt size={14} muted>3+ studios in your city already have this date. Expect more inquiries.</Txt> : null}
         {selEvents.length === 0 ? (
           <Txt muted>No events on this day. {selPeak.totalCrew ? `${selPeak.free}/${selPeak.totalCrew} crew free.` : ''}</Txt>
         ) : (
@@ -177,7 +202,11 @@ export default function Calendar() {
             </Row>
           ))
         )}
-        <Note>Tap any day to see its events here. Tap an event to open the booking.</Note>
+        {msg ? <Txt size={14} color={c.goldText}>{msg}</Txt> : null}
+        <Note>
+          Tap any day to see its events. Tap an event to open the booking.
+          {FEATURES.muhurat && office ? ' Long-press a day to mark or unmark it as muhurat for your studio (Muhurat* = your own mark).' : ''}
+        </Note>
       </Card>
     </Screen>
   );

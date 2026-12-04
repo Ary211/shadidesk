@@ -22,7 +22,8 @@ import { DATA_TABLES, type RowData, TABLES, type TableName, upsertRow } from './
 export const SYNC_TABLES: readonly TableName[] = ['settings', ...DATA_TABLES.filter((t) => t !== 'muhurat_dates')];
 
 /** Server table for a phone table (the phone's single settings row is the studio's studio_settings row). */
-export const remoteTable = (t: TableName): string => (t === 'settings' ? 'studio_settings' : TABLES[t].name);
+export const remoteTable = (t: TableName): string =>
+  t === 'settings' ? 'studio_settings' : t === 'muhurat_overrides' ? 'studio_muhurat_overrides' : TABLES[t].name;
 
 /** Upsert conflict target on the server: every synced row is keyed by studio first. */
 export const conflictCols = (t: TableName): string => (t === 'settings' ? 'studio_id' : ['studio_id', ...TABLES[t].pk].join(','));

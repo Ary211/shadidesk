@@ -250,3 +250,10 @@ export async function assignReceiptNos(db: SQLiteDatabase, bookingId: string, to
       await db.runAsync('UPDATE milestones SET receipt_no = ?, updated_at = ? WHERE id = ?', a.receiptNo, t, a.id);
   });
 }
+
+/** My studio's own muhurat mark for one date ('add' / 'hide'), or null to go back to the central list. */
+export async function setMuhuratOverride(db: SQLiteDatabase, date: YMD, action: 'add' | 'hide' | null): Promise<void> {
+  const t = now();
+  if (action) await save(db, 'muhurat_overrides', { date, action }, t);
+  else await db.runAsync('UPDATE muhurat_overrides SET deleted_at = ?, updated_at = ? WHERE date = ? AND deleted_at IS NULL', t, t, date);
+}

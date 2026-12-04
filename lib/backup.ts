@@ -10,6 +10,7 @@
  * so a damaged file can never put the app into a crashing state.
  */
 import { isValidYMD } from './dates';
+import type { MuhuratOverride } from './muhurat';
 import { defaultSettings, DEFAULT_MUHURAT } from './sample';
 import {
   type Booking,
@@ -151,6 +152,7 @@ function clean(d: Data): Data {
     ],
     expenses: d.expenses.filter((x) => bookingIds.has(x.bookingId) && isValidYMD(x.date) && x.amount > 0 && uniq(x)),
     muhurat: [...new Set(d.muhurat.filter(isValidYMD))].sort(),
+    muhuratOverrides: [...new Map(d.muhuratOverrides.filter((o) => isValidYMD(o.date)).map((o) => [o.date, o])).values()],
   };
 }
 
@@ -243,6 +245,9 @@ function fromOwn(o: Obj, today: YMD): Data {
         }),
       ),
     muhurat: arr(d.muhurat).map((x) => str(x)),
+    muhuratOverrides: arr(d.muhuratOverrides)
+      .filter(isObj)
+      .map((o): MuhuratOverride => ({ date: str(o.date), action: o.action === 'hide' ? 'hide' : 'add' })),
     packages: arr(d.packages)
       .filter(isObj)
       .map(
@@ -367,6 +372,7 @@ function fromPrototype(o: Obj, today: YMD, newId: IdGen): Data {
     payouts,
     leads,
     muhurat: Array.isArray(o.muhurat) ? o.muhurat.map((x) => str(x)) : DEFAULT_MUHURAT.slice(),
+    muhuratOverrides: [],
     packages: [],
     expenses: [],
     labOrders: [],

@@ -13,13 +13,14 @@ import { isValidGstin } from '@/lib/gst';
 import { isValidVpa } from '@/lib/upi';
 import { todayYMD } from '@/lib/dates';
 import { parseAmount } from '@/lib/money';
-import { parseMuhuratInput } from '@/lib/peak';
 import { SETTINGS_EXTRAS, SPLIT_KEYS, type Settings, type SplitKey } from '@/lib/types';
 import { normalizeIndianMobile } from '@/lib/whatsapp';
 import { newId } from '@/db';
 import * as A from '@/store/actions';
 import { useStore } from '@/store/useStore';
 import { CloudCard } from '@/components/CloudCard';
+import { MuhuratCard } from '@/components/MuhuratCard';
+import { FEATURES } from '@/src/config/features';
 import { isOffice } from '@/lib/auth';
 import { useAuth, useRole } from '@/store/useAuth';
 import { exportBackup, pickBackupText } from '@/utils/backupIO';
@@ -27,14 +28,12 @@ import { exportBackup, pickBackupText } from '@/utils/backupIO';
 type Form = Omit<Settings, 'markup' | 'isSample' | 'gstRate' | 'invoiceNext' | 'invoiceFy'> & {
   markup: string;
   gstRate: string;
-  muhurat: string;
 };
 
-const toForm = (s: Settings, muhurat: string[]): Form => ({
+const toForm = (s: Settings): Form => ({
   ...s,
   markup: String(s.markup),
   gstRate: String(s.gstRate),
-  muhurat: muhurat.join(', '),
 });
 
 export default function Studio() {
@@ -44,22 +43,21 @@ export default function Studio() {
   const loadSample = useStore((s) => s.loadSample);
   const loggedIn = useAuth((s) => s.status === 'signedIn' && !!s.studio);
   const role = useRole();
-  const [f, setF] = useState<Form>(() => toForm(data.settings, data.muhurat));
+  const [f, setF] = useState<Form>(() => toForm(data.settings));
   const [err, setErr] = useState<Partial<Record<keyof Form, string>>>({});
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
   // Reload the form when data is replaced (restore / reset / sample).
   useEffect(() => {
-    setF(toForm(data.settings, data.muhurat));
+    setF(toForm(data.settings));
     setErr({});
-  }, [data.settings, data.muhurat]);
+  }, [data.settings]);
 
   const set = (k: keyof Form) => (v: string) => {
     setF((p) => ({ ...p, [k]: v }));
     setMsg('');
   };
-  const muh = useMemo(() => parseMuhuratInput(f.muhurat), [f.muhurat]);
 
   const save = async () => {
     const e: typeof err = {};
@@ -73,7 +71,6 @@ export default function Studio() {
     if (f.reviewLink.trim() && !/^https?:\/\/\S+$/.test(f.reviewLink.trim())) e.reviewLink = 'Must start with https://';
     const mk = parseAmount(f.markup);
     if (mk === null || mk > 200) e.markup = 'Between 0 and 200';
-    if (muh.invalid.length) e.muhurat = `Invalid: ${muh.invalid.slice(0, 3).join(', ')}`;
     setErr(e);
     if (Object.keys(e).length) return;
     setBusy(true);
@@ -85,7 +82,7 @@ export default function Studio() {
         phone: f.phone.trim() ? (normalizeIndianMobile(f.phone) ?? '') : '',
         upi: f.upi.trim(),
         split: f.split,
-        markup: mk ?? 20,
+        markup: mk ?? 15,
         reminderTemplate: f.reminderTemplate,
         quoteTemplate: f.quoteTemplate,
         isSample: data.settings.isSample,
@@ -94,7 +91,7 @@ export default function Studio() {
         gstRate: gr ?? 18,
         invoicePrefix: f.invoicePrefix.trim().toUpperCase(),
         reviewLink: f.reviewLink.trim(),
-      })) && (await A.saveMuhurat(muh.dates));
+      }));
     setBusy(false);
     setMsg(ok ? 'Settings saved ✓' : '');
   };
@@ -167,7 +164,7 @@ export default function Studio() {
           onChange={(v) => setF((p) => ({ ...p, split: v }))}
         />
         <Field
-          label="Price increase on muhurat dates (%)"
+          label="Price increase on peak dates (%)"
           keyboardType="number-pad"
           value={f.markup}
           onChangeText={set('markup')}
@@ -219,19 +216,7 @@ export default function Studio() {
         </Note>
       </Card>
 
-      <Card>
-        <Title size={22}>Muhurat dates</Title>
-        <Note>YYYY-MM-DD, separated by commas or new lines. The sample list is for North India — check with your pandit/panchang.</Note>
-        <Field
-          label={`${muh.dates.length} dates`}
-          multiline
-          value={f.muhurat}
-          onChangeText={set('muhurat')}
-          error={err.muhurat}
-          style={{ minHeight: 140 }}
-        />
-        {muh.invalid.length ? <Txt color={c.red}>Could not read these dates: {muh.invalid.slice(0, 5).join(', ')}</Txt> : null}
-      </Card>
+      {FEATURES.muhurat ? <MuhuratCard /> : null}
 
       <Card>
         <Title size={22}>Messages</Title>

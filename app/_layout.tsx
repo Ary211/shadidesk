@@ -100,6 +100,7 @@ export default function RootLayout() {
         <Stack.Screen name="my-work" options={{ gestureEnabled: false }} />
         <Stack.Screen name="team" options={headerOpts('Team')} />
         <Stack.Screen name="activity" options={headerOpts('Activity')} />
+        <Stack.Screen name="admin-muhurat" options={headerOpts('Muhurat admin')} />
         <Stack.Screen
           name="reports"
           options={{

@@ -4,6 +4,7 @@
  * Column names are identical locally (SQLite) and in the cloud (Postgres).
  */
 import type { SQLiteDatabase } from 'expo-sqlite';
+import type { MuhuratOverride } from '@/lib/muhurat';
 import type {
   Booking,
   Contract,
@@ -161,6 +162,7 @@ export const TABLES = {
   shot_templates: def<ShotTemplate>('shot_templates', ['event_type'], (x) => ({ event_type: x.eventType, items: x.items })),
   shot_done: def<ShotDone>('shot_done', ['event_id', 'item'], (x) => ({ event_id: x.eventId, item: x.item })),
   muhurat_dates: def<{ date: string }>('muhurat_dates', ['date'], (x) => ({ date: x.date })),
+  muhurat_overrides: def<MuhuratOverride>('muhurat_overrides', ['date'], (x) => ({ date: x.date, action: x.action })),
 } as const;
 
 export type TableName = keyof typeof TABLES;
@@ -181,6 +183,7 @@ export const DATA_TABLES = [
   'contracts',
   'shot_templates',
   'shot_done',
+  'muhurat_overrides',
 ] as const satisfies readonly TableName[];
 
 /**

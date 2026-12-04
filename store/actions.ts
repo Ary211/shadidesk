@@ -6,6 +6,7 @@ import { newId } from '@/db';
 import * as M from '@/db/mutations';
 import { replaceAll, saveSettings as saveSettingsRow, setMuhurat as setMuhuratRows } from '@/db/repo';
 import { leadToBooking, newBookingRecords, type BookingInput } from '@/lib/builders';
+import { toggleOverride } from '@/lib/muhurat';
 import { baakiAmount, msOf, stageAfterUnpay } from '@/lib/calc';
 import { todayYMD } from '@/lib/dates';
 import type {
@@ -160,3 +161,15 @@ export const setShotDone = (eventId: string, item: string, done: boolean) => run
 export const saveSettings = (s: Settings) => run((db) => saveSettingsRow(db, s));
 export const saveMuhurat = (dates: YMD[]) => run((db) => setMuhuratRows(db, dates));
 export const restoreData = (d: Data) => run((db) => replaceAll(db, d));
+
+/* muhurat: long-press a calendar date */
+
+/** Toggle my studio's muhurat mark for a date. Returns what the date is now. */
+export async function toggleMuhurat(date: YMD): Promise<'muhurat' | 'normal' | null> {
+  const d = data();
+  // With no mark on the date, "in effect" == "in the central list", which is all the toggle needs.
+  const t = toggleOverride(date, d.muhurat, d.muhuratOverrides);
+  const ok = await run((db) => M.setMuhuratOverride(db, date, t === 'remove' ? null : t.action));
+  if (!ok) return null;
+  return useStore.getState().data.muhurat.includes(date) ? 'muhurat' : 'normal';
+}

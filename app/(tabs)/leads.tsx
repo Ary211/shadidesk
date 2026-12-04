@@ -17,6 +17,7 @@ import { peak, suggestedPrice } from '@/lib/peak';
 import { type Lead, LEAD_SOURCES, LEAD_STAGES } from '@/lib/types';
 import { normalizeIndianMobile } from '@/lib/whatsapp';
 import * as A from '@/store/actions';
+import { useMuhurat } from '@/store/useMuhurat';
 import { useStore } from '@/store/useStore';
 import { sharePdf } from '@/utils/pdf';
 import { openWhatsApp } from '@/utils/share';
@@ -81,12 +82,13 @@ export default function Leads() {
 function LeadCard({ l, onEdit }: { l: Lead; onEdit: () => void }) {
   const { c } = useTheme();
   const data = useStore((s) => s.data);
-  const p = peak(data, l.date);
+  const cityBusy = useMuhurat((s) => s.cityBusy);
+  const p = peak(data, l.date, cityBusy);
   const i = l.stage;
   const pkg = data.packages.find((x) => x.id === l.packageId) ?? null;
   const quotePdf = () =>
     sharePdf(
-      quoteHtml({ settings: data.settings, lead: l, pkg, packages: data.packages, today: todayYMD(), markup: p.muh ? p.markup : 0 }),
+      quoteHtml({ settings: data.settings, lead: l, pkg, packages: data.packages, today: todayYMD(), markup: p.isPeak ? p.markup : 0 }),
       `Quote-${l.name}`,
       'Send quote',
     ).catch((e) =>
@@ -107,9 +109,9 @@ function LeadCard({ l, onEdit }: { l: Lead; onEdit: () => void }) {
           {rs(l.budget)} · {l.source}
         </Txt>
         {pkg ? <Chip label={`📦 ${pkg.name}`} /> : null}
-        {p.muh ? (
+        {p.isPeak ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 2 }}>
-            <Chip tone="gold" label={`Muhurat · +${p.markup}%`} />
+            <Chip tone="gold" label={`${p.muh ? 'Muhurat' : '🔥 Peak date'} · +${p.markup}%`} />
             {l.budget > 0 ? <Txt w="bold">Peak quote {rs(suggestedPrice(l.budget, p.markup))}</Txt> : null}
           </View>
         ) : null}

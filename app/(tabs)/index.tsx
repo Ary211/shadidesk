@@ -198,7 +198,7 @@ export default function Today() {
       <Card>
         <Title size={24}>Upcoming muhurat dates — earn more here</Title>
         {v.muh.length === 0 ? (
-          <Txt muted>No muhurat dates in the next 90 days. Add dates in the Studio tab.</Txt>
+          <Txt muted>No muhurat dates in the next 90 days. Long-press a date in the Calendar to mark one for your studio.</Txt>
         ) : (
           <>
             {v.muh.map(({ d, p }, i) => (
@@ -222,7 +222,7 @@ export default function Today() {
             ))}
             <Note>
               Everyone wants to marry on muhurat dates and every photographer is busy. Quote {data.settings.markup}% higher for inquiries on
-              these dates; +10% more if you already have an event that day. Change dates in the Studio tab.
+              these dates; +10% more if you already have an event that day. Long-press a Calendar date to mark or unmark it.
             </Note>
           </>
         )}

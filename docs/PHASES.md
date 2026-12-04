@@ -13,7 +13,7 @@ phases are committed one after another and decisions are written here instead of
 | 3 | Accounts: welcome, sign up, email verify, login, password reset, session in secure store, onboarding | 4 | ✅ done |
 | 4 | Sync v2: offline write queue, realtime, sync status chip, "Purana data upload karein?" | 3 (sync) | ✅ done |
 | 5 | Team in the app: invites (7 days), roles, crew/editor home, activity log | 5 | ✅ done |
-| 6 | Muhurat: central dates + admin screen, regions, studio overrides, demand day, city demand | 6 | |
+| 6 | Muhurat: central dates + admin screen, regions, studio overrides, demand day, city demand | 6 | ✅ done |
 | 7 | Payments: payments table (partial payments), UPI link, Razorpay links + webhook Edge Functions | 7 | |
 | 8 | Booking pass (studio-to-studio referrals) | 8 | |
 | 9 | UI clean-up: 4 tabs + More, theme in src/theme, empty states, forms | 9 | |
@@ -100,3 +100,25 @@ and sync (4) before team (5) because team members only see data once it syncs.
 - **Delete studio:** owner only, two steps (warning, then type the exact studio name; the server checks the
   name too). The phone keeps its local copy.
 - Local DB v6 adds `bookings.editor_crew_id` and `events.done` (server already had them).
+
+### Phase 6: muhurat
+
+- **No more typing dates.** Bayana admins paste central dates per region once a year (More/Settings →
+  "Admin: central muhurat dates", visible only to app admins; the server refuses everyone else via RLS).
+  Studios get their region's dates on sync (at most every 12 h, or right away when the region changes).
+- **Region** comes from the city at sign-up (north/south lists; same lists on the server). East/West or an
+  unknown city: the owner picks the region in Settings → Muhurat dates. Until the first download (or with no
+  account) the phone's old list is used, so nothing changes for offline users.
+- **Long-press a calendar date** (owner/manager) = mark or unmark it as muhurat **for my studio only**
+  (`Muhurat*` in the calendar). It syncs to the team like any other edit; long-press again to undo.
+- **Peak date** = muhurat OR **demand day** (2+ of my own live inquiries/bookings on that date; one booking
+  with 2 events counts once) OR **city busy** (3+ different studios in my city have a lead/event that day:
+  the server returns only the date and the count, never names, clients or money). Calendar shows 🔥.
+- **Pricing:** peak date → markup % (new studios default **15%**, existing settings kept); +10% if I already
+  have an event that day. Normal dates: no markup (before, a normal date with 2+ events got +10%; now that
+  case is a demand day so it gets the full peak price). The booking form shows
+  "Peak date — suggested price ₹X" with one-tap "Use this price"; leads and quote PDFs use the same rule.
+- **Feature switch:** `src/config/features.ts` (`FEATURES.muhurat`).
+- Local DB v7: `muhurat_overrides` (synced as `studio_muhurat_overrides`) and `muhurat_central` (download cache).
+- Server: `supabase/migrations/20261204000002_muhurat.sql`, tests `supabase/tests/muhurat_test.sql`.
+

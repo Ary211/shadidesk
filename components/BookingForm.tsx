@@ -8,6 +8,8 @@ import { parsePositiveAmount, rs } from '@/lib/money';
 import { peak, suggestedPrice } from '@/lib/peak';
 import { type Booking, type EventType, EVENT_TYPES, SPLIT_KEYS, type SplitKey } from '@/lib/types';
 import { createBooking, saveBooking } from '@/store/actions';
+import { FEATURES } from '@/src/config/features';
+import { useMuhurat } from '@/store/useMuhurat';
 import { useStore } from '@/store/useStore';
 import { ChipSelect, DateField, Field } from './form';
 import { PackagePicker, packageText } from './Packages';
@@ -43,6 +45,7 @@ export function BookingForm({
 }) {
   const { c } = useTheme();
   const data = useStore((s) => s.data);
+  const cityBusy = useMuhurat((s) => s.cityBusy);
   const isNew = !booking;
   const [f, setF] = useState<BookingInput>(() => initial(booking, data.settings.split));
   const [err, setErr] = useState<Errors<BookingField>>({});
@@ -63,11 +66,11 @@ export function BookingForm({
   const hintDate = isNew ? f.date : booking ? firstEventDate(eventsOf(data, booking.id), booking.created) : undefined;
   const hint = useMemo(() => {
     if (!hintDate) return null;
-    const p = peak(data, hintDate);
-    if (!p.muh && !p.markup) return null;
+    const p = peak(data, hintDate, cityBusy);
+    if (!FEATURES.muhurat || !p.isPeak) return null;
     const total = parsePositiveAmount(f.total) ?? 0;
     return { p, total, sug: suggestedPrice(total, p.markup) };
-  }, [data, hintDate, f.total]);
+  }, [data, hintDate, f.total, cityBusy]);
 
   const submit = async () => {
     const e = validateBooking(f, isNew);
@@ -125,7 +128,11 @@ export function BookingForm({
       {hint ? (
         <View style={{ backgroundColor: c.goldBg, borderRadius: 12, padding: 12, gap: 8 }}>
           <Txt w="semibold" color={c.goldText}>
-            {hint.p.muh ? 'This is a muhurat date.' : 'This day already has 2+ events.'} You already have {hint.p.ev} events that day,{' '}
+            Peak date{hint.total ? ` — suggested price ${rs(hint.sug)}` : ''}.{' '}
+            {[hint.p.muh && 'Muhurat', hint.p.demand && 'demand day (2+ of your inquiries/bookings)', hint.p.cityDemand && 'busy day in your city']
+              .filter(Boolean)
+              .join(', ')}
+            . You have {hint.p.ev} events that day,{' '}
             {hint.p.free}/{hint.p.totalCrew} crew free{hint.p.leads ? `, and ${hint.p.leads} more inquiries for this date` : ''}.{' '}
             {hint.total ? `Suggested price: ${rs(hint.sug)} (+${hint.p.markup}%)` : `Quote ${hint.p.markup}% higher.`}
           </Txt>

@@ -55,7 +55,7 @@ describe('markup', () => {
     expect(markupFor(true, 3, 20)).toBe(30);
     expect(markupFor(false, 0, 20)).toBe(0);
     expect(markupFor(false, 1, 20)).toBe(0);
-    expect(markupFor(false, 2, 20)).toBe(10);
+    expect(markupFor(false, 2, 20)).toBe(0); // not a peak date: no markup
     expect(markupFor(true, 0, 0)).toBe(0);
     expect(markupFor(true, 0, NaN)).toBe(0);
   });
@@ -79,17 +79,27 @@ describe('peak', () => {
     });
 
   test('muhurat date, no events', () => {
-    expect(peak(base(), D)).toEqual({ muh: true, ev: 0, free: 3, totalCrew: 3, leads: 0, markup: 20 });
+    expect(peak(base(), D)).toEqual({ muh: true, demand: false, cityDemand: false, isPeak: true, ev: 0, free: 3, totalCrew: 3, leads: 0, markup: 15 }); // new studios: 15%
   });
 
   test('muhurat date with an event: +10, busy crew counted once', () => {
     const d = { ...base(), events: [ev({ date: D, crew: ['c1', 'c2'] }), ev({ id: 'e2', date: D, crew: ['c1'] })] };
-    expect(peak(d, D)).toMatchObject({ ev: 2, free: 1, markup: 30 });
+    expect(peak(d, D)).toMatchObject({ ev: 2, free: 1, markup: 25 });
   });
 
-  test('normal date with 2 events gets +10', () => {
+  test('demand day: 2 different bookings that day make it a peak date (+10 for the extra event)', () => {
+    const d = { ...base(), events: [ev({ date: '2027-01-16' }), ev({ id: 'e2', bookingId: 'b2', date: '2027-01-16' })] };
+    expect(peak(d, '2027-01-16')).toMatchObject({ muh: false, demand: true, isPeak: true, ev: 2, markup: 25 });
+  });
+
+  test('one booking with 2 events that day is not a demand day', () => {
     const d = { ...base(), events: [ev({ date: '2027-01-16' }), ev({ id: 'e2', date: '2027-01-16' })] };
-    expect(peak(d, '2027-01-16')).toMatchObject({ muh: false, ev: 2, markup: 10 });
+    expect(peak(d, '2027-01-16')).toMatchObject({ demand: false, isPeak: false, markup: 0 });
+  });
+
+  test('city demand from the server makes a peak date', () => {
+    expect(peak(base(), '2027-01-17', new Set(['2027-01-17']))).toMatchObject({ cityDemand: true, isPeak: true, markup: 15 });
+    expect(peak(base(), '2027-01-17')).toMatchObject({ isPeak: false, markup: 0 });
   });
 
   test('crew ids of deleted crew do not reduce free count', () => {
@@ -112,7 +122,7 @@ describe('peak', () => {
   });
 
   test('empty data', () => {
-    expect(peak(data({ muhurat: [] }), D)).toEqual({ muh: false, ev: 0, free: 0, totalCrew: 0, leads: 0, markup: 0 });
+    expect(peak(data({ muhurat: [] }), D)).toEqual({ muh: false, demand: false, cityDemand: false, isPeak: false, ev: 0, free: 0, totalCrew: 0, leads: 0, markup: 0 });
   });
 });
 

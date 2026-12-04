@@ -225,6 +225,21 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE bookings ADD COLUMN editor_crew_id TEXT;
   ALTER TABLE events ADD COLUMN done INTEGER NOT NULL DEFAULT 0;
   `,
+  // v7: muhurat. Central dates (per region) are cached here; the studio's own add/hide marks sync.
+  // The old muhurat_dates table stays: it is the fallback list until central dates have been downloaded.
+  `
+  CREATE TABLE muhurat_overrides (
+    date TEXT PRIMARY KEY NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('add', 'hide')),
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+  );
+  CREATE TABLE muhurat_central (
+    date TEXT NOT NULL,
+    region TEXT NOT NULL,
+    PRIMARY KEY (date, region)
+  );
+  `,
 ];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {

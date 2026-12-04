@@ -3,6 +3,7 @@
  * Dates are always local 'YYYY-MM-DD' strings. Money is always whole rupees (integer).
  * The DB layer (db/) maps SQLite rows to and from these shapes.
  */
+import type { MuhuratOverride } from './muhurat';
 
 export type YMD = string;
 
@@ -230,7 +231,10 @@ export interface Data {
   crew: Crew[];
   payouts: CrewPayout[];
   leads: Lead[];
+  /** Muhurat dates in effect for this studio: central (or this phone's old list) + added − hidden. */
   muhurat: YMD[];
+  /** The studio's own add/hide marks (long-press on the calendar). */
+  muhuratOverrides: MuhuratOverride[];
   packages: Package[];
   expenses: Expense[];
   labOrders: LabOrder[];

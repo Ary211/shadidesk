@@ -16,6 +16,7 @@ import {
   type SplitKey,
   SPLITS,
 } from '@/lib/types';
+import { effectiveMuhurat, type MuhuratOverride } from '@/lib/muhurat';
 import { DATA_TABLES, save, upsertRow } from './tables';
 
 /** Timestamp for updated_at/deleted_at. (A timestamp, not a calendar date, so ISO/UTC is right here.) */
@@ -33,7 +34,8 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
   const st = await db.getFirstAsync<Row>('SELECT * FROM settings WHERE id = 1');
   if (!st) return null;
 
-  const [bookings, events, links, milestones, crew, payouts, leads, muhurat, packages, expenses, labs, contracts, shotT, shotD] =
+  const region = (await getMeta(db, 'muhurat_region')) ?? '';
+  const [bookings, events, links, milestones, crew, payouts, leads, muhurat, packages, expenses, labs, contracts, shotT, shotD, ovr, central] =
     await Promise.all([
       db.getAllAsync<Row>(live('bookings')),
       db.getAllAsync<Row>(live('events')),
@@ -55,6 +57,8 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
       db.getAllAsync<Row>(
         `SELECT sd.event_id, sd.item FROM shot_done sd JOIN events e ON e.id = sd.event_id AND e.deleted_at IS NULL WHERE sd.deleted_at IS NULL`,
       ),
+      db.getAllAsync<Row>(live('muhurat_overrides', 'date')),
+      db.getAllAsync<Row>('SELECT date FROM muhurat_central WHERE region = ? ORDER BY date', region),
     ]);
 
   const crewByEvent = new Map<string, string[]>();
@@ -86,6 +90,7 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
     receiptNext: Math.max(1, n(st.receipt_next)),
   };
 
+  const overrides: MuhuratOverride[] = ovr.map((r) => ({ date: s(r.date), action: s(r.action) === 'hide' ? 'hide' : 'add' }));
   return {
     settings,
     bookings: bookings.map((r) => ({
@@ -146,7 +151,9 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
         packageId: ns(r.package_id),
       }),
     ),
-    muhurat: muhurat.map((r) => s(r.date)),
+    // Central dates for the studio's region once downloaded; until then this phone's own (old) list.
+    muhurat: effectiveMuhurat(central.length ? central.map((r) => s(r.date)) : muhurat.map((r) => s(r.date)), overrides),
+    muhuratOverrides: overrides,
     packages: packages.map((r) => ({
       id: s(r.id),
       name: s(r.name),
@@ -211,7 +218,7 @@ export async function replaceAll(db: SQLiteDatabase, data: Data, opts: { keepMuh
   const t = now();
   await db.withTransactionAsync(async () => {
     for (const table of DATA_TABLES) {
-      if (table === 'muhurat_dates' && opts.keepMuhurat) continue;
+      if ((table === 'muhurat_dates' || table === 'muhurat_overrides') && opts.keepMuhurat) continue;
       await db.runAsync(`UPDATE ${table} SET deleted_at = ?, updated_at = ? WHERE deleted_at IS NULL`, t, t);
     }
     await save(db, 'settings', data.settings, t);
@@ -230,7 +237,12 @@ export async function replaceAll(db: SQLiteDatabase, data: Data, opts: { keepMuh
     for (const x of data.contracts) await save(db, 'contracts', x, t);
     for (const x of data.shotTemplates) await save(db, 'shot_templates', x, t);
     for (const x of data.shotDone) await save(db, 'shot_done', x, t);
-    if (!opts.keepMuhurat) for (const d of new Set(data.muhurat)) await upsertRow(db, 'muhurat_dates', { date: d }, t);
+    if (!opts.keepMuhurat) {
+      // The phone's own list = the dates in effect minus the studio's own adds (those live as overrides).
+      const added = new Set(data.muhuratOverrides.filter((o) => o.action === 'add').map((o) => o.date));
+      for (const d of new Set(data.muhurat)) if (!added.has(d)) await upsertRow(db, 'muhurat_dates', { date: d }, t);
+      for (const o of data.muhuratOverrides) await save(db, 'muhurat_overrides', o, t);
+    }
     await setMeta(db, 'data_loaded_at', t);
   });
 }
