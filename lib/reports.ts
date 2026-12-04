@@ -9,7 +9,8 @@
  *  - Conversion %         = leads turned into bookings / all leads.
  */
 import { format } from 'date-fns';
-import { baakiAmount, msOf } from './calc';
+import { baakiAmount, msOf, paidAmount } from './calc';
+import { receiptLines } from './payments';
 import { parseYMD } from './dates';
 import { firstName, fillTemplate } from './whatsapp';
 import type { Booking, Data, Settings, YMD } from './types';
@@ -43,7 +44,13 @@ export interface MonthRow {
 export function monthly(data: Data, months: YM[]): MonthRow[] {
   const live = new Set(data.bookings.map((b) => b.id));
   return months.map((m) => {
-    const collected = sum(data.milestones.filter((x) => x.paid && live.has(x.bookingId) && ym(x.paidOn) === m).map((x) => x.amount));
+    const collected = sum(
+      data.milestones
+        .filter((x) => live.has(x.bookingId))
+        .flatMap((x) => receiptLines(x, data.payments ?? []))
+        .filter((l) => ym(l.date) === m)
+        .map((l) => l.amount),
+    );
     const expenses = sum(data.expenses.filter((x) => ym(x.date) === m).map((x) => x.amount));
     const payouts = sum(data.payouts.filter((x) => ym(x.date) === m).map((x) => x.amount));
     return {
@@ -111,7 +118,7 @@ export function summary(data: Data): Summary {
   let outstanding = 0;
   for (const b of data.bookings) {
     const ms = msOf(data, b.id);
-    collected += Math.min(b.total, sum(ms.filter((m) => m.paid).map((m) => m.amount)));
+    collected += Math.min(b.total, paidAmount(ms));
     outstanding += baakiAmount(b.total, ms);
   }
   const totalBooked = sum(data.bookings.map((b) => b.total));

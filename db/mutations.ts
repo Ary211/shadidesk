@@ -15,6 +15,7 @@ import type {
   LabOrder,
   Lead,
   Milestone,
+  PaymentMode,
   Package,
   WeddingEvent,
   YMD,
@@ -219,23 +220,55 @@ export async function assignInvoiceNo(db: SQLiteDatabase, bookingId: string, tod
   return result;
 }
 
+/** Rows of a booking that need a receipt number: part-payments, and paid milestones with money not covered by parts. */
+async function unnumbered(db: SQLiteDatabase, bookingId: string): Promise<{ t: 'payments' | 'milestones'; id: string }[]> {
+  const rows = await db.getAllAsync<{ t: 'payments' | 'milestones'; id: string; d: string }>(
+    `SELECT 'payments' AS t, id, paid_on AS d FROM payments WHERE booking_id = ? AND receipt_no = '' AND deleted_at IS NULL
+     UNION ALL
+     SELECT 'milestones' AS t, m.id, m.paid_on AS d FROM milestones m
+      WHERE m.booking_id = ? AND m.paid = 1 AND m.receipt_no = '' AND m.deleted_at IS NULL
+        AND m.amount > COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.milestone_id = m.id AND p.deleted_at IS NULL), 0)
+     ORDER BY d, id`,
+    bookingId,
+    bookingId,
+  );
+  return rows.map(({ t, id }) => ({ t, id }));
+}
+
 /**
- * Give receipt numbers (BAY-2026-0001) to the booking's paid milestones that have none, oldest payment first.
- * Counter read + writes in ONE transaction, so two quick taps can't hand out the same number.
+ * Give receipt numbers (BAY-2026-0001) to the booking's payments that have none, oldest payment first.
+ * With `claim` (logged-in studio) the SERVER hands out the numbers, so two phones never print the same one;
+ * without it (this phone only) the phone's own counter is used, read + written in ONE transaction.
  */
-export async function assignReceiptNos(db: SQLiteDatabase, bookingId: string, today: YMD): Promise<void> {
+export async function assignReceiptNos(
+  db: SQLiteDatabase,
+  bookingId: string,
+  today: YMD,
+  claim?: (count: number) => Promise<string[]>,
+): Promise<void> {
+  if (claim) {
+    const todo = await unnumbered(db, bookingId);
+    if (!todo.length) return;
+    const nos = await claim(todo.length); // network: outside the transaction
+    const t = now();
+    await db.withTransactionAsync(async () => {
+      for (const [i, r] of todo.entries()) {
+        if (!nos[i]) break;
+        // A row numbered meanwhile (another sync) keeps its number; the spare number is simply unused.
+        await db.runAsync(`UPDATE ${r.t} SET receipt_no = ?, updated_at = ? WHERE id = ? AND receipt_no = ''`, nos[i], t, r.id);
+      }
+    });
+    return;
+  }
   await db.withTransactionAsync(async () => {
-    const rows = await db.getAllAsync<{ id: string }>(
-      "SELECT id FROM milestones WHERE booking_id = ? AND paid = 1 AND receipt_no = '' AND deleted_at IS NULL ORDER BY paid_on, id",
-      bookingId,
-    );
-    if (!rows.length) return;
+    const todo = await unnumbered(db, bookingId);
+    if (!todo.length) return;
     const s = await db.getFirstAsync<{ receipt_year: string; receipt_next: number }>(
       'SELECT receipt_year, receipt_next FROM settings WHERE id = 1',
     );
     if (!s) throw new Error('Settings not found');
     const plan = planReceiptNos(
-      rows.map((r) => r.id),
+      todo.map((r) => r.id),
       { receiptYear: s.receipt_year, receiptNext: s.receipt_next },
       today,
     );
@@ -246,9 +279,63 @@ export async function assignReceiptNos(db: SQLiteDatabase, bookingId: string, to
       plan.receiptNext,
       t,
     );
-    for (const a of plan.assign)
-      await db.runAsync('UPDATE milestones SET receipt_no = ?, updated_at = ? WHERE id = ?', a.receiptNo, t, a.id);
+    for (const [i, a] of plan.assign.entries())
+      await db.runAsync(`UPDATE ${todo[i]!.t} SET receipt_no = ?, updated_at = ? WHERE id = ?`, a.receiptNo, t, a.id);
   });
+}
+
+/**
+ * Record money received against a milestone. A part-payment is a Payment row; when the parts cover the
+ * milestone it becomes paid. Paying the whole amount in one go with no parts keeps the old simple way
+ * (milestone marked paid, no extra row).
+ */
+export async function recordPayment(
+  db: SQLiteDatabase,
+  m: Milestone,
+  p: { id: string; amount: number; mode: PaymentMode; date: YMD },
+): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    const row = await db.getFirstAsync<{ s: number }>(
+      'SELECT COALESCE(SUM(amount), 0) AS s FROM payments WHERE milestone_id = ? AND deleted_at IS NULL',
+      m.id,
+    );
+    const before = Number(row?.s ?? 0);
+    const t = now();
+    if (before === 0 && p.amount >= m.amount) {
+      await save(db, 'milestones', { ...m, paid: true, paidOn: p.date, mode: p.mode }, t);
+      return;
+    }
+    await save(
+      db,
+      'payments',
+      { id: p.id, bookingId: m.bookingId, milestoneId: m.id, amount: p.amount, mode: p.mode, paidOn: p.date, receiptNo: '', source: 'manual', ref: '' },
+      t,
+    );
+    if (before + p.amount >= m.amount) await save(db, 'milestones', { ...m, paid: true, paidOn: p.date, mode: p.mode }, t);
+  });
+}
+
+/** Remove one hand-recorded part-payment (online ones stay: that money really came). The milestone is unpaid again. */
+export async function deletePayment(db: SQLiteDatabase, paymentId: string): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    const p = await db.getFirstAsync<{ milestone_id: string; source: string }>('SELECT milestone_id, source FROM payments WHERE id = ?', paymentId);
+    if (!p || p.source !== 'manual') return;
+    const t = now();
+    await db.runAsync('UPDATE payments SET deleted_at = ?, updated_at = ? WHERE id = ?', t, t, paymentId);
+    await db.runAsync("UPDATE milestones SET paid = 0, paid_on = '', mode = '', updated_at = ? WHERE id = ? AND paid = 1", t, p.milestone_id);
+  });
+}
+
+/** "Undo" on a milestone: not paid any more, and its hand-recorded part-payments go too. */
+export async function unpayMilestone(db: SQLiteDatabase, m: Milestone): Promise<void> {
+  const t = now();
+  await save(db, 'milestones', { ...m, paid: false, paidOn: '', mode: '' }, t);
+  await db.runAsync(
+    "UPDATE payments SET deleted_at = ?, updated_at = ? WHERE milestone_id = ? AND source = 'manual' AND deleted_at IS NULL",
+    t,
+    t,
+    m.id,
+  );
 }
 
 /** My studio's own muhurat mark for one date ('add' / 'hide'), or null to go back to the central list. */

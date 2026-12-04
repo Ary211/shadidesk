@@ -1,6 +1,7 @@
 /**
  * Turning form input into records, plus message/receipt text. Pure and tested.
  */
+import { dueOf } from './payments';
 import { fmtShort, isValidYMD } from './dates';
 import { makeMilestones } from './milestones';
 import { parseAmount, parsePositiveAmount, rs } from './money';
@@ -190,7 +191,7 @@ export function reminderText(s: Settings, b: Booking, m: Milestone): string {
     client: firstName(b.client),
     studio: s.studio,
     label: m.label,
-    amount: rs(m.amount),
+    amount: rs(dueOf(m)), // only what is still due after part-payments
     due: fmtShort(m.due),
     upi: s.upi,
   });

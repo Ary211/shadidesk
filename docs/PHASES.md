@@ -14,7 +14,7 @@ phases are committed one after another and decisions are written here instead of
 | 4 | Sync v2: offline write queue, realtime, sync status chip, "Purana data upload karein?" | 3 (sync) | ✅ done |
 | 5 | Team in the app: invites (7 days), roles, crew/editor home, activity log | 5 | ✅ done |
 | 6 | Muhurat: central dates + admin screen, regions, studio overrides, demand day, city demand | 6 | ✅ done |
-| 7 | Payments: payments table (partial payments), UPI link, Razorpay links + webhook Edge Functions | 7 | |
+| 7 | Payments: payments table (partial payments), UPI link, Razorpay links + webhook Edge Functions | 7 | ✅ done |
 | 8 | Booking pass (studio-to-studio referrals) | 8 | |
 | 9 | UI clean-up: 4 tabs + More, theme in src/theme, empty states, forms | 9 | |
 | 10 | Splash animation, skeletons, transitions, haptics, reduce-motion | 10 | |
@@ -121,4 +121,40 @@ and sync (4) before team (5) because team members only see data once it syncs.
 - **Feature switch:** `src/config/features.ts` (`FEATURES.muhurat`).
 - Local DB v7: `muhurat_overrides` (synced as `studio_muhurat_overrides`) and `muhurat_central` (download cache).
 - Server: `supabase/migrations/20261204000002_muhurat.sql`, tests `supabase/tests/muhurat_test.sql`.
+
+### Phase 7: payments
+
+- **Part-payments** are a new synced table `payments` (one row per amount received against a milestone).
+  A milestone is "paid" when its parts cover it. Paying the whole due in one go keeps the old simple way
+  (milestone marked paid, no extra row), so old data and old backups need no conversion.
+- **Manual modes:** Cash, UPI, Card, Netbanking, Cheque, Bank transfer (stored as the old value `Bank`, so old
+  data still reads). Online payments also show Wallet / Online.
+- **"Payment lo"** on every due milestone (booking screen and Today): UPI link (free, straight to the studio's UPI
+  ID, with QR) · Razorpay link (fee estimate first: settings % + 18% GST, default 2%) · or mark paid by hand with
+  any amount (part payment allowed; the balance stays due). WhatsApp text for links is English (spec wording).
+  The reminder message asks only for what is still due.
+- **Razorpay:** money goes to each studio's own account. Owner connects in Settings → Payments; the Edge Function
+  checks the keys with Razorpay, encrypts Key Secret + webhook secret with `PAYMENT_SECRETS_KEY`
+  (AES-256-GCM) and stores ciphertext in `private.payment_accounts`, which no API role can read. The app only
+  gets connected / TEST MODE / last 4 of the key id. Managers can send links but not connect/disconnect.
+- **create-payment-link** takes only the milestone id; the server checks owner/manager and reads the balance
+  from the database (`payment_link_context`). A link for the same balance made in the last 7 days is re-sent
+  instead of making a new one. `reference_id` = milestone id without dashes + attempt number (Razorpay allows
+  40 characters and a reference can't be reused); the milestone id is also in the link's notes.
+- **razorpay-webhook** (`?studio=<id>` in the URL so it knows whose secret to check): verifies
+  `X-Razorpay-Signature` (HMAC-SHA256 of the raw body, constant-time compare), handles `payment_link.paid` and
+  `payment.captured`, and records the payment in ONE database function: idempotent (unique Razorpay payment id),
+  gives a receipt number, marks the milestone paid when covered, writes the activity log. Realtime brings it to
+  every phone. Online payment rows are written only by the server: phones can't create, edit or delete them
+  (RLS), and sync never pushes them back.
+- **Receipt numbers now come from the server** when logged in (`claim_receipt_nos`, one counter per studio per
+  year, seeded from the phone's old counter), so two phones can't print the same number. Offline, the receipt
+  is sent without a number and the payment gets one the next time. Not logged in: the phone's own counter as
+  before. Each part-payment gets its own number.
+- Local DB v8: `payments` table, `settings.gateway_fee`.
+- Tests: `supabase/tests/payments_test.sql` (permissions, server-side amount, idempotency, secrets unreadable,
+  crew sees no money), `lib/__tests__/razorpay.test.ts` (signature, encryption, link request, webhook parsing),
+  `db/__tests__/payments.test.ts`, `lib/__tests__/payments.test.ts`.
+- Edge Functions are Deno code; this repo's checks type-test only their shared pure helpers. They were not run
+  against real Razorpay here (needs the owner's keys): first try with test keys.
 

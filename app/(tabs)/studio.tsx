@@ -20,20 +20,23 @@ import * as A from '@/store/actions';
 import { useStore } from '@/store/useStore';
 import { CloudCard } from '@/components/CloudCard';
 import { MuhuratCard } from '@/components/MuhuratCard';
+import { PaymentsCard } from '@/components/Payments';
 import { FEATURES } from '@/src/config/features';
 import { isOffice } from '@/lib/auth';
 import { useAuth, useRole } from '@/store/useAuth';
 import { exportBackup, pickBackupText } from '@/utils/backupIO';
 
-type Form = Omit<Settings, 'markup' | 'isSample' | 'gstRate' | 'invoiceNext' | 'invoiceFy'> & {
+type Form = Omit<Settings, 'markup' | 'isSample' | 'gstRate' | 'invoiceNext' | 'invoiceFy' | 'gatewayFee'> & {
   markup: string;
   gstRate: string;
+  gatewayFee: string;
 };
 
 const toForm = (s: Settings): Form => ({
   ...s,
   markup: String(s.markup),
   gstRate: String(s.gstRate),
+  gatewayFee: String(s.gatewayFee),
 });
 
 export default function Studio() {
@@ -71,6 +74,8 @@ export default function Studio() {
     if (f.reviewLink.trim() && !/^https?:\/\/\S+$/.test(f.reviewLink.trim())) e.reviewLink = 'Must start with https://';
     const mk = parseAmount(f.markup);
     if (mk === null || mk > 200) e.markup = 'Between 0 and 200';
+    const gf = Number(f.gatewayFee.replace(',', '.'));
+    if (!Number.isFinite(gf) || gf < 0 || gf > 10) e.gatewayFee = 'Between 0 and 10';
     setErr(e);
     if (Object.keys(e).length) return;
     setBusy(true);
@@ -91,6 +96,7 @@ export default function Studio() {
         gstRate: gr ?? 18,
         invoicePrefix: f.invoicePrefix.trim().toUpperCase(),
         reviewLink: f.reviewLink.trim(),
+        gatewayFee: Math.round(gf * 100) / 100,
       }));
     setBusy(false);
     setMsg(ok ? 'Settings saved ✓' : '');
@@ -215,6 +221,8 @@ export default function Studio() {
           Google Business Profile → "Ask for reviews" → copy the link and paste it here. "Ask for review" after delivery sends this link.
         </Note>
       </Card>
+
+      <PaymentsCard fee={f.gatewayFee} onFee={set('gatewayFee')} feeError={err.gatewayFee} />
 
       {FEATURES.muhurat ? <MuhuratCard /> : null}
 

@@ -65,14 +65,18 @@ async function toLocal(db: SQLiteDatabase, table: TableName, r: RowData): Promis
   return out;
 }
 
+/** Rows the server owns: pulled, never pushed back (online payments are written only by the Razorpay webhook). */
+const PUSH_ONLY: Partial<Record<TableName, string>> = { payments: "source = 'manual'" };
+const pushWhere = (t: TableName) => (PUSH_ONLY[t] ? ` AND ${PUSH_ONLY[t]}` : '');
+
 export async function pushChanges(db: SQLiteDatabase, remote: Remote): Promise<number> {
   const since = await getMeta(db, META_PUSH);
   let maxSeen = since ?? '';
   let count = 0;
   for (const table of SYNC_TABLES) {
     const rows = since
-      ? await db.getAllAsync<RowData>(`SELECT * FROM ${table} WHERE updated_at > ? ORDER BY updated_at`, since)
-      : await db.getAllAsync<RowData>(`SELECT * FROM ${table} ORDER BY updated_at`);
+      ? await db.getAllAsync<RowData>(`SELECT * FROM ${table} WHERE updated_at > ?${pushWhere(table)} ORDER BY updated_at`, since)
+      : await db.getAllAsync<RowData>(`SELECT * FROM ${table} WHERE 1 = 1${pushWhere(table)} ORDER BY updated_at`);
     for (let i = 0; i < rows.length; i += PAGE) await remote.push(table, rows.slice(i, i + PAGE));
     for (const r of rows) if (String(r.updated_at) > maxSeen) maxSeen = String(r.updated_at);
     count += rows.length;
@@ -132,8 +136,8 @@ export async function pendingCount(db: SQLiteDatabase): Promise<number> {
   let n = 0;
   for (const t of SYNC_TABLES) {
     const r = since
-      ? await db.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t} WHERE updated_at > ?`, since)
-      : await db.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`);
+      ? await db.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t} WHERE updated_at > ?${pushWhere(t)}`, since)
+      : await db.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t} WHERE 1 = 1${pushWhere(t)}`);
     n += Number(r?.n ?? 0);
   }
   return n;

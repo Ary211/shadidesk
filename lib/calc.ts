@@ -2,6 +2,7 @@
  * Pure business calculations. Nothing here reads the clock: `today` is always passed in,
  * so tests can say "pretend today is 3 Dec" and get the same answer every time.
  */
+import { dueOf, receivedOf } from './payments';
 import { diffDays } from './dates';
 import {
   type Booking,
@@ -27,9 +28,9 @@ export function eventsOf(data: Pick<Data, 'events'>, bookingId: string): Wedding
   return data.events.filter((e) => e.bookingId === bookingId).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 }
 
-/** Sum of paid milestones ("Aa gaya"). */
+/** Money received ("Aa gaya"): paid milestones + part-payments of the others. */
 export function paidAmount(ms: Milestone[]): number {
-  return ms.reduce((a, m) => a + (m.paid ? m.amount : 0), 0);
+  return ms.reduce((a, m) => a + receivedOf(m), 0);
 }
 
 /** Remaining amount ("Baaki"), never negative even if the client overpaid. */
@@ -122,7 +123,7 @@ export function season(data: Data, today: YMD): Season {
   for (const b of data.bookings) {
     const ms = msOf(data, b.id);
     const bk = baakiAmount(b.total, ms);
-    const od = ms.filter((m) => milestoneStatus(m, today) === 'overdue').reduce((a, m) => a + m.amount, 0);
+    const od = ms.filter((m) => milestoneStatus(m, today) === 'overdue').reduce((a, m) => a + dueOf(m), 0);
     total += b.total;
     collected += Math.min(paidAmount(ms), b.total);
     baaki += bk;

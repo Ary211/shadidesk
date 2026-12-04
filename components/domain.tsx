@@ -1,5 +1,5 @@
 /** App-specific pieces reused across screens. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '@/hooks/useTheme';
@@ -7,17 +7,19 @@ import { reminderText } from '@/lib/builders';
 import { milestoneStatus, type BookingStatus } from '@/lib/calc';
 import { diffDays, fmtShort, todayYMD } from '@/lib/dates';
 import { rs } from '@/lib/money';
-import { type Booking, type Milestone, type PaymentMode, PAYMENT_MODES, STAGES, type YMD } from '@/lib/types';
-import { markPaid } from '@/store/actions';
+import { checkPayment, dueOf, isPartial } from '@/lib/payments';
+import { type Booking, type Milestone, MODE_LABEL, type PaymentMode, PAYMENT_MODES, STAGES, type YMD } from '@/lib/types';
+import { recordPayment } from '@/store/actions';
 import { useStore } from '@/store/useStore';
 import { openWhatsApp } from '@/utils/share';
-import { ChipSelect, DateField } from './form';
+import { ChipSelect, DateField, Field } from './form';
 import { Sheet, SheetActions } from './Sheet';
 import { Btn, Chip, Txt } from './ui';
 
 export function MsChip({ m, today }: { m: Milestone; today: YMD }) {
   const s = milestoneStatus(m, today);
   if (s === 'paid') return <Chip tone="green" label={`Paid ${fmtShort(m.paidOn)}`} />;
+  if (isPartial(m)) return <Chip tone="gold" label={`${rs(dueOf(m))} due${s === 'overdue' ? ' · overdue' : ''}`} />;
   if (s === 'overdue') return <Chip tone="red" label={`${diffDays(today, m.due)}d overdue`} />;
   if (s === 'soon') {
     const d = diffDays(m.due, today);
@@ -88,11 +90,21 @@ export function Row({
   );
 }
 
-/** "Payment received" sheet: choose mode + date, then mark paid. */
+/** "Payment received" sheet: amount (full due or a part), mode, date. */
 export function PaySheet({ target, onClose }: { target: { b: Booking; m: Milestone } | null; onClose: () => void }) {
   const [mode, setMode] = useState<PaymentMode>('UPI');
   const [date, setDate] = useState(todayYMD());
+  const [amount, setAmount] = useState('');
+  const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const due = target ? dueOf(target.m) : 0;
+  useEffect(() => {
+    if (target) {
+      setAmount(String(dueOf(target.m)));
+      setErr('');
+    }
+  }, [target]);
+  const chk = target ? checkPayment(target.m, amount) : null;
   return (
     <Sheet visible={!!target} onClose={onClose} title="Payment received">
       {target ? (
@@ -101,19 +113,24 @@ export function PaySheet({ target, onClose }: { target: { b: Booking; m: Milesto
             <Txt w="bold">{target.b.client}</Txt>
             <Txt>
               {target.m.label} · {rs(target.m.amount)}
+              {due !== target.m.amount ? ` · ${rs(due)} due` : ''}
             </Txt>
           </View>
-          <ChipSelect label="Mode" options={PAYMENT_MODES} value={mode} onChange={setMode} />
+          <Field label="Amount received (₹)" keyboardType="number-pad" value={amount} onChangeText={(v) => { setAmount(v); setErr(''); }} error={err} />
+          {chk?.ok && !chk.settles ? <Txt size={14} muted>Part payment: {rs(due - chk.amount)} will still be due.</Txt> : null}
+          <ChipSelect label="Mode" options={PAYMENT_MODES} render={(x) => MODE_LABEL[x]} value={mode} onChange={setMode} scroll />
           <DateField label="Date" value={date} onChange={setDate} />
           <SheetActions>
             <Btn label="Cancel" onPress={onClose} />
             <Btn
-              label="Mark paid"
+              label={chk?.ok && !chk.settles ? 'Save part payment' : 'Mark paid'}
               kind="primary"
-              disabled={busy}
+              loading={busy}
               onPress={async () => {
+                const c = checkPayment(target.m, amount);
+                if (!c.ok) return setErr(c.error);
                 setBusy(true);
-                const ok = await markPaid(target.m, mode, date);
+                const ok = await recordPayment(target.m, c.amount, mode, date);
                 setBusy(false);
                 if (ok) {
                   setMode('UPI');

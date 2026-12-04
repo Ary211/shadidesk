@@ -2,7 +2,8 @@
  * HTML for the PDFs (expo-print turns HTML into a PDF). Pure: same input -> same HTML, so it's testable.
  * Every value from the user goes through esc(): a client named "<b>" must not break the page.
  */
-import { baakiAmount, eventsOf, msOf } from './calc';
+import { baakiAmount, eventsOf, msOf, paidAmount } from './calc';
+import { receiptLines } from './payments';
 import { BRAND } from '@/src/config/brand';
 import { fmtDoc } from './dates';
 import { gstBreakup, rupeesInWords } from './gst';
@@ -83,11 +84,11 @@ export function invoiceHtml({ data, booking: b, invoiceNo, date, pay }: InvoiceI
   const s = data.settings;
   const ms = msOf(data, b.id);
   const evs = eventsOf(data, b.id);
-  const paid = ms.filter((m) => m.paid).sort((x, y) => x.paidOn.localeCompare(y.paidOn));
-  const received = Math.min(
-    b.total,
-    paid.reduce((a, m) => a + m.amount, 0),
-  );
+  const paid = ms
+    .flatMap((m) => receiptLines(m, data.payments ?? []))
+    .map((l) => ({ ...l, paidOn: l.date }))
+    .sort((x, y) => x.paidOn.localeCompare(y.paidOn));
+  const received = Math.min(b.total, paidAmount(ms));
   const baaki = baakiAmount(b.total, ms);
   const g = b.gst ? gstBreakup(b.total, b.gstRate, b.igst) : null;
   const title = g ? 'Tax Invoice' : 'Invoice';

@@ -10,6 +10,7 @@ import {
   type ExpenseCategory,
   type Lead,
   type Milestone,
+  type Payment,
   type PaymentMode,
   type Settings,
   SETTINGS_EXTRAS,
@@ -35,7 +36,7 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
   if (!st) return null;
 
   const region = (await getMeta(db, 'muhurat_region')) ?? '';
-  const [bookings, events, links, milestones, crew, payouts, leads, muhurat, packages, expenses, labs, contracts, shotT, shotD, ovr, central] =
+  const [bookings, events, links, milestones, crew, payouts, leads, muhurat, packages, expenses, labs, contracts, shotT, shotD, ovr, central, pays] =
     await Promise.all([
       db.getAllAsync<Row>(live('bookings')),
       db.getAllAsync<Row>(live('events')),
@@ -59,7 +60,21 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
       ),
       db.getAllAsync<Row>(live('muhurat_overrides', 'date')),
       db.getAllAsync<Row>('SELECT date FROM muhurat_central WHERE region = ? ORDER BY date', region),
+      db.getAllAsync<Row>(live('payments', 'paid_on, updated_at')),
     ]);
+  const payments: Payment[] = pays.map((r) => ({
+    id: s(r.id),
+    bookingId: s(r.booking_id),
+    milestoneId: s(r.milestone_id),
+    amount: n(r.amount),
+    mode: s(r.mode) as PaymentMode | '',
+    paidOn: s(r.paid_on),
+    receiptNo: s(r.receipt_no),
+    source: s(r.source) === 'razorpay' ? 'razorpay' : 'manual',
+    ref: s(r.ref),
+  }));
+  const receivedBy = new Map<string, number>();
+  for (const p of payments) receivedBy.set(p.milestoneId, (receivedBy.get(p.milestoneId) ?? 0) + p.amount);
 
   const crewByEvent = new Map<string, string[]>();
   for (const l of links) {
@@ -88,6 +103,7 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
     contractTemplate: s(st.contract_template),
     receiptYear: s(st.receipt_year),
     receiptNext: Math.max(1, n(st.receipt_next)),
+    gatewayFee: st.gateway_fee == null ? SETTINGS_EXTRAS.gatewayFee : Number(st.gateway_fee),
   };
 
   const overrides: MuhuratOverride[] = ovr.map((r) => ({ date: s(r.date), action: s(r.action) === 'hide' ? 'hide' : 'add' }));
@@ -133,8 +149,10 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
         paidOn: s(r.paid_on),
         mode: s(r.mode) as PaymentMode | '',
         receiptNo: s(r.receipt_no),
+        received: receivedBy.get(s(r.id)),
       }),
     ),
+    payments,
     crew: crew.map((r) => ({ id: s(r.id), name: s(r.name), role: s(r.role), rate: n(r.rate_per_event), phone: s(r.phone) })),
     payouts: payouts.map((r) => ({ id: s(r.id), crewId: s(r.crew_id), bookingId: ns(r.booking_id), amount: n(r.amount), date: s(r.date) })),
     leads: leads.map(
@@ -230,6 +248,7 @@ export async function replaceAll(db: SQLiteDatabase, data: Data, opts: { keepMuh
       for (const c of new Set(x.crew)) await save(db, 'event_crew', { eventId: x.id, crewId: c }, t);
     }
     for (const x of data.milestones) await save(db, 'milestones', x, t);
+    for (const x of data.payments ?? []) await save(db, 'payments', x, t);
     for (const x of data.payouts) await save(db, 'crew_payouts', x, t);
     for (const x of data.expenses) await save(db, 'expenses', x, t);
     for (const x of data.leads) await save(db, 'leads', x, t);

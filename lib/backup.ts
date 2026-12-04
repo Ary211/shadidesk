@@ -31,7 +31,8 @@ import {
   type IdGen,
   type Lead,
   type Milestone,
-  PAYMENT_MODES,
+  ALL_PAYMENT_MODES,
+  type Payment,
   type PaymentMode,
   type Settings,
   SPLITS,
@@ -78,7 +79,7 @@ const int = (v: unknown): number => {
 const bool = (v: unknown) => v === true || v === 1 || v === '1' || v === 'true';
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const evType = (v: unknown): EventType => normalizeEventType(str(v)) ?? 'Wedding';
-const mode = (v: unknown): PaymentMode | '' => ((PAYMENT_MODES as readonly string[]).includes(str(v)) ? (str(v) as PaymentMode) : '');
+const mode = (v: unknown): PaymentMode | '' => ((ALL_PAYMENT_MODES as readonly string[]).includes(str(v)) ? (str(v) as PaymentMode) : '');
 const time = (v: unknown) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(str(v)) ? str(v) : '');
 
 function settingsFrom(o: unknown, legacy: boolean): Settings {
@@ -105,6 +106,7 @@ function settingsFrom(o: unknown, legacy: boolean): Settings {
     contractTemplate: str(s.contractTemplate),
     receiptYear: /^\d{4}$/.test(str(s.receiptYear)) ? str(s.receiptYear) : '',
     receiptNext: Math.max(1, int(s.receiptNext)),
+    gatewayFee: s.gatewayFee == null ? d.gatewayFee : clamp(Number(s.gatewayFee) || 0, 0, 10),
   };
 }
 
@@ -214,6 +216,22 @@ function fromOwn(o: Obj, today: YMD): Data {
           receiptNo: str(m.receiptNo),
         }),
       ),
+    payments: arr(d.payments)
+      .filter(isObj)
+      .map(
+        (p): Payment => ({
+          id: str(p.id),
+          bookingId: str(p.bookingId),
+          milestoneId: str(p.milestoneId),
+          amount: int(p.amount),
+          mode: mode(p.mode),
+          paidOn: isValidYMD(p.paidOn) ? p.paidOn : '',
+          receiptNo: str(p.receiptNo),
+          source: p.source === 'razorpay' ? 'razorpay' : 'manual',
+          ref: str(p.ref),
+        }),
+      )
+      .filter((p) => p.id && p.milestoneId && p.amount > 0),
     crew: arr(d.crew)
       .filter(isObj)
       .map((c): Crew => ({ id: str(c.id), name: str(c.name) || 'Crew', role: str(c.role), rate: int(c.rate), phone: str(c.phone) })),
@@ -368,6 +386,7 @@ function fromPrototype(o: Obj, today: YMD, newId: IdGen): Data {
     bookings,
     events,
     milestones,
+    payments: [],
     crew,
     payouts,
     leads,

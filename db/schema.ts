@@ -240,6 +240,24 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (date, region)
   );
   `,
+  // v8: payments. Part-payments (and online ones from the server) against milestones; gateway fee estimate.
+  `
+  CREATE TABLE payments (
+    id TEXT PRIMARY KEY NOT NULL,
+    booking_id TEXT NOT NULL,
+    milestone_id TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    mode TEXT NOT NULL DEFAULT '',
+    paid_on TEXT NOT NULL DEFAULT '',
+    receipt_no TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT 'manual',
+    ref TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+  );
+  CREATE INDEX payments_milestone ON payments (milestone_id);
+  ALTER TABLE settings ADD COLUMN gateway_fee REAL NOT NULL DEFAULT 2;
+  `,
 ];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {

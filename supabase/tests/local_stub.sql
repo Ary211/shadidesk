@@ -20,3 +20,6 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create function auth.role() returns text language sql stable as $$ select auth.jwt() ->> 'role' $$;
 grant execute on all functions in schema auth to anon, authenticated, service_role;
 create publication supabase_realtime;
+-- Same as Supabase: the service role (Edge Functions) gets every table in public.
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;

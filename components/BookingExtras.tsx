@@ -1,4 +1,5 @@
 /** Phase 6 parts of the booking screen: GST + invoice, payment QR, expenses/profit, review request. */
+import { dueOf } from '@/lib/payments';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -144,14 +145,14 @@ export function QrSheet({ target, onClose }: { target: { b: Booking; m: Mileston
   useEffect(() => {
     if (!target) return;
     setPay('loading');
-    void payInfo(target.m.amount, `${target.m.label} - ${target.b.client}`).then(setPay);
+    void payInfo(dueOf(target.m), `${target.m.label} - ${target.b.client}`).then(setPay);
   }, [target]);
   return (
     <Sheet visible={!!target} onClose={onClose} title="Payment QR">
       {target ? (
         <>
           <Txt>
-            {target.b.client} · {target.m.label} · <Txt w="bold">{rs(target.m.amount)}</Txt>
+            {target.b.client} · {target.m.label} · <Txt w="bold">{rs(dueOf(target.m))}</Txt>
           </Txt>
           {pay === 'loading' ? null : pay ? (
             <>
@@ -177,7 +178,7 @@ export function QrSheet({ target, onClose }: { target: { b: Booking; m: Mileston
                     void sharePdf(
                       paymentRequestHtml(
                         settings,
-                        { client: target.b.client, label: target.m.label, amount: target.m.amount, due: target.m.due },
+                        { client: target.b.client, label: target.m.label, amount: dueOf(target.m), due: target.m.due },
                         pay,
                       ),
                       `Payment-${target.b.client}-${target.m.label}`,

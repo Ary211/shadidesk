@@ -6,6 +6,7 @@ import { askReview, ExpensesCard, GstCard, makeInvoice, makeReceiptPdf, QrSheet 
 import { ContractCard, EditorCard, GalleryCard, LabCard, ShotButton } from '@/components/Phase7';
 import { confirm, showDialog } from '@/components/Dialog';
 import { MsChip, PaySheet, Row, sendReminder } from '@/components/domain';
+import { CollectSheet } from '@/components/Payments';
 import { ChipSelect, DateField, Field, TimeField, ToggleRow } from '@/components/form';
 import { Sheet, SheetActions } from '@/components/Sheet';
 import { Banner, Btn, Card, Chip, Kpi, Screen, Title, Txt } from '@/components/ui';
@@ -27,7 +28,7 @@ import {
 } from '@/lib/calc';
 import { fmtShort } from '@/lib/dates';
 import { parsePositiveAmount, rs } from '@/lib/money';
-import { type Booking, type EventType, EVENT_TYPES, type Milestone, STAGES, STAGE_DELIVERED, type WeddingEvent } from '@/lib/types';
+import { type Booking, type EventType, EVENT_TYPES, type Milestone, MODE_LABEL, STAGES, STAGE_DELIVERED, type WeddingEvent } from '@/lib/types';
 import * as A from '@/store/actions';
 import { useStore } from '@/store/useStore';
 import { copyText, openWhatsApp, shareText } from '@/utils/share';
@@ -46,6 +47,7 @@ export default function BookingDetail() {
   const [crewFor, setCrewFor] = useState<WeddingEvent | null>(null);
   const [receipt, setReceipt] = useState(false);
   const [qr, setQr] = useState<{ b: Booking; m: Milestone } | null>(null);
+  const [collect, setCollect] = useState<{ b: Booking; m: Milestone } | null>(null);
 
   const v = useMemo(() => {
     if (!b) return null;
@@ -196,8 +198,8 @@ export default function BookingDetail() {
                 ) : (
                   <>
                     <Btn small kind="whatsapp" label="Reminder" onPress={() => sendReminder(b, m)} />
-                    <Btn small label="QR" accessibilityLabel={`UPI QR for ${m.label}`} onPress={() => setQr({ b, m })} />
-                    <Btn small kind="primary" label="Paid" onPress={() => setPay({ b, m })} />
+                    <Btn small kind="primary" label="Payment lo" accessibilityLabel={`Collect payment for ${m.label}`} onPress={() => setCollect({ b, m })} />
+                    <Btn small label="Paid" onPress={() => setPay({ b, m })} />
                   </>
                 )}
                 <Btn
@@ -220,10 +222,31 @@ export default function BookingDetail() {
               <MsChip m={m} today={today} />
               {m.paid && m.mode ? (
                 <Txt size={14} muted>
-                  {m.mode}
+                  {MODE_LABEL[m.mode]}
                 </Txt>
               ) : null}
             </View>
+            {data.payments
+              .filter((p) => p.milestoneId === m.id)
+              .map((p) => (
+                <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <Txt size={14} muted>
+                    {fmtShort(p.paidOn)} · {rs(p.amount)}
+                    {p.mode ? ` · ${MODE_LABEL[p.mode]}` : ''}
+                    {p.source === 'razorpay' ? ' · online' : ''}
+                    {p.receiptNo ? ` · ${p.receiptNo}` : ''}
+                  </Txt>
+                  {p.source === 'manual' ? (
+                    <Btn
+                      small
+                      kind="ghost"
+                      label="✕"
+                      accessibilityLabel={`Remove payment of ${rs(p.amount)}`}
+                      onPress={() => confirm(`Remove this payment of ${rs(p.amount)}?`, () => A.deletePayment(p.id), 'Remove')}
+                    />
+                  ) : null}
+                </View>
+              ))}
           </Row>
         ))}
         <Btn label="+ Milestone" onPress={() => setAddMs(true)} />
@@ -287,6 +310,7 @@ export default function BookingDetail() {
       <BookingForm visible={edit} booking={b} onClose={() => setEdit(false)} />
       <PaySheet target={pay} onClose={() => setPay(null)} />
       <QrSheet target={qr} onClose={() => setQr(null)} />
+      <CollectSheet target={collect} onClose={() => setCollect(null)} onMarkPaid={setPay} onQr={setQr} />
       <AddEventSheet visible={addEv} bookingId={b.id} defaultDate={lastEventDate(v.evs, b.created)} onClose={() => setAddEv(false)} />
       <AddMsSheet visible={addMs} bookingId={b.id} today={today} onClose={() => setAddMs(false)} />
       <CrewPickSheet event={crewFor} onClose={() => setCrewFor(null)} />

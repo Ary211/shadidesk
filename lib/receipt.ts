@@ -10,6 +10,7 @@ import { BRAND } from '@/src/config/brand';
 import { baakiAmount, eventsOf, msOf, paidAmount } from './calc';
 import { fmtDoc } from './dates';
 import { rs } from './money';
+import { receiptLines } from './payments';
 import { firstName } from './whatsapp';
 import type { Booking, Data, PaymentMode, Settings, YMD } from './types';
 
@@ -59,12 +60,12 @@ export interface ReceiptView {
 export function receiptView(data: Data, b: Booking, today: YMD): ReceiptView {
   const ms = msOf(data, b.id);
   const payments = ms
-    .filter((m) => m.paid)
-    .sort((x, y) => x.paidOn.localeCompare(y.paidOn) || x.receiptNo.localeCompare(y.receiptNo))
-    .map((m) => ({ date: m.paidOn, label: m.label, amount: m.amount, mode: m.mode, receiptNo: m.receiptNo }));
+    .flatMap((m) => receiptLines(m, data.payments ?? []))
+    .sort((x, y) => x.date.localeCompare(y.date) || x.receiptNo.localeCompare(y.receiptNo));
   const s = data.settings;
   return {
-    no: payments.length ? payments[payments.length - 1]!.receiptNo : '',
+    // The latest numbered payment's number ('' while numbers are not given yet, e.g. offline).
+    no: [...payments].reverse().find((p) => p.receiptNo)?.receiptNo ?? '',
     date: today,
     studio: { studio: s.studio, owner: s.owner, phone: s.phone, upi: s.upi, address: s.address, gstin: s.gstin },
     client: b.client,

@@ -218,3 +218,9 @@ export function useRole(): Role {
   return useAuth((s) => (s.status === 'signedIn' ? (s.studio?.role ?? 'owner') : 'owner'));
 }
 export const useIsOffice = () => isOffice(useRole());
+
+/** The studio whose cloud this phone uses for numbers and payment links (office roles only), or null. */
+export function cloudStudioId(): string | null {
+  const a = useAuth.getState();
+  return a.status === 'signedIn' && a.studio && isOffice(a.studio.role) ? a.studio.id : null;
+}

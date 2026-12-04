@@ -24,6 +24,8 @@ import type {
   Settings,
   YMD,
 } from '@/lib/types';
+import { claimReceiptNos } from '@/services/payments';
+import { cloudStudioId } from './useAuth';
 import { useStore } from './useStore';
 
 const run = (fn: Parameters<ReturnType<typeof useStore.getState>['run']>[0]) => useStore.getState().run(fn);
@@ -73,15 +75,23 @@ export const deleteMilestone = (id: string) => run((db) => M.softDelete(db, 'mil
 export const markPaid = (m: Milestone, mode: PaymentMode, date: YMD) =>
   run((db) => M.upsertMilestone(db, { ...m, paid: true, paidOn: date, mode }));
 
+/** Money received against a milestone: the full due or a part of it. */
+export const recordPayment = (m: Milestone, amount: number, mode: PaymentMode, date: YMD) =>
+  run((db) => M.recordPayment(db, m, { id: newId(), amount, mode, date }));
+
+/** Remove a hand-recorded part-payment. */
+export const deletePayment = (id: string) => run((db) => M.deletePayment(db, id));
+
 /** Undo a payment. If the booking was Delivered + locked, it drops back to Album print. */
 export async function markUnpaid(m: Milestone): Promise<boolean> {
   const d = data();
   const b = d.bookings.find((x) => x.id === m.bookingId);
   return run(async (db) => {
     await db.withTransactionAsync(async () => {
-      await M.upsertMilestone(db, { ...m, paid: false, paidOn: '', mode: '' });
+      await M.unpayMilestone(db, m);
       if (b) {
-        const after = msOf(d, b.id).map((x) => (x.id === m.id ? { ...x, paid: false } : x));
+        const online = d.payments.filter((p) => p.milestoneId === m.id && p.source === 'razorpay').reduce((a, p) => a + p.amount, 0);
+        const after = msOf(d, b.id).map((x) => (x.id === m.id ? { ...x, paid: false, received: online } : x));
         const stage = stageAfterUnpay(b, baakiAmount(b.total, after));
         if (stage !== b.stage) await M.patchBooking(db, b.id, { stage });
       }
@@ -131,7 +141,18 @@ export async function ensureInvoiceNo(bookingId: string): Promise<string | null>
 }
 
 /** Number any new payments of this booking before its receipt is shown or sent. */
-export const ensureReceiptNos = (bookingId: string) => run((db) => M.assignReceiptNos(db, bookingId, todayYMD()));
+export const ensureReceiptNos = (bookingId: string) => {
+  // Logged-in studio: numbers come from the server (offline: the receipt simply has no number yet).
+  const sid = cloudStudioId();
+  const claim = sid ? (n: number) => claimReceiptNos(sid, n) : undefined;
+  return run(async (db) => {
+    try {
+      await M.assignReceiptNos(db, bookingId, todayYMD(), claim);
+    } catch (e) {
+      if (!claim) throw e; // offline: receipt goes out without a number, numbered next time
+    }
+  });
+};
 
 /* packages */
 

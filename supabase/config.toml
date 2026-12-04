@@ -1,0 +1,10 @@
+# Only the Edge Function settings Bayana needs (the rest is set in the dashboard).
+[functions.create-payment-link]
+verify_jwt = true
+
+[functions.razorpay-connect]
+verify_jwt = true
+
+# Razorpay calls this one without a user login; the X-Razorpay-Signature check is the security.
+[functions.razorpay-webhook]
+verify_jwt = false

@@ -2,7 +2,10 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { BookingForm } from '@/components/BookingForm';
+import { QrSheet } from '@/components/BookingExtras';
 import { MsChip, openBooking, PaySheet, Row, sendReminder } from '@/components/domain';
+import { CollectSheet } from '@/components/Payments';
+import { dueOf } from '@/lib/payments';
 import { MoneyBar } from '@/components/MoneyBar';
 import { Banner, Btn, Card, Chip, Kpi, Note, Screen, Title, Txt } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
@@ -24,6 +27,8 @@ export default function Today() {
   const today = useToday();
   const [newOpen, setNewOpen] = useState(false);
   const [pay, setPay] = useState<{ b: Booking; m: Milestone } | null>(null);
+  const [collect, setCollect] = useState<{ b: Booking; m: Milestone } | null>(null);
+  const [qr, setQr] = useState<{ b: Booking; m: Milestone } | null>(null);
   const [showAllDue, setShowAllDue] = useState(false);
 
   const v = useMemo(() => {
@@ -107,7 +112,8 @@ export default function Today() {
                 onPress={() => openBooking(b.id)}
                 actions={
                   <>
-                    <Btn small kind="whatsapp" label="WhatsApp" onPress={() => sendReminder(b, m)} />
+                    <Btn small kind="whatsapp" label="Reminder" onPress={() => sendReminder(b, m)} />
+                    <Btn small kind="primary" label="Payment lo" onPress={() => setCollect({ b, m })} />
                     <Btn small label="Paid" onPress={() => setPay({ b, m })} />
                   </>
                 }
@@ -118,7 +124,7 @@ export default function Today() {
                     {m.label} ·
                   </Txt>
                   <Txt w="bold" size={14}>
-                    {rs(m.amount)}
+                    {rs(dueOf(m))}
                   </Txt>
                   <MsChip m={m} today={today} />
                 </View>
@@ -234,6 +240,8 @@ export default function Today() {
 
       <BookingForm visible={newOpen} onClose={() => setNewOpen(false)} onSaved={openBooking} />
       <PaySheet target={pay} onClose={() => setPay(null)} />
+      <CollectSheet target={collect} onClose={() => setCollect(null)} onMarkPaid={setPay} onQr={setQr} />
+      <QrSheet target={qr} onClose={() => setQr(null)} />
     </Screen>
   );
 }

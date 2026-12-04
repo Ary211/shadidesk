@@ -55,6 +55,35 @@ on conflict (user_id) do nothing;
 Then open the app → Settings → Muhurat dates → **Admin: central muhurat dates**, and paste lines like
 `2027-01-22,north,Drik Panchang` (one date per line; region north/south/east/west).
 
+## 5. Payments: Razorpay Edge Functions (optional; UPI links work without this)
+
+Money goes to **each studio's own Razorpay account**. The app never sees the Key Secret after it is typed;
+the Edge Function encrypts it (AES-256-GCM) and only Edge Functions can read it back.
+
+1. Make an encryption key once (keep it secret, never put it in the app or git):
+   ```bash
+   openssl rand -base64 32
+   ```
+2. Dashboard → **Edge Functions → Secrets** → add `PAYMENT_SECRETS_KEY` = that value.
+   (`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are already there for Edge Functions.)
+3. Deploy the three functions (from the repo folder, after `npx supabase link`):
+   ```bash
+   npx supabase functions deploy create-payment-link
+   ```
+   ```bash
+   npx supabase functions deploy razorpay-connect
+   ```
+   ```bash
+   npx supabase functions deploy razorpay-webhook --no-verify-jwt
+   ```
+   The webhook has no user login (Razorpay calls it); its security is the `X-Razorpay-Signature` check.
+4. Each studio owner then: app → Settings → Payments → **Connect Razorpay** (Key ID + Key Secret + a webhook
+   secret they choose), and in Razorpay → Settings → Webhooks adds the URL the app shows, the same secret,
+   and the events `payment_link.paid` and `payment.captured`. Test keys (`rzp_test_…`) show a TEST MODE badge.
+5. Check: SQL Editor → paste `supabase/tests/payments_test.sql` → Run → **ALL PAYMENT TESTS PASSED**.
+
+If `PAYMENT_SECRETS_KEY` is ever changed, every studio must connect Razorpay again (old secrets can't be read).
+
 ## How access works
 
 | Role | Sees | Can change |

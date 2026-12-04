@@ -25,8 +25,21 @@ export const STAGE_DELIVERED = 5;
 export const LEAD_STAGES = ['New', 'Quote sent', 'Confirmed', 'Lost'] as const;
 export const LEAD_LOST = 3;
 
-export const PAYMENT_MODES = ['UPI', 'Cash', 'Bank', 'Cheque'] as const;
-export type PaymentMode = (typeof PAYMENT_MODES)[number];
+/** Modes you can pick when marking a payment by hand. 'Bank' = bank transfer (old name kept so old data still reads). */
+export const PAYMENT_MODES = ['Cash', 'UPI', 'Card', 'Netbanking', 'Cheque', 'Bank'] as const;
+/** Online (Razorpay) payments can also be Wallet / Online. */
+export const ALL_PAYMENT_MODES = [...PAYMENT_MODES, 'Wallet', 'Online'] as const;
+export type PaymentMode = (typeof ALL_PAYMENT_MODES)[number];
+export const MODE_LABEL: Record<PaymentMode, string> = {
+  Cash: 'Cash',
+  UPI: 'UPI',
+  Card: 'Card',
+  Netbanking: 'Netbanking',
+  Cheque: 'Cheque',
+  Bank: 'Bank transfer',
+  Wallet: 'Wallet',
+  Online: 'Online',
+};
 
 export const LEAD_SOURCES = ['Instagram', 'Referral', 'WedMeGood', 'Google', 'Walk-in'] as const;
 
@@ -71,6 +84,8 @@ export interface Settings {
   /** Receipt counter: year it counts for ('' = not started) and the next number. */
   receiptYear: string;
   receiptNext: number;
+  /** Payment gateway fee % (before 18% GST), for the estimate shown before sending a Razorpay link. */
+  gatewayFee: number;
 }
 
 export interface Booking {
@@ -125,6 +140,22 @@ export interface Milestone {
   mode: PaymentMode | '';
   /** BAY-2026-0001; given when the first receipt showing this payment is made. Never reused. */
   receiptNo: string;
+  /** Sum of part-payments recorded against it (filled when loading; not stored on the milestone). */
+  received?: number;
+}
+
+/** One part-payment against a milestone (manual, or online via Razorpay: written by the server). */
+export interface Payment {
+  id: string;
+  bookingId: string;
+  milestoneId: string;
+  amount: number;
+  mode: PaymentMode | '';
+  paidOn: YMD;
+  receiptNo: string;
+  source: 'manual' | 'razorpay';
+  /** Razorpay payment id for online payments. */
+  ref: string;
 }
 
 export interface Crew {
@@ -228,6 +259,8 @@ export interface Data {
   bookings: Booking[];
   events: WeddingEvent[];
   milestones: Milestone[];
+  /** Part-payments (and online payments) against milestones. */
+  payments: Payment[];
   crew: Crew[];
   payouts: CrewPayout[];
   leads: Lead[];
@@ -267,6 +300,7 @@ export const SETTINGS_EXTRAS = {
   contractTemplate: '',
   receiptYear: '',
   receiptNext: 1,
+  gatewayFee: 2,
 } as const satisfies Pick<
   Settings,
   | 'gstin'
@@ -279,5 +313,6 @@ export const SETTINGS_EXTRAS = {
   | 'contractTemplate'
   | 'receiptYear'
   | 'receiptNext'
+  | 'gatewayFee'
 >;
 
