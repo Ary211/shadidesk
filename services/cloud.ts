@@ -3,37 +3,12 @@
  * Keys come from .env (EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY), never from code.
  * The anon key is safe in the app ONLY because every table has Row Level Security (supabase/schema.sql).
  */
-import 'react-native-url-polyfill/auto';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
-import { AppState } from 'react-native';
+import type { Session } from '@supabase/supabase-js';
 import type { Remote } from '@/db/sync';
 import { TABLES, type RowData, type TableName } from '@/db/tables';
+import { cloudConfigured, cloudKeys, supabase } from './supabase';
 
-const URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
-const KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
-
-export const cloudConfigured = () => !!URL && !!KEY;
-
-let client: SupabaseClient | null = null;
-
-export function supabase(): SupabaseClient {
-  if (!cloudConfigured()) throw new Error('Cloud is not set up (add Supabase keys to .env)');
-  if (!client) {
-    client = createClient(URL, KEY, {
-      auth: {
-        storage: AsyncStorage,
-        autoRefreshToken: true,
-        persistSession: true,
-        detectSessionInUrl: false,
-      },
-    });
-    // Refresh the login token only while the app is open (Supabase's recommended RN setup).
-    AppState.addEventListener('change', (s) => (s === 'active' ? client?.auth.startAutoRefresh() : client?.auth.stopAutoRefresh()));
-    client.auth.startAutoRefresh();
-  }
-  return client;
-}
+export { cloudConfigured, cloudKeys, supabase };
 
 /** Step 1: email a 6-digit code. shouldCreateUser: first login creates the account. */
 export async function sendCode(email: string): Promise<void> {
@@ -155,4 +130,3 @@ export async function myAssignmentRows(): Promise<unknown> {
 
 /** Where docs/accept.html is hosted (GitHub Pages). '' = not set up, contracts go as PDF only. */
 export const CONTRACT_PAGE_URL = process.env.EXPO_PUBLIC_CONTRACT_PAGE_URL ?? '';
-export const cloudKeys = () => ({ url: URL, key: KEY });

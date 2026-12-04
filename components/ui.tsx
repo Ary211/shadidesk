@@ -1,6 +1,6 @@
 /** Small shared building blocks. Keep screens free of repeated styling. */
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type TextProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type TextProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fonts, TOUCH, type Colors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -130,6 +130,7 @@ export function Btn({
   kind = 'plain',
   small,
   disabled,
+  loading,
   accessibilityLabel,
 }: {
   label: string;
@@ -137,6 +138,8 @@ export function Btn({
   kind?: BtnKind;
   small?: boolean;
   disabled?: boolean;
+  /** Shows a spinner and blocks taps (async actions). */
+  loading?: boolean;
   accessibilityLabel?: string;
 }) {
   const { c } = useTheme();
@@ -151,8 +154,9 @@ export function Btn({
   return (
     <Pressable
       onPress={onPress}
-      disabled={disabled}
+      disabled={disabled || loading}
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       accessibilityLabel={accessibilityLabel ?? label}
       hitSlop={small ? 6 : 0}
       style={({ pressed }) => [
@@ -162,13 +166,17 @@ export function Btn({
           paddingHorizontal: small ? 12 : 16,
           backgroundColor: l.bg,
           borderColor: l.border,
-          opacity: disabled ? 0.5 : pressed ? 0.75 : 1,
+          opacity: disabled && !loading ? 0.5 : pressed ? 0.75 : 1,
         },
       ]}
     >
-      <Txt w="semibold" size={small ? 14 : 15} color={l.fg}>
-        {label}
-      </Txt>
+      {loading ? (
+        <ActivityIndicator color={l.fg} />
+      ) : (
+        <Txt w="semibold" size={small ? 14 : 15} color={l.fg}>
+          {label}
+        </Txt>
+      )}
     </Pressable>
   );
 }

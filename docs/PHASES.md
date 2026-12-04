@@ -1,7 +1,8 @@
 # Bayana: phase plan and decisions
 
 The master spec is [SPEC.md](SPEC.md). Each phase ends with typecheck + tests, a phone test list and a setup list,
-then waits for the owner to say "Phase N karo".
+then waits for the owner to say "Phase N karo". (2026-12-04: the owner asked for phases 2–10 in one go, so
+phases are committed one after another and decisions are written here instead of asked.)
 
 ## Phases
 
@@ -9,7 +10,7 @@ then waits for the owner to say "Phase N karo".
 |---|------|---------------|--------|
 | 1 | Rename to Bayana (one brand file, icon, splash, headers) + English receipts/documents, receipt numbers BAY-YYYY-NNNN | 1, 2 | ✅ done |
 | 2 | Supabase backend v2: migrations folder, studios + members + roles, RLS on every table, money-safe views/RPCs for Crew/Editor, policy test script | 3 (schema), 5 (server side) | ✅ done |
-| 3 | Accounts: welcome, sign up, email verify, login, password reset, session in secure store, onboarding | 4 | |
+| 3 | Accounts: welcome, sign up, email verify, login, password reset, session in secure store, onboarding | 4 | ✅ done |
 | 4 | Sync v2: offline write queue, realtime, sync status chip, "Purana data upload karein?" | 3 (sync) | |
 | 5 | Team in the app: invites (7 days), roles, crew/editor home, activity log | 5 | |
 | 6 | Muhurat: central dates + admin screen, regions, studio overrides, demand day, city demand | 6 | |
@@ -49,3 +50,21 @@ and sync (4) before team (5) because team members only see data once it syncs.
   (payment links are added in phase 7). Creating rows is not logged, so uploading old data doesn't flood it.
 - **One studio per account for v1** (`create_studio` is idempotent). A person can still be a member of
   other studios through invites.
+- **Account screens are in English** (like the rest of the UI); error texts are short English sentences.
+  Unknown server errors show a generic message so server text (which can contain emails) is never shown.
+- **Login session lives in expo-secure-store**, split into ~1.8 KB chunks (SecureStore's size limit is smaller
+  than a Supabase session). Web preview uses AsyncStorage.
+- **Studio is created at first login, not at sign-up**: the sign-up form's studio name/city/phone are saved in
+  the account's metadata, because before email verification there is no logged-in user to own a studio.
+- **"I'm joining a studio team" switch on sign-up** hides the studio fields; that person joins through the invite
+  (`accept_my_invites()` runs after every login). A logged-in person with no studio sees "Your studio": check
+  again for an invite, or start their own.
+- **Email links open the app** at `shaadidesk://auth/callback` (verify, password reset). Supabase must allow
+  that redirect URL (supabase/README.md). After verifying, the person logs in with their password (spec);
+  if the link already opened a session, they go straight in.
+- **Existing phones are never locked out**: if the phone already has real (non-sample) bookings or leads, the
+  Welcome screen offers "Continue without account (this phone only)". Settings → Account can log in later.
+  If the build has no Supabase keys at all, the app runs offline exactly as before (no login screens).
+- **Onboarding** (3 skippable steps) shows only for the owner whose studio was just created.
+- **One active studio at a time**; if someone belongs to several, Settings → Account switches. The choice
+  (and the studio list) is cached so the app opens offline.

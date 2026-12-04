@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { CloudCard } from '@/components/CloudCard';
+import { AccountCard } from '@/components/AccountCard';
 import { confirm, showDialog } from '@/components/Dialog';
 import { PackagesCard } from '@/components/Packages';
 import { ContractTemplateCard, ShotTemplatesCard, TeamCard } from '@/components/Phase7';
@@ -252,7 +252,7 @@ export default function Studio() {
       <ContractTemplateCard />
       <ShotTemplatesCard />
 
-      <CloudCard />
+      <AccountCard />
       <TeamCard />
 
       <Card>
