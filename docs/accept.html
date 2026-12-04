@@ -36,7 +36,7 @@
     <div class="row"><input id="agree" type="checkbox" /><label for="agree" style="color:inherit;font-weight:400">I have read all the terms above and I agree to them.</label></div>
     <button id="btn" disabled>I accept</button>
   </div>
-  <p class="mut">This page is from Bayana. Your name and the time you accept are saved with the studio.</p>
+  <p class="mut">This page is from Bayana. When you tap "I accept", your name, the time, your internet (IP) address and device type are saved with the studio as a record of your acceptance.</p>
 </main>
 <script>
 (function () {
@@ -61,7 +61,9 @@
     if (!c) { show('err', 'Agreement not found. The studio may have deleted it or sent a new one.'); return; }
     document.title = c.studio + ' · Agreement';
     $('studio').textContent = c.studio;
-    $('sub').textContent = 'Agreement · ' + c.client;
+    var what = c.kind === 'quote' ? 'Quotation terms' : 'Agreement';
+    document.title = c.studio + ' · ' + what;
+    $('sub').textContent = what + ' · ' + c.client;
     $('terms').textContent = c.terms;
     $('termsCard').hidden = false;
     if (c.accepted_at) { done(c.accepted_name, c.accepted_at); return; }

@@ -16,10 +16,12 @@ export function normalizeEventType(v: string): EventType | null {
   return (EVENT_TYPES as readonly string[]).includes(v) ? (v as EventType) : null;
 }
 
-/** Delivery stages, index = booking.stage (0-5). */
-export const STAGES = ['Shoot done', 'Editing', 'Client selection', 'Album design', 'Album print', 'Delivered'] as const;
-export const STAGE_ALBUM_PRINT = 4;
-export const STAGE_DELIVERED = 5;
+/** Delivery stages, index = booking.stage (0-6). (Before phase 9b there were 6; see OLD_STAGE_TO_NEW in db/schema.) */
+export const STAGES = ['Shoot done', 'Data backup', 'Photo selection', 'Editing', 'Album design', 'Album print', 'Delivered'] as const;
+export const STAGE_ALBUM_PRINT = 5;
+export const STAGE_DELIVERED = 6;
+/** Default due date of each stage: days after the booking's last event (editable per booking). */
+export const STAGE_DEFAULT_DAYS = [0, 2, 10, 25, 40, 50, 60] as const;
 
 /** Lead pipeline stages, index = lead.stage (0-3). */
 export const LEAD_STAGES = ['New', 'Quote sent', 'Confirmed', 'Lost'] as const;
@@ -128,6 +130,11 @@ export interface Booking {
   clientAddress: string;
   /** What the package includes, one per line ("2 photographers", "40-page album"). */
   inclusions: string;
+  // Phase 9b
+  /** Due date per delivery stage, by stage index ('3' -> '2027-02-10'). Missing = STAGE_DEFAULT_DAYS after the last event. */
+  stageDues: Record<string, YMD>;
+  /** Delivery links (Google Drive / WeTransfer), one per line. */
+  deliveryLinks: string;
 }
 
 export interface WeddingEvent {
@@ -142,6 +149,8 @@ export interface WeddingEvent {
   crew: string[];
   /** Marked done by the crew (or the office) after the shoot. */
   done: boolean;
+  /** Agreed rate per crew id for this event; missing = the crew member's normal rate. */
+  rates?: Record<string, number>;
 }
 
 export interface Milestone {
@@ -188,6 +197,9 @@ export interface CrewPayout {
   bookingId: string | null;
   amount: number;
   date: YMD;
+  /** The event this pays for (null = general payout against their balance). */
+  eventId: string | null;
+  mode: PaymentMode | '';
 }
 
 export interface Lead {
@@ -255,7 +267,8 @@ export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 
 export interface Expense {
   id: string;
-  bookingId: string;
+  /** null = general studio expense (rent, software, ...). */
+  bookingId: string | null;
   category: ExpenseCategory;
   amount: number;
   date: YMD;
@@ -281,7 +294,9 @@ export interface LabOrder {
  */
 export interface Contract {
   id: string;
-  bookingId: string;
+  /** The booking these terms are for, or null while it is a quote's terms (quoteId). */
+  bookingId: string | null;
+  quoteId: string | null;
   terms: string;
   /** ISO timestamp (the latest one is the current contract). */
   created: string;
@@ -289,6 +304,9 @@ export interface Contract {
   acceptedAt: string;
   /** Name the client typed when accepting (or the owner, if marked by hand). */
   acceptedName: string;
+  /** Proof written by the server when the client tapped "I accept" ('' if marked by hand). */
+  acceptedIp: string;
+  acceptedDevice: string;
 }
 
 /** Studio's own shot list for an event type (one item per line). Missing = built-in default. */
@@ -342,9 +360,23 @@ export const BOOKING_EXTRAS = {
   clientState: '',
   clientAddress: '',
   inclusions: '',
+  stageDues: {},
+  deliveryLinks: '',
 } as const satisfies Pick<
   Booking,
-  'gst' | 'gstRate' | 'igst' | 'invoiceNo' | 'packageId' | 'galleryLink' | 'editorCrewId' | 'clientGstin' | 'clientState' | 'clientAddress' | 'inclusions'
+  | 'gst'
+  | 'gstRate'
+  | 'igst'
+  | 'invoiceNo'
+  | 'packageId'
+  | 'galleryLink'
+  | 'editorCrewId'
+  | 'clientGstin'
+  | 'clientState'
+  | 'clientAddress'
+  | 'inclusions'
+  | 'stageDues'
+  | 'deliveryLinks'
 >;
 
 export const SETTINGS_EXTRAS = {

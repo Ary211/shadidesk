@@ -167,7 +167,7 @@ select tests.ok(pg_get_function_result('public.editor_deliveries()'::regprocedur
   'editor_deliveries returns no money columns');
 select public.set_delivery_stage(tests.id('sa'), tests.id('b1'), 3);
 select tests.ok((select stage from editor_deliveries()) = 3, 'editor moves stage');
-select tests.fails($$select public.set_delivery_stage(tests.id('sa'), tests.id('b1'), 5)$$, 'editor cannot mark Delivered while money is due');
+select tests.fails($$select public.set_delivery_stage(tests.id('sa'), tests.id('b1'), 6)$$, 'editor cannot mark Delivered while money is due');
 reset role;
 
 -- ---------------------------------------------------------------- manager: data yes, team/delete no
@@ -214,8 +214,8 @@ reset role;
 -- editor can deliver once fully paid
 select tests.login('e0000000-0000-0000-0000-00000000000e');
 set local role authenticated;
-select public.set_delivery_stage(tests.id('sa'), tests.id('b1'), 5);
-select tests.ok((select stage from editor_deliveries()) = 5, 'editor marks Delivered after full payment');
+select public.set_delivery_stage(tests.id('sa'), tests.id('b1'), 6);
+select tests.ok((select stage from editor_deliveries()) = 6, 'editor marks Delivered after full payment');
 reset role;
 
 -- ---------------------------------------------------------------- anonymous client (contract page)

@@ -15,8 +15,9 @@ import { clashEventIds, clashes, lockedAlbums, newLeadsCount, season, upcomingEv
 import { diffDays, fmtLong, fmtShort, fmtWeekday } from '@/lib/dates';
 import { rs } from '@/lib/money';
 import { lateLabOrders } from '@/lib/lab';
+import { lateDeliveries } from '@/lib/delivery';
 import { peak } from '@/lib/peak';
-import type { Booking, Milestone } from '@/lib/types';
+import { type Booking, type Milestone, STAGES } from '@/lib/types';
 import { firstName } from '@/lib/whatsapp';
 import { useStore } from '@/store/useStore';
 
@@ -44,6 +45,7 @@ export default function Today() {
       due: wasooli(data, today, 14),
       locked: lockedAlbums(data),
       lab: lateLabOrders(data, today),
+      late: lateDeliveries(data, today),
       muh: data.muhurat
         .filter((d) => d >= today && diffDays(d, today) <= 90)
         .slice(0, 8)
@@ -161,6 +163,28 @@ export default function Today() {
         <Banner tone="gold">
           Late from lab: {v.lab.map((x) => `${firstName(x.booking.client)}'s ${x.order.item} (${x.days} days)`).join(', ')}. Call the lab.
         </Banner>
+      ) : null}
+      {v.late.length ? (
+        <Card>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Title size={22}>Delivery late</Title>
+            <Chip tone="red" label={String(v.late.length)} />
+          </View>
+          {v.late.slice(0, 5).map((x, i) => (
+            <Row
+              key={x.booking.id}
+              last={i === Math.min(5, v.late.length) - 1}
+              onPress={() => openBooking(x.booking.id)}
+              a11y={`${x.booking.client} delivery late`}
+              right={<Chip tone="red" label={`${x.daysLate}d late`} />}
+            >
+              <Txt w="semibold">{x.booking.client}</Txt>
+              <Txt size={14} muted>
+                {STAGES[x.next]} was due {fmtShort(x.due)}
+              </Txt>
+            </Row>
+          ))}
+        </Card>
       ) : null}
       {v.locked.length ? (
         <Banner>

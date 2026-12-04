@@ -229,16 +229,18 @@ export interface CrewStats {
   due: number;
 }
 
-/** Events on or before today count as done (matches the prototype). Earned = done × rate. */
+/** Events on or before today count as done (matches the prototype). Earned = sum of agreed rates of done events. */
 export function crewStats(crew: Crew, events: WeddingEvent[], payouts: CrewPayout[], today: YMD): CrewStats {
   let done = 0;
   let upcoming = 0;
+  let earned = 0;
   for (const e of events) {
     if (!e.crew.includes(crew.id)) continue;
-    if (e.date <= today) done++;
-    else upcoming++;
+    if (e.date <= today) {
+      done++;
+      earned += e.rates?.[crew.id] ?? crew.rate; // agreed rate for that event (phase 9b)
+    } else upcoming++;
   }
-  const earned = done * crew.rate;
   const paid = payouts.filter((p) => p.crewId === crew.id).reduce((a, p) => a + p.amount, 0);
   return { done, upcoming, earned, paid, due: Math.max(0, earned - paid) };
 }

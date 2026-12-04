@@ -78,6 +78,8 @@ type Patchable = Pick<
   | 'clientState'
   | 'clientAddress'
   | 'inclusions'
+  | 'stageDues'
+  | 'deliveryLinks'
 >;
 const PATCH_COLS: Record<keyof Patchable, string> = {
   notes: 'notes',
@@ -94,6 +96,8 @@ const PATCH_COLS: Record<keyof Patchable, string> = {
   clientState: 'client_state',
   clientAddress: 'client_address',
   inclusions: 'inclusions',
+  stageDues: 'stage_dues',
+  deliveryLinks: 'delivery_links',
 };
 
 /** Partial update of booking columns (notes, stage, lock, GST...). */
@@ -104,7 +108,7 @@ export async function patchBooking(db: SQLiteDatabase, id: string, p: Partial<Pa
     const v = p[k];
     if (v === undefined) continue;
     cols.push(`${col} = ?`);
-    vals.push(typeof v === 'boolean' ? (v ? 1 : 0) : v);
+    vals.push(typeof v === 'boolean' ? (v ? 1 : 0) : typeof v === 'object' && v !== null ? JSON.stringify(v) : v);
   }
   if (!cols.length) return;
   await db.runAsync(`UPDATE bookings SET ${cols.join(', ')}, updated_at = ? WHERE id = ?`, ...vals, now(), id);
@@ -115,6 +119,17 @@ export async function setEventDone(db: SQLiteDatabase, eventId: string, done: bo
 }
 
 export const assignCrew = (db: SQLiteDatabase, eventId: string, crewId: string) => save(db, 'event_crew', { eventId, crewId }, now());
+
+/** Agreed rate for one crew member on one event (null = their normal rate). */
+export async function setCrewRate(db: SQLiteDatabase, eventId: string, crewId: string, rate: number | null): Promise<void> {
+  await db.runAsync(
+    'UPDATE event_crew SET rate = ?, updated_at = ? WHERE event_id = ? AND crew_id = ? AND deleted_at IS NULL',
+    rate,
+    now(),
+    eventId,
+    crewId,
+  );
+}
 
 export async function unassignCrew(db: SQLiteDatabase, eventId: string, crewId: string): Promise<void> {
   const t = now();

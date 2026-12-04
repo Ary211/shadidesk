@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { AccountCard } from '@/components/AccountCard';
 import { confirm, showDialog } from '@/components/Dialog';
 import { PackagesCard } from '@/components/Packages';
 import { ContractTemplateCard, ShotTemplatesCard } from '@/components/Phase7';
-import { ChipSelect, Field } from '@/components/form';
+import { ChipSelect, Field, ToggleRow } from '@/components/form';
+import { remindersOn, setRemindersOn } from '@/services/notifications';
 import { Banner, Btn, Card, Note, Screen, Title, Txt } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
 import { parseBackup } from '@/lib/backup';
@@ -248,6 +249,8 @@ export default function Studio() {
 
       {FEATURES.muhurat ? <MuhuratCard /> : null}
 
+      <ReminderCard />
+
       <Card>
         <Title size={22}>Messages</Title>
         <Field
@@ -341,5 +344,31 @@ export default function Studio() {
         </View>
       </Card>
     </Screen>
+  );
+}
+
+/** Phone reminders on/off (this phone only). */
+function ReminderCard() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [denied, setDenied] = useState(false);
+  useEffect(() => {
+    void remindersOn().then(setOn);
+  }, []);
+  if (Platform.OS === 'web' || on === null) return null;
+  return (
+    <Card>
+      <Title size={22}>Reminders</Title>
+      <ToggleRow
+        label="Phone reminders: payment due/overdue (9:30 am), late delivery stages (10 am)"
+        value={on}
+        onChange={async (v) => {
+          setOn(v);
+          const ok = await setRemindersOn(v);
+          setDenied(v && !ok);
+        }}
+      />
+      {denied ? <Banner tone="gold">Notifications are blocked for Bayana. Allow them in the phone's Settings → Apps → Bayana.</Banner> : null}
+      <Note>Tap a reminder to open WhatsApp with the message ready. Crew get a reminder at 7 pm before their shoot on their own phone.</Note>
+    </Card>
   );
 }

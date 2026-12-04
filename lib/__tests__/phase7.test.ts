@@ -97,6 +97,9 @@ describe('contracts', () => {
     created: '2026-11-01T00:00:00.000Z',
     acceptedAt: '',
     acceptedName: '',
+    quoteId: null,
+    acceptedIp: '',
+    acceptedDevice: '',
     ...p,
   });
 

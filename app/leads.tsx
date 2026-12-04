@@ -13,7 +13,8 @@ import { openLeads } from '@/lib/calc';
 import { addDays, fmtShort, todayYMD } from '@/lib/dates';
 import { parseAmount, rs } from '@/lib/money';
 import { isExpired, latestQuote, quoteTotal } from '@/lib/quotes';
-import { QuoteSheet, shareQuote } from '@/components/QuoteSheet';
+import { canSendTermsLink, QuoteSheet, sendQuoteTerms, shareQuote } from '@/components/QuoteSheet';
+import { acceptanceProof, latestQuoteContract } from '@/lib/contract';
 import { peak, suggestedPrice } from '@/lib/peak';
 import { type Lead, LEAD_SOURCES, LEAD_STAGES, type Quote } from '@/lib/types';
 import { normalizeIndianMobile } from '@/lib/whatsapp';
@@ -145,10 +146,25 @@ function LeadCard({ l, onEdit }: { l: Lead; onEdit: () => void }) {
               }
             />
           </View>
+          {(() => {
+            const k = latestQuoteContract(data.contracts, q.id);
+            return k?.acceptedAt ? (
+              <Txt size={13} color={c.green}>
+                ✔ {acceptanceProof(k)}
+              </Txt>
+            ) : k ? (
+              <Txt size={13} muted>
+                Terms link sent, not accepted yet.
+              </Txt>
+            ) : null;
+          })()}
           {q.status !== 'accepted' ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               <Btn small label="Edit" onPress={() => setQuoteOpen({ quote: q })} />
               <Btn small kind="whatsapp" label="Share PDF" onPress={() => void shareQuote(l, q)} />
+              {canSendTermsLink() ? (
+                <Btn small kind="whatsapp" label="Terms link" onPress={() => void sendQuoteTerms(l, q)} />
+              ) : null}
               <Btn small kind="primary" label="✓ Quote accepted" onPress={() => accept(q)} />
             </View>
           ) : null}

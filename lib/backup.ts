@@ -2,7 +2,7 @@
  * Backup file format + restore parsing.
  *
  * Restore accepts two formats:
- *  1. Our own file: { app: 'shaadidesk', version: 1, exportedAt, data }  ('shaadidesk' is the file id, kept after the rename to Bayana so old backups still restore)
+ *  1. Our own file: { app: 'shaadidesk', version: 2, exportedAt, data }  ('shaadidesk' is the file id, kept after the rename to Bayana so old backups still restore)
  *  2. The old web prototype's "Backup copy karo" JSON (bookings with nested events/ms, crew.paid, ...)
  *
  * Everything coming in is treated as untrusted: each field is coerced to the right type, records
@@ -10,6 +10,8 @@
  * so a damaged file can never put the app into a crashing state.
  */
 import { isValidYMD } from './dates';
+import { parseStageDues } from './delivery';
+import { parseManualMode } from './payouts';
 import { isStateCode, isValidGstin, isValidSac } from './gst';
 import { parseEvents, parseItems, parseSplit, parseStatus } from './quotes';
 import type { MuhuratOverride } from './muhurat';
@@ -45,7 +47,10 @@ import {
 } from './types';
 import { BRAND } from '@/src/config/brand';
 
-export const BACKUP_VERSION = 1;
+/** 2 = phase 9b: 7 delivery stages (version 1 files have the old 6 and are remapped). */
+export const BACKUP_VERSION = 2;
+/** Old delivery stage (6 stages) -> new (7 stages); same as the DB migration. */
+const OLD_STAGE_TO_NEW = [0, 3, 2, 4, 5, 6] as const;
 
 export interface BackupFile {
   app: 'shaadidesk';
@@ -124,6 +129,7 @@ function clean(d: Data): Data {
   const eventIds = new Set(d.events.filter((e) => bookingIds.has(e.bookingId) && isValidYMD(e.date)).map((e) => e.id));
   const pkg = (id: string | null) => (id && pkgIds.has(id) ? id : null);
   const leadIds = new Set(d.leads.filter((l) => isValidYMD(l.date)).map((l) => l.id));
+  const quoteIds = new Set((d.quotes ?? []).filter((q) => leadIds.has(q.leadId)).map((q) => q.id));
   const seen = new Set<string>();
   const uniq = <T extends { id: string }>(x: T) => (x.id && !seen.has(x.id) ? (seen.add(x.id), true) : false);
   return {
@@ -133,11 +139,20 @@ function clean(d: Data): Data {
     crew: d.crew.filter(uniq),
     events: d.events
       .filter((e) => bookingIds.has(e.bookingId) && isValidYMD(e.date) && uniq(e))
-      .map((e) => ({ ...e, crew: [...new Set(e.crew.filter((c) => crewIds.has(c)))] })),
+      .map((e) => {
+        const crew = [...new Set(e.crew.filter((c) => crewIds.has(c)))];
+        const rates = Object.fromEntries(Object.entries(e.rates ?? {}).filter(([c]) => crew.includes(c)));
+        const { rates: _old, ...rest } = e;
+        return Object.keys(rates).length ? { ...rest, crew, rates } : { ...rest, crew };
+      }),
     milestones: d.milestones.filter((m) => bookingIds.has(m.bookingId) && isValidYMD(m.due) && uniq(m)),
     payouts: d.payouts
       .filter((p) => crewIds.has(p.crewId) && isValidYMD(p.date) && p.amount > 0 && uniq(p))
-      .map((p) => ({ ...p, bookingId: p.bookingId && bookingIds.has(p.bookingId) ? p.bookingId : null })),
+      .map((p) => ({
+        ...p,
+        bookingId: p.bookingId && bookingIds.has(p.bookingId) ? p.bookingId : null,
+        eventId: p.eventId && eventIds.has(p.eventId) ? p.eventId : null,
+      })),
     leads: d.leads
       .filter((l) => isValidYMD(l.date) && uniq(l))
       .map((l) => ({
@@ -148,7 +163,11 @@ function clean(d: Data): Data {
     labOrders: d.labOrders
       .filter((x) => bookingIds.has(x.bookingId) && isValidYMD(x.sent) && uniq(x))
       .map((x) => ({ ...x, expected: isValidYMD(x.expected) ? x.expected : '', received: isValidYMD(x.received) ? x.received : '' })),
-    contracts: d.contracts.filter((x) => bookingIds.has(x.bookingId) && x.terms.trim() !== '' && uniq(x)),
+    contracts: d.contracts
+      .filter(
+        (x) => ((x.bookingId && bookingIds.has(x.bookingId)) || (x.quoteId && quoteIds.has(x.quoteId))) && x.terms.trim() !== '' && uniq(x),
+      )
+      .map((x) => ({ ...x, bookingId: x.bookingId && bookingIds.has(x.bookingId) ? x.bookingId : null })),
     quotes: (d.quotes ?? [])
       .filter((q) => leadIds.has(q.leadId) && isValidYMD(q.created) && isValidYMD(q.validUntil) && uniq(q))
       .map((q) => ({ ...q, bookingId: q.bookingId && bookingIds.has(q.bookingId) ? q.bookingId : null })),
@@ -162,13 +181,14 @@ function clean(d: Data): Data {
         d.shotDone.filter((x) => eventIds.has(x.eventId) && x.item.trim()).map((x) => [x.eventId + '\u0000' + x.item, x]),
       ).values(),
     ],
-    expenses: d.expenses.filter((x) => bookingIds.has(x.bookingId) && isValidYMD(x.date) && x.amount > 0 && uniq(x)),
+    // A booking expense whose booking is gone is dropped; general expenses (no booking) are kept.
+    expenses: d.expenses.filter((x) => (x.bookingId === null || bookingIds.has(x.bookingId)) && isValidYMD(x.date) && x.amount > 0 && uniq(x)),
     muhurat: [...new Set(d.muhurat.filter(isValidYMD))].sort(),
     muhuratOverrides: [...new Map(d.muhuratOverrides.filter((o) => isValidYMD(o.date)).map((o) => [o.date, o])).values()],
   };
 }
 
-function bookingFrom(o: Obj, today: YMD, legacy: boolean): Booking {
+function bookingFrom(o: Obj, today: YMD, legacy: boolean, oldStages: boolean): Booking {
   return {
     id: str(o.id),
     client: str(o.client).trim() || 'No name',
@@ -178,7 +198,7 @@ function bookingFrom(o: Obj, today: YMD, legacy: boolean): Booking {
     total: int(o.total),
     created: isValidYMD(o.created) ? o.created : today,
     notes: str(o.notes),
-    stage: clamp(int(o.stage), 0, 5),
+    stage: oldStages ? OLD_STAGE_TO_NEW[clamp(int(o.stage), 0, 5)]! : clamp(int(o.stage), 0, 6),
     lock: o.lock == null ? true : bool(o.lock),
     gst: bool(o.gst),
     gstRate: o.gstRate == null ? 18 : clamp(int(o.gstRate), 0, 28),
@@ -191,16 +211,19 @@ function bookingFrom(o: Obj, today: YMD, legacy: boolean): Booking {
     clientState: isStateCode(str(o.clientState)) ? str(o.clientState) : '',
     clientAddress: str(o.clientAddress),
     inclusions: str(o.inclusions),
+    stageDues: parseStageDues(o.stageDues),
+    deliveryLinks: str(o.deliveryLinks).slice(0, 2000),
   };
 }
 
 function fromOwn(o: Obj, today: YMD): Data {
+  const oldStages = int(o.version) < 2;
   const d = isObj(o.data) ? o.data : {};
   return {
     settings: settingsFrom(d.settings, false),
     bookings: arr(d.bookings)
       .filter(isObj)
-      .map((b) => bookingFrom(b, today, false)),
+      .map((b) => bookingFrom(b, today, false, oldStages)),
     events: arr(d.events)
       .filter(isObj)
       .map(
@@ -213,6 +236,7 @@ function fromOwn(o: Obj, today: YMD): Data {
           venue: str(e.venue),
           crew: arr(e.crew).map((x) => str(x)),
           done: bool(e.done),
+          ...(isObj(e.rates) ? { rates: Object.fromEntries(Object.entries(e.rates).map(([k, v]) => [k, int(v)])) } : {}),
         }),
       ),
     milestones: arr(d.milestones)
@@ -258,6 +282,8 @@ function fromOwn(o: Obj, today: YMD): Data {
           bookingId: p.bookingId == null ? null : str(p.bookingId),
           amount: int(p.amount),
           date: str(p.date),
+          eventId: p.eventId == null || p.eventId === '' ? null : str(p.eventId),
+          mode: parseManualMode(p.mode),
         }),
       ),
     leads: arr(d.leads)
@@ -296,7 +322,7 @@ function fromOwn(o: Obj, today: YMD): Data {
       .map(
         (x): Expense => ({
           id: str(x.id),
-          bookingId: str(x.bookingId),
+          bookingId: x.bookingId == null || x.bookingId === '' ? null : str(x.bookingId),
           category: ((EXPENSE_CATEGORIES as readonly string[]).includes(str(x.category)) ? str(x.category) : 'Other') as ExpenseCategory,
           amount: int(x.amount),
           date: str(x.date),
@@ -322,11 +348,14 @@ function fromOwn(o: Obj, today: YMD): Data {
       .map(
         (x): Contract => ({
           id: str(x.id),
-          bookingId: str(x.bookingId),
+          bookingId: x.bookingId == null || x.bookingId === '' ? null : str(x.bookingId),
+          quoteId: x.quoteId == null || x.quoteId === '' ? null : str(x.quoteId),
           terms: str(x.terms),
           created: str(x.created),
           acceptedAt: str(x.acceptedAt),
           acceptedName: str(x.acceptedName),
+          acceptedIp: str(x.acceptedIp).slice(0, 100),
+          acceptedDevice: str(x.acceptedDevice).slice(0, 300),
         }),
       ),
     shotTemplates: arr(d.shotTemplates)
@@ -360,7 +389,7 @@ function fromPrototype(o: Obj, today: YMD, newId: IdGen): Data {
   const events: WeddingEvent[] = [];
   const milestones: Milestone[] = [];
   for (const b of arr(o.bookings).filter(isObj)) {
-    const bk = bookingFrom(b, today, true);
+    const bk = bookingFrom(b, today, true, true);
     if (!bk.id) bk.id = newId();
     bookings.push(bk);
     for (const e of arr(b.events).filter(isObj)) {
@@ -396,7 +425,7 @@ function fromPrototype(o: Obj, today: YMD, newId: IdGen): Data {
     const id = str(c.id) || newId();
     crew.push({ id, name: str(c.name) || 'Crew', role: str(c.role), rate: int(c.rate), phone: str(c.phone) });
     // The prototype only stored a running total of what was paid; keep it as one payout dated today.
-    if (int(c.paid) > 0) payouts.push({ id: newId(), crewId: id, bookingId: null, amount: int(c.paid), date: today });
+    if (int(c.paid) > 0) payouts.push({ id: newId(), crewId: id, bookingId: null, amount: int(c.paid), date: today, eventId: null, mode: '' });
   }
   const leads: Lead[] = arr(o.leads)
     .filter(isObj)

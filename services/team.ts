@@ -2,6 +2,7 @@
  * Team calls. The server checks every one (owner-only functions, RLS); the app only hides buttons.
  * Errors come back as short English text; server messages are mapped, never shown raw.
  */
+import { type EarningRow, parseEarnings } from '@/lib/payouts';
 import { friendlyAuthError, normEmail, type Role } from '@/lib/auth';
 import {
   type Activity,
@@ -86,5 +87,9 @@ export async function activityLog(sid: string, limit = 100): Promise<Activity[]>
 export const crewAssignments = (): Promise<Assignment[]> => rpc('crew_assignments', undefined, parseAssignments);
 export const markEventDone = (sid: string, eid: string, done: boolean) => rpc('mark_event_done', { sid, eid, is_done: done }, () => undefined);
 export const editorDeliveries = (): Promise<Delivery[]> => rpc('editor_deliveries', undefined, parseDeliveries);
+/** Phase 9b: the signed-in crew member's own earnings (no client money, no other crew). */
+export const myEarnings = (): Promise<EarningRow[]> => rpc('my_earnings', undefined, parseEarnings);
+export const setDeliveryLinks = (sid: string, bid: string, links: string) =>
+  rpc('set_delivery_links', { sid, bid, links }, () => undefined);
 export const setDeliveryStage = (sid: string, bid: string, stage: number) =>
   rpc('set_delivery_stage', { sid, bid, new_stage: stage }, () => undefined);

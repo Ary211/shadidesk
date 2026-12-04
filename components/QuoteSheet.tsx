@@ -27,6 +27,13 @@ import * as A from '@/store/actions';
 import { useMuhurat } from '@/store/useMuhurat';
 import { useStore } from '@/store/useStore';
 import { sharePdf } from '@/utils/pdf';
+import { acceptanceProof, acceptLink, latestQuoteContract, newContract, quoteTermsText } from '@/lib/contract';
+import { fmtDoc } from '@/lib/dates';
+import { firstName } from '@/lib/whatsapp';
+import { cloudKeys, CONTRACT_PAGE_URL } from '@/services/cloud';
+import { useAuth } from '@/store/useAuth';
+import { useSync } from '@/store/useSync';
+import { openWhatsApp } from '@/utils/share';
 import { showDialog } from './Dialog';
 import { ChipSelect, DateField, Field } from './form';
 import { Sheet, SheetActions } from './Sheet';
@@ -54,6 +61,40 @@ export async function shareQuote(l: Lead, q: Quote): Promise<void> {
       buttons: [{ label: 'OK', kind: 'primary' }],
     });
   }
+}
+
+/** Can this studio send online accept links? (cloud login + the accept page address set) */
+export const canSendTermsLink = () => {
+  const a = useAuth.getState();
+  return a.status === 'signedIn' && !!a.studio && !!CONTRACT_PAGE_URL;
+};
+
+/**
+ * "Terms link": the client opens it, reads the quote's total, payment terms and terms, types their name and
+ * taps "I accept". The server stores name, time, IP and device. Same link until the terms change.
+ */
+export async function sendQuoteTerms(l: Lead, q: Quote): Promise<void> {
+  const d = useStore.getState().data;
+  const terms = quoteTermsText(d.settings.studio, l.name, rs(quoteTotal(q)), splitTerms(q.split), q.terms, fmtDoc(q.validUntil));
+  const old = latestQuoteContract(d.contracts, q.id);
+  let k = old && (old.acceptedAt || old.terms === terms) ? old : null;
+  if (!k) {
+    k = newContract(newId(), terms, { bookingId: q.bookingId, quoteId: q.id }, new Date().toISOString());
+    if (!(await A.saveContract(k))) return;
+  }
+  if (k.acceptedAt) {
+    showDialog({ title: 'Already accepted', message: acceptanceProof(k), buttons: [{ label: 'OK', kind: 'primary' }] });
+    return;
+  }
+  const { url, key } = cloudKeys();
+  await useSync
+    .getState()
+    .syncNow()
+    .catch(() => undefined); // the page reads it from the cloud: upload now
+  await openWhatsApp(
+    l.phone,
+    `Namaste ${firstName(l.name)} ji, ${d.settings.studio} ka quotation aur terms. Padh ke apna naam likh ke "I accept" dabaiye:\n${acceptLink(CONTRACT_PAGE_URL, url, key, k.id)}`,
+  );
 }
 
 export function QuoteSheet({ lead, quote, onClose }: { lead: Lead | null; quote: Quote | null; onClose: () => void }) {

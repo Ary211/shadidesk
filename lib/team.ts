@@ -4,7 +4,8 @@
  * because the server functions don't return any.
  */
 import type { Role } from './auth';
-import { type EventType, normalizeEventType, type YMD } from './types';
+import { parseStageDues } from './delivery';
+import { type EventType, normalizeEventType, STAGE_DELIVERED, type YMD } from './types';
 
 type Raw = Record<string, unknown>;
 const s = (v: unknown) => (v == null ? '' : String(v));
@@ -73,6 +74,9 @@ export interface Delivery {
   /** "Haldi 2026-12-09, Wedding 2026-12-10" */
   events: string;
   lastEvent: YMD;
+  /** Phase 9b: due date per stage + delivery links. */
+  stageDues: Record<string, YMD>;
+  deliveryLinks: string;
 }
 
 export function parseDeliveries(v: unknown): Delivery[] {
@@ -84,10 +88,12 @@ export function parseDeliveries(v: unknown): Delivery[] {
       client: s(r.client),
       phone: s(r.client_phone),
       city: s(r.city),
-      stage: Math.max(0, Math.min(5, Number(r.stage) || 0)),
+      stage: Math.max(0, Math.min(STAGE_DELIVERED, Number(r.stage) || 0)),
       galleryLink: s(r.gallery_link),
       events: s(r.events),
       lastEvent: s(r.last_event),
+      stageDues: parseStageDues(r.stage_dues),
+      deliveryLinks: s(r.delivery_links),
     }))
     .filter((d) => d.bookingId)
     .sort((a, b) => a.stage - b.stage || a.lastEvent.localeCompare(b.lastEvent));

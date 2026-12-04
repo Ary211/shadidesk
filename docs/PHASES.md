@@ -16,8 +16,10 @@ phases are committed one after another and decisions are written here instead of
 | 6 | Muhurat: central dates + admin screen, regions, studio overrides, demand day, city demand | 6 | ✅ done |
 | 7 | Payments: payments table (partial payments), UPI link, Razorpay links + webhook Edge Functions | 7 | ✅ done |
 | 8 | Booking pass (studio-to-studio referrals) | 8 | ✅ done |
-| 9 | UI clean-up: 4 tabs + More, theme in src/theme, empty states, forms | 9 | |
-| 10 | Splash animation, skeletons, transitions, haptics, reduce-motion | 10 | |
+| 9 | UI clean-up: 4 tabs + More, theme in src/theme, empty states, forms | 9 | ✅ done |
+| 10 | Splash animation, skeletons, transitions, haptics, reduce-motion | 10 | ✅ done |
+| 9a | Parity: GST invoice, packages, quotation | 11 a–c | ✅ done |
+| 9b | Parity: crew payouts, delivery tracking, reminders, expenses report, terms acceptance | 11 d–h | ✅ done |
 
 The order puts the server (2) before login (3) because login needs the studios/members tables,
 and sync (4) before team (5) because team members only see data once it syncs.
@@ -277,9 +279,78 @@ quote PDF and WhatsApp quote text.
 - Local DB v9; server migration `20261204000005_invoice_quotes.sql`; tests: `supabase/tests/invoice_quotes_test.sql`
   (21 checks), `lib/__tests__/quotes.test.ts`.
 
+### Phase 9b: parity — payouts, delivery, reminders, expenses, terms
+
+**d) Crew / freelancer payouts per event.**
+- Agreed rate per crew member per event: `event_crew.rate` (empty = their normal rate per event, so nothing old
+  changes). Payouts carry `event_id` (optional) and `mode` (Cash/UPI/Card/Netbanking/Cheque/Bank).
+- Earned = agreed rates of events whose date has come; balance = earned − everything paid. A payout not tied to an
+  event (old ones, "advance to Rohit") still counts against the balance. Paying for an event also books it as a cost
+  of that event's booking (profit stays right).
+- Crew screen: **"Kisko kitna dena hai"** card (everyone with a balance, biggest first, total) → tap a person →
+  per-event list (rate / paid / due, "Rate" to change the agreed rate, "Pay"), payout history with mode, delete.
+- Crew/editor phones: **"Meri kamaai"** card from the new server function `my_earnings()` — only their own events,
+  agreed rate and what was paid; no booking totals, no client payments, no other crew, no client phone (tested by
+  checking the function's result columns). Crew still cannot read `crew_payouts`, `event_crew` or `expenses` tables.
+
+**e) Delivery tracking — 7 stages.** Shoot done → Data backup → Photo selection → Editing → Album design →
+Album print → Delivered.
+- Old bookings had 6 stages. Decision: **same label keeps the same meaning** (old Editing → Editing, old
+  "Client selection" → Photo selection, Album design/print/Delivered move up by one). Done by the phone's DB
+  migration (v10) and the server migration the same way, **without** bumping `updated_at` (every copy remaps
+  itself, so nothing needs to sync and no edit is logged). Old backup files (version 1) are remapped on restore;
+  new backups are version 2.
+- SQLite cannot change a CHECK constraint, so v10 rebuilds `bookings` (and `expenses`, `contracts` for nullable
+  booking ids) with SQLite's official 12-step method: foreign keys off, copy every row, swap tables, indexes back,
+  foreign keys on. Tested: rows, invoice numbers and `updated_at` unchanged, `PRAGMA foreign_key_check` clean.
+- Due date per stage: default N days after the last event (0, 2, 10, 25, 40, 50, 60 — editable per booking in
+  "Edit due dates"; only changed dates are stored in `stage_dues`, so moving an event moves the rest).
+- "Late" = the stage being worked on is past due, shoot over, not delivered. Home shows a **Delivery late** card
+  with a count badge; the booking shows "Next: … by …" or a red "Late" banner; editors see it on their home.
+- Delivery links (Google Drive / WeTransfer), one per line, https only, max 10 — links only, no hosting.
+  "Send links on WhatsApp" for the owner; editors save links through `set_delivery_links()` (only their bookings).
+- **Security fix found by the new tests:** the phase-2 `set_delivery_stage` check let *any* editor move a booking
+  that had **no editor assigned** (SQL `NULL` is not "false"). Fixed with `coalesce(…, false)` in both functions.
+
+**f) Reminders (local notifications, `expo-notifications`).**
+- Decision: **local** notifications scheduled on the phone, not server push, for 9b. They work offline, need no
+  Firebase/FCM setup and send no personal data anywhere. Server push (to Owner/Manager when the server does
+  something) comes with 10b Autopilot, which needs it anyway.
+- Owner/manager phones (and phones without login): payment due → 9:30 am on the due date; already overdue → once,
+  next 9:30 am (up to 60 days late); delivery stage late → 10 am the day after it was due. Tapping opens WhatsApp
+  with the reminder text ready (`wa.me` link) or the booking.
+- Crew/editor phones: 7 pm the evening before each of *their* shoots ("Kal shoot: Wedding · 18:00"), tap to
+  message the client; editors also get late-stage reminders for their bookings.
+- At most 40 scheduled; rescheduled only when the plan changes; nothing for sample data. Settings → Reminders
+  toggle (this phone only). Taps open only `https://wa.me/…` links or the app's own screens.
+- New native module → needs a new APK build (EAS). No `app.json` change was needed.
+
+**g) Expenses + report.**
+- General expenses (no booking): rent, software, ads — Reports → "+ Studio expense". Counted in that month's
+  costs and profit, never in a booking's profit. `expenses.booking_id` is now nullable (server + phone).
+- Report is **Owner only** (spec): hidden from More for others and the screen itself refuses. Managers can still
+  see each booking's money (they need it to collect payments) — the owner-only part is the studio totals/profit.
+  Month view: income received, pending (unpaid part of payments due that month), booking expenses, studio
+  expenses, crew payouts, profit, new bookings; plus top lead sources.
+
+**h) Terms acceptance.**
+- Quotes now get an accept link too ("Terms link" on the lead card): total, payment terms, the quote's terms.
+  Bookings keep their "Send accept link" (Agreement card). Same page `docs/accept.html`.
+- On "I accept" the **server** stores name, time, **IP and device** — read from the request headers inside
+  `accept_contract()`, never from the page, so they can't be faked. A trigger keeps acceptance permanent: a phone
+  syncing an old copy can't clear or change it, and phones can't write IP/device at all. Shown as
+  "Accepted by Ananya Mehra on 4 Dec 2026, 6:10 pm IST · IP 49.36.1.2 · Android phone · Chrome" in the app and on
+  the agreement PDF. When the quote is accepted, its terms record is linked to the new booking.
+- The page now tells the client that name, time, IP and device type are saved (honest notice).
+
+**Files / tests.** Local DB v10; server migration `20261204000006_payouts_delivery_terms.sql`; tests:
+`supabase/tests/payouts_delivery_test.sql` (42 checks), `lib/__tests__/phase9b.test.ts` (15), DB migration tests in
+`db/__tests__/repo.test.ts`. **Run the server migration before installing the new APK** on team phones (an old
+APK talking to the migrated server would show the old 6 stage names for a short while — harmless, labels only).
+
 ### Plan ahead: 9b and the USP phases 10a–10e (spec section 12)
 
-Not built yet. Order and why:
+9b is done (above). Order and why:
 
 1. **9b first** (payouts per event, delivery stages with due dates + editor, reminders/notifications, expenses
    report, terms acceptance). Section 12 builds on it: 10a creates a payout entry "using Phase 9 payouts",

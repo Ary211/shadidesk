@@ -284,7 +284,61 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX quotes_lead ON quotes (lead_id);
   `,
+  // v10: crew payouts per event (agreed rate, mode), 7 delivery stages with due dates + links, general expenses,
+  // terms links on quotes with acceptance proof. The table rebuilds (stage check, nullable booking ids) run first,
+  // in REBUILDS[9]; this part only adds columns.
+  `
+  ALTER TABLE event_crew ADD COLUMN rate INTEGER;
+  ALTER TABLE crew_payouts ADD COLUMN event_id TEXT;
+  ALTER TABLE crew_payouts ADD COLUMN mode TEXT NOT NULL DEFAULT '';
+  ALTER TABLE bookings ADD COLUMN stage_dues TEXT NOT NULL DEFAULT '{}';
+  ALTER TABLE bookings ADD COLUMN delivery_links TEXT NOT NULL DEFAULT '';
+  ALTER TABLE contracts ADD COLUMN quote_id TEXT;
+  ALTER TABLE contracts ADD COLUMN accepted_ip TEXT NOT NULL DEFAULT '';
+  ALTER TABLE contracts ADD COLUMN accepted_device TEXT NOT NULL DEFAULT '';
+  `,
 ];
+
+/**
+ * Rebuild a table with a changed definition (SQLite can't alter a CHECK or NOT NULL), keeping every row:
+ * the official "make other kinds of table schema changes" steps. Runs with foreign keys OFF (see migrate).
+ * `edit` changes the stored CREATE TABLE text; columns and their order stay the same.
+ */
+async function rebuild(db: SQLiteDatabase, table: string, edit: (sql: string) => string, after = ''): Promise<void> {
+  const row = await db.getFirstAsync<{ sql: string }>("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", table);
+  if (!row) return;
+  const created = edit(row.sql).replace(new RegExp(`^CREATE TABLE "?${table}"?`), `CREATE TABLE ${table}_new`);
+  if (!created.startsWith(`CREATE TABLE ${table}_new`)) throw new Error(`rebuild ${table}: unexpected schema`);
+  const idx = await db.getAllAsync<{ sql: string }>(
+    "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL",
+    table,
+  );
+  await db.execAsync(`${created};
+    INSERT INTO ${table}_new SELECT * FROM ${table};
+    ${after}
+    DROP TABLE ${table};
+    ALTER TABLE ${table}_new RENAME TO ${table};`);
+  for (const i of idx) await db.execAsync(i.sql);
+}
+
+/** Old delivery stage (6 stages) -> new (7 stages): the same label keeps the same meaning. */
+export const OLD_STAGE_TO_NEW = [0, 3, 2, 4, 5, 6] as const;
+
+/** Steps run before MIGRATIONS[i], inside its transaction, with foreign keys off. */
+export const REBUILDS: Record<number, (db: SQLiteDatabase) => Promise<void>> = {
+  9: async (db) => {
+    // 7 delivery stages. updated_at is not bumped: every phone and the server remap their own copy the same way.
+    await rebuild(
+      db,
+      'bookings',
+      (sql) => sql.replace('CHECK (stage BETWEEN 0 AND 5)', 'CHECK (stage BETWEEN 0 AND 6)'),
+      `UPDATE bookings_new SET stage = CASE stage ${OLD_STAGE_TO_NEW.map((n, o) => `WHEN ${o} THEN ${n}`).join(' ')} ELSE stage END;`,
+    );
+    // General expenses (no booking) and terms links on a quote (no booking yet).
+    await rebuild(db, 'expenses', (sql) => sql.replace('booking_id TEXT NOT NULL REFERENCES', 'booking_id TEXT REFERENCES'));
+    await rebuild(db, 'contracts', (sql) => sql.replace('booking_id TEXT NOT NULL REFERENCES', 'booking_id TEXT REFERENCES'));
+  },
+};
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
@@ -293,10 +347,18 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
   while (version < MIGRATIONS.length) {
     const sql = MIGRATIONS[version]!;
     const next = version + 1;
-    await db.withTransactionAsync(async () => {
-      await db.execAsync(sql);
-      await db.execAsync(`PRAGMA user_version = ${next}`);
-    });
+    const pre = REBUILDS[version];
+    // Foreign keys can only be switched off outside a transaction; checked again right after.
+    if (pre) await db.execAsync('PRAGMA foreign_keys = OFF;');
+    try {
+      await db.withTransactionAsync(async () => {
+        if (pre) await pre(db);
+        await db.execAsync(sql);
+        await db.execAsync(`PRAGMA user_version = ${next}`);
+      });
+    } finally {
+      if (pre) await db.execAsync('PRAGMA foreign_keys = ON;');
+    }
     version = next;
   }
 }

@@ -83,7 +83,7 @@ describe('phase 7 mutations', () => {
     await M7.deleteBooking(db, b6);
     d = (await loadAll(db))!;
     expect(d.labOrders).toEqual([]);
-    await M7.deleteBooking(db, sample.contracts[0]!.bookingId);
+    await M7.deleteBooking(db, sample.contracts[0]!.bookingId!);
     expect((await loadAll(db))!.contracts).toEqual([]);
   });
 

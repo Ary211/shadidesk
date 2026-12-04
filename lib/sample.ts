@@ -290,7 +290,7 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
       createdDay: -120,
       notes: 'Album back from lab, delivery pending.',
       galleryLink: 'https://www.samaro.app/g/bansal-wedding',
-      stage: 4,
+      stage: 5,
       lock: true,
       gst: true,
     },
@@ -307,7 +307,7 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
 
   // Prototype stored crew "paid" as one number; here it's a payout record (linked to the Gill booking).
   const payouts: CrewPayout[] = crewDef.flatMap(([, , , , paid], i) =>
-    paid > 0 ? [{ id: newId(), crewId: crew[i]!.id, bookingId: b2, amount: paid, date: d(-10) }] : [],
+    paid > 0 ? [{ id: newId(), crewId: crew[i]!.id, bookingId: b2, amount: paid, date: d(-10), eventId: null, mode: 'UPI' as const }] : [],
   );
 
   const expDef: [string, ExpenseCategory, number, number, string][] = [
@@ -409,6 +409,9 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
         created: d(-59) + 'T10:00:00.000Z',
         acceptedAt: d(-58) + 'T15:30:00.000Z',
         acceptedName: 'Ananya Mehra',
+        quoteId: null,
+        acceptedIp: '',
+        acceptedDevice: '',
       },
     ],
     shotTemplates: [],

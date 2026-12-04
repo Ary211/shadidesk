@@ -1,7 +1,12 @@
 /** Reports: money in, money out, outstanding, lead conversion. All numbers come from lib/reports.ts (tested). */
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Card, Kpi, Note, Screen, Title, Txt } from '@/components/ui';
+import { confirm } from '@/components/Dialog';
+import { GeneralExpenseSheet } from '@/components/Phase9b';
+import { Btn, Card, Kpi, Note, Screen, Title, Txt } from '@/components/ui';
+import { fmtShort } from '@/lib/dates';
+import * as A from '@/store/actions';
+import { useRole } from '@/store/useAuth';
 import { useTheme } from '@/hooks/useTheme';
 import { useToday } from '@/hooks/useToday';
 import { rs } from '@/lib/money';
@@ -86,8 +91,22 @@ function Bars({ rows, value, sel, onSel }: { rows: MonthRow[]; value: (r: MonthR
   );
 }
 
+/** Owner only (spec 11g). Managers already see each booking's money, but not the studio's totals and profit. */
 export default function Reports() {
+  const role = useRole();
+  if (role !== 'owner')
+    return (
+      <Screen>
+        <Title size={26}>Business report</Title>
+        <Txt muted>Only the studio owner can see the business report.</Txt>
+      </Screen>
+    );
+  return <OwnerReports />;
+}
+
+function OwnerReports() {
   const { c } = useTheme();
+  const [addExp, setAddExp] = useState(false);
   const data = useStore((s) => s.data);
   const today = useToday();
   const v = useMemo(() => {
@@ -114,6 +133,8 @@ export default function Reports() {
           <Kpi label="Collected" value={rs(s.collected)} color={c.green} accent={c.green} />
           <Kpi label="Avg booking" value={rs(s.avgBooking)} accent={c.gold} />
           <Kpi label="Lead → booking" value={`${s.conversion}%`} accent={c.gold} />
+          <Kpi label={`Pending ${monthLabel(r.month)}`} value={rs(r.pending)} accent={c.red} />
+          <Kpi label={`Bookings ${monthLabel(r.month)}`} value={r.newBookings} accent={c.gold} />
         </View>
         <Note>
           {s.bookings} bookings · total {rs(s.totalBooked)} · of {s.leads} leads, {s.won} won, {s.lost} lost
@@ -137,7 +158,8 @@ export default function Reports() {
         {(
           [
             ['Collected (payments)', r.collected],
-            ['Expenses', -r.expenses || 0],
+            ['Expenses (bookings)', -(r.expenses - r.general) || 0],
+            ['Studio expenses', -r.general || 0],
             ['Crew payouts', -r.payouts || 0],
           ] as const
         ).map(([k, n]) => (
@@ -152,11 +174,39 @@ export default function Reports() {
             {r.profit < 0 ? '− ' + rs(-r.profit) : rs(r.profit)}
           </Txt>
         </View>
-        <Note>{r.newBookings} new bookings this month.</Note>
+        <Note>
+          {r.newBookings} new bookings this month · {rs(r.pending)} still pending of the payments due this month.
+        </Note>
       </Card>
 
       <Card>
-        <Title size={20}>Where leads came from</Title>
+        <Title size={20}>Studio expenses</Title>
+        <Note>Rent, software, ads... not tied to one booking. Shown for {monthLabel(r.month)}.</Note>
+        {data.expenses
+          .filter((x) => x.bookingId === null && x.date.slice(0, 7) === r.month)
+          .sort((a, b) => b.date.localeCompare(a.date))
+          .map((x) => (
+            <View key={x.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <Txt style={{ flex: 1 }}>
+                {fmtShort(x.date)} · {x.category}
+                {x.note ? ` · ${x.note}` : ''}
+              </Txt>
+              <Txt w="semibold">{rs(x.amount)}</Txt>
+              <Btn
+                small
+                kind="ghost"
+                label="✕"
+                accessibilityLabel={`Delete expense ${rs(x.amount)}`}
+                onPress={() => confirm(`Delete ${x.category} ${rs(x.amount)}?`, () => A.deleteExpense(x.id))}
+              />
+            </View>
+          ))}
+        <Btn label="+ Studio expense" onPress={() => setAddExp(true)} />
+        <GeneralExpenseSheet visible={addExp} onClose={() => setAddExp(false)} />
+      </Card>
+
+      <Card>
+        <Title size={20}>Top lead sources</Title>
         {s.sources.length === 0 ? <Txt muted>No leads yet.</Txt> : null}
         {s.sources.map((x) => (
           <View key={x.source} style={{ gap: 4 }}>

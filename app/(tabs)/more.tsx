@@ -6,7 +6,7 @@ import { Chip, Screen, Txt } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
 import { useToday } from '@/hooks/useToday';
 import { clashes, newLeadsCount } from '@/lib/calc';
-import { useAuth } from '@/store/useAuth';
+import { useAuth, useRole } from '@/store/useAuth';
 import { useMuhurat } from '@/store/useMuhurat';
 import { useStore } from '@/store/useStore';
 import { TOUCH } from '@/src/theme';
@@ -27,6 +27,7 @@ export default function More() {
   const today = useToday();
   const cloud = useAuth((s) => s.status === 'signedIn' && !!s.studio);
   const admin = useMuhurat((s) => s.isAdmin);
+  const owner = useRole() === 'owner';
   const leads = newLeadsCount(data.leads);
   const clash = clashes(data, today).length;
 
@@ -35,7 +36,7 @@ export default function More() {
     { href: '/crew', title: 'Crew', sub: 'Your photographers and their payouts', icon: 'people-outline', badge: clash ? 'Clash!' : undefined },
     { href: '/team', title: 'Team', sub: 'Logins and roles', icon: 'person-add-outline', show: cloud },
     { href: '/passes', title: 'Booking pass', sub: 'Pass a client, earn a referral fee', icon: 'swap-horizontal-outline', show: cloud },
-    { href: '/reports', title: 'Reports', sub: 'Money in, money out, best months', icon: 'bar-chart-outline' },
+    { href: '/reports', title: 'Reports', sub: 'Money in, money out, best months', icon: 'bar-chart-outline', show: owner },
     { href: '/activity', title: 'Activity log', sub: 'Who did what', icon: 'time-outline', show: cloud },
     { href: '/studio', title: 'Settings', sub: 'Studio, payments, muhurat, backup', icon: 'settings-outline' },
     { href: '/admin-muhurat', title: 'Admin', sub: 'Central muhurat dates', icon: 'shield-checkmark-outline', show: admin },

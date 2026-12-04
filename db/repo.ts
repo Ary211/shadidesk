@@ -20,6 +20,8 @@ import {
 } from '@/lib/types';
 import { effectiveMuhurat, type MuhuratOverride } from '@/lib/muhurat';
 import { parseEvents, parseItems, parseSplit, parseStatus } from '@/lib/quotes';
+import { parseStageDues } from '@/lib/delivery';
+import { parseManualMode } from '@/lib/payouts';
 import { DATA_TABLES, save, upsertRow } from './tables';
 
 /** Timestamp for updated_at/deleted_at. (A timestamp, not a calendar date, so ISO/UTC is right here.) */
@@ -61,7 +63,7 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
     db.getAllAsync<Row>(live('bookings')),
     db.getAllAsync<Row>(live('events')),
     db.getAllAsync<Row>(
-      `SELECT ec.event_id, ec.crew_id FROM event_crew ec
+      `SELECT ec.event_id, ec.crew_id, ec.rate FROM event_crew ec
        JOIN crew c ON c.id = ec.crew_id AND c.deleted_at IS NULL
        WHERE ec.deleted_at IS NULL ORDER BY ec.updated_at`,
     ),
@@ -98,9 +100,11 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
   for (const p of payments) receivedBy.set(p.milestoneId, (receivedBy.get(p.milestoneId) ?? 0) + p.amount);
 
   const crewByEvent = new Map<string, string[]>();
+  const ratesByEvent = new Map<string, Record<string, number>>();
   for (const l of links) {
     const k = s(l.event_id);
     crewByEvent.set(k, [...(crewByEvent.get(k) ?? []), s(l.crew_id)]);
+    if (l.rate != null && l.rate !== '') ratesByEvent.set(k, { ...ratesByEvent.get(k), [s(l.crew_id)]: n(l.rate) });
   }
   const split = s(st.split);
 
@@ -155,6 +159,8 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
       clientState: s(r.client_state),
       clientAddress: s(r.client_address),
       inclusions: s(r.inclusions),
+      stageDues: parseStageDues(r.stage_dues),
+      deliveryLinks: s(r.delivery_links),
     })),
     events: events.map((r) => ({
       id: s(r.id),
@@ -165,6 +171,7 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
       venue: s(r.venue),
       crew: crewByEvent.get(s(r.id)) ?? [],
       done: n(r.done) === 1,
+      ...(ratesByEvent.has(s(r.id)) ? { rates: ratesByEvent.get(s(r.id)) } : {}),
     })),
     milestones: milestones.map(
       (r): Milestone => ({
@@ -182,7 +189,15 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
     ),
     payments,
     crew: crew.map((r) => ({ id: s(r.id), name: s(r.name), role: s(r.role), rate: n(r.rate_per_event), phone: s(r.phone) })),
-    payouts: payouts.map((r) => ({ id: s(r.id), crewId: s(r.crew_id), bookingId: ns(r.booking_id), amount: n(r.amount), date: s(r.date) })),
+    payouts: payouts.map((r) => ({
+      id: s(r.id),
+      crewId: s(r.crew_id),
+      bookingId: ns(r.booking_id),
+      amount: n(r.amount),
+      date: s(r.date),
+      eventId: ns(r.event_id),
+      mode: parseManualMode(r.mode),
+    })),
     leads: leads.map(
       (r): Lead => ({
         id: s(r.id),
@@ -209,7 +224,7 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
     })),
     expenses: expenses.map((r) => ({
       id: s(r.id),
-      bookingId: s(r.booking_id),
+      bookingId: ns(r.booking_id),
       category: ((EXPENSE_CATEGORIES as readonly string[]).includes(s(r.category)) ? s(r.category) : 'Other') as ExpenseCategory,
       amount: n(r.amount),
       date: s(r.date),
@@ -227,11 +242,14 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
     })),
     contracts: contracts.map((r) => ({
       id: s(r.id),
-      bookingId: s(r.booking_id),
       terms: s(r.terms),
       created: s(r.created),
       acceptedAt: s(r.accepted_at),
       acceptedName: s(r.accepted_name),
+      bookingId: ns(r.booking_id),
+      quoteId: ns(r.quote_id),
+      acceptedIp: s(r.accepted_ip),
+      acceptedDevice: s(r.accepted_device),
     })),
     shotTemplates: shotT.flatMap((r) => {
       const t = normalizeEventType(s(r.event_type));
@@ -288,7 +306,7 @@ export async function replaceAll(db: SQLiteDatabase, data: Data, opts: { keepMuh
     for (const x of data.packages) await save(db, 'packages', x, t);
     for (const x of data.events) {
       await save(db, 'events', x, t);
-      for (const c of new Set(x.crew)) await save(db, 'event_crew', { eventId: x.id, crewId: c }, t);
+      for (const c of new Set(x.crew)) await save(db, 'event_crew', { eventId: x.id, crewId: c, rate: x.rates?.[c] ?? null }, t);
     }
     for (const x of data.milestones) await save(db, 'milestones', x, t);
     for (const x of data.payments ?? []) await save(db, 'payments', x, t);

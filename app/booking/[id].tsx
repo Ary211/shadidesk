@@ -4,6 +4,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { BookingForm } from '@/components/BookingForm';
 import { askReview, ExpensesCard, GstCard, makeInvoice, makeReceiptPdf, QrSheet } from '@/components/BookingExtras';
 import { ContractCard, EditorCard, GalleryCard, LabCard, ShotButton } from '@/components/Phase7';
+import { DeliveryPlan } from '@/components/Phase9b';
 import { confirm, showDialog } from '@/components/Dialog';
 import { MsChip, PaySheet, Row, sendReminder } from '@/components/domain';
 import { CollectSheet } from '@/components/Payments';
@@ -309,10 +310,11 @@ export default function BookingDetail() {
           value={b.lock}
           onChange={(x) => void A.setLock(b.id, x)}
         />
-        {b.lock && v.baaki > 0 && b.stage >= 3 ? (
+        {b.lock && v.baaki > 0 && b.stage >= 4 ? (
           <Banner>{rs(v.baaki)} still due. Send the client watermarked previews; final files after payment.</Banner>
         ) : null}
         {b.stage === STAGE_DELIVERED ? <Btn label="⭐ Ask for Google review" kind="whatsapp" onPress={() => askReview(b)} /> : null}
+        <DeliveryPlan b={b} />
       </Card>
 
       <GstCard b={b} />

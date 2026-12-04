@@ -5,12 +5,14 @@
  *  - Collected in a month = milestones marked paid with paidOn in that month.
  *  - Costs in a month     = expenses dated in that month + ALL crew payouts dated in that month.
  *  - Profit in a month    = collected - costs (cash view: money in minus money out).
+ *  - Pending in a month   = what is still unpaid of the payments that fall due in that month.
+ *  - General expenses     = expenses with no booking (rent, software...): counted in the month, never in a booking's profit.
  *  - Booking profit       = booking total - its expenses - crew payouts linked to it.
  *  - Conversion %         = leads turned into bookings / all leads.
  */
 import { format } from 'date-fns';
 import { baakiAmount, msOf, paidAmount } from './calc';
-import { receiptLines } from './payments';
+import { dueOf, receiptLines } from './payments';
 import { parseYMD } from './dates';
 import { firstName, fillTemplate } from './whatsapp';
 import type { Booking, Data, Settings, YMD } from './types';
@@ -37,6 +39,10 @@ export interface MonthRow {
   expenses: number;
   payouts: number;
   profit: number;
+  /** Still unpaid, of the milestones due in this month. */
+  pending: number;
+  /** Part of `expenses` that is not tied to a booking. */
+  general: number;
   /** Bookings created this month (by booking date). */
   newBookings: number;
 }
@@ -51,7 +57,10 @@ export function monthly(data: Data, months: YM[]): MonthRow[] {
         .filter((l) => ym(l.date) === m)
         .map((l) => l.amount),
     );
-    const expenses = sum(data.expenses.filter((x) => ym(x.date) === m).map((x) => x.amount));
+    const monthExp = data.expenses.filter((x) => ym(x.date) === m);
+    const expenses = sum(monthExp.map((x) => x.amount));
+    const general = sum(monthExp.filter((x) => x.bookingId === null).map((x) => x.amount));
+    const pending = sum(data.milestones.filter((x) => live.has(x.bookingId) && !x.paid && ym(x.due) === m).map(dueOf));
     const payouts = sum(data.payouts.filter((x) => ym(x.date) === m).map((x) => x.amount));
     return {
       month: m,
@@ -59,6 +68,8 @@ export function monthly(data: Data, months: YM[]): MonthRow[] {
       expenses,
       payouts,
       profit: collected - expenses - payouts,
+      pending,
+      general,
       newBookings: data.bookings.filter((b) => ym(b.created) === m).length,
     };
   });

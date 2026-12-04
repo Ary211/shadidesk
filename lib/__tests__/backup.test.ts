@@ -40,7 +40,7 @@ describe('backup', () => {
         { ...sample.events[2]!, id: 'baddate', date: '2027-02-30' },
       ],
       milestones: [{ ...sample.milestones[0]!, amount: -5 as number }],
-      payouts: [{ id: 'p', crewId: 'ghost', bookingId: null, amount: 100, date: TODAY }],
+      payouts: [{ id: 'p', crewId: 'ghost', bookingId: null, amount: 100, date: TODAY, eventId: null, mode: '' }],
       leads: [{ ...sample.leads[0]!, convertedBookingId: 'missing' }],
       muhurat: ['2027-01-15', 'junk', '2027-01-15'],
     };
@@ -111,7 +111,7 @@ describe('backup', () => {
       [96000, true, '2026-10-06', 'UPI'],
       [224000, false, '', ''],
     ]);
-    expect(r.data.payouts).toEqual([{ id: 'n1', crewId: 'c1', bookingId: null, amount: 6000, date: TODAY }]);
+    expect(r.data.payouts).toEqual([{ id: 'n1', crewId: 'c1', bookingId: null, amount: 6000, date: TODAY, eventId: null, mode: '' }]);
     expect(r.data.leads[0]).toMatchObject({ source: 'Instagram', stage: 1, convertedBookingId: null });
     expect(r.data.muhurat).toEqual(['2027-01-15']);
   });

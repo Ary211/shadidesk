@@ -8,15 +8,21 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { confirm } from '@/components/Dialog';
+import { Field } from '@/components/form';
 import { Banner, Btn, Card, Chip, Note, Title, Txt } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
 import { useToday } from '@/hooks/useToday';
 import { ROLE_LABEL } from '@/lib/auth';
 import { diffDays, fmtLong } from '@/lib/dates';
+import { checkLinks, stageDue } from '@/lib/delivery';
+import { rs } from '@/lib/money';
+import { earningTotals, type EarningRow } from '@/lib/payouts';
+import { planReminders } from '@/lib/reminders';
 import { DEFAULT_SHOTS } from '@/lib/shots';
+import { scheduleReminders } from '@/services/notifications';
 import { type Assignment, byDate, type Delivery } from '@/lib/team';
 import { STAGE_DELIVERED, STAGES } from '@/lib/types';
-import { crewAssignments, editorDeliveries, markEventDone, setDeliveryStage, TeamError } from '@/services/team';
+import { crewAssignments, editorDeliveries, markEventDone, myEarnings, setDeliveryLinks, setDeliveryStage, TeamError } from '@/services/team';
 import { useAuth } from '@/store/useAuth';
 import { callPhone, openWhatsApp } from '@/utils/share';
 
@@ -27,6 +33,7 @@ interface Cached {
   studioId: string;
   events: Assignment[];
   deliveries: Delivery[];
+  earnings?: EarningRow[];
 }
 
 const errText = (e: unknown) => (e instanceof TeamError ? e.message : 'No internet. Try again when you are online.');
@@ -41,6 +48,8 @@ export default function MyWork() {
   const switchStudio = useAuth((s) => s.switchStudio);
   const [events, setEvents] = useState<Assignment[] | null>(null);
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
+  const [earnings, setEarnings] = useState<EarningRow[]>([]);
+  const [links, setLinks] = useState<Record<string, string>>({});
   const [state, setState] = useState<'loading' | 'ok' | 'offline'>('loading');
   const [err, setErr] = useState('');
   const [ticks, setTicks] = useState<Record<string, true>>({});
@@ -53,10 +62,21 @@ export default function MyWork() {
     if (!sid) return;
     setState('loading');
     try {
-      const [ev, dl] = await Promise.all([crewAssignments(), isEditor ? editorDeliveries() : Promise.resolve([])]);
-      const mine = { studioId: sid, events: ev.filter((a) => a.studioId === sid), deliveries: dl.filter((d) => d.studioId === sid) };
+      const [ev, dl, earn] = await Promise.all([
+        crewAssignments(),
+        isEditor ? editorDeliveries() : Promise.resolve([]),
+        myEarnings().catch(() => [] as EarningRow[]), // older server without phase 9b: just no earnings card
+      ]);
+      const mine = {
+        studioId: sid,
+        events: ev.filter((a) => a.studioId === sid),
+        deliveries: dl.filter((d) => d.studioId === sid),
+        earnings: earn.filter((r) => r.studioId === sid),
+      };
       setEvents(mine.events);
       setDeliveries(mine.deliveries);
+      setEarnings(mine.earnings);
+      setLinks(Object.fromEntries(mine.deliveries.map((d) => [d.bookingId, d.deliveryLinks])));
       setState('ok');
       await AsyncStorage.setItem(CACHE, JSON.stringify(mine));
     } catch {
@@ -71,6 +91,8 @@ export default function MyWork() {
       if (c0 && c0.studioId === sid) {
         setEvents(c0.events);
         setDeliveries(c0.deliveries);
+        setEarnings(c0.earnings ?? []);
+        setLinks(Object.fromEntries(c0.deliveries.map((d) => [d.bookingId, d.deliveryLinks ?? ''])));
       }
       if (t) setTicks(JSON.parse(t) as Record<string, true>);
       await refresh();
@@ -112,6 +134,29 @@ export default function MyWork() {
     }
   };
 
+  const saveLinks = async (d: Delivery) => {
+    const r = checkLinks(links[d.bookingId] ?? '');
+    if (r.error) return setErr(r.error);
+    setBusy(d.bookingId);
+    setErr('');
+    try {
+      await setDeliveryLinks(sid, d.bookingId, r.links.join('\n'));
+      setDeliveries((l) => l.map((x) => (x.bookingId === d.bookingId ? { ...x, deliveryLinks: r.links.join('\n') } : x)));
+    } catch (e) {
+      setErr(errText(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const tot = earningTotals(earnings, today);
+
+  // Phone reminders for this crew member: 7 pm before each shoot, late delivery stages (editor).
+  useEffect(() => {
+    if (!events) return;
+    void scheduleReminders(planReminders({ now: new Date(), assignments: events, deliveries, studio: studio?.name })).catch(() => undefined);
+  }, [events, deliveries, studio?.name]);
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView
@@ -126,6 +171,32 @@ export default function MyWork() {
         </View>
         {state === 'offline' ? <Banner tone="gold">No internet. Showing the last saved list.</Banner> : null}
         {err ? <Banner tone="red">{err}</Banner> : null}
+
+        {earnings.length ? (
+          <Card>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Title size={22}>Meri kamaai</Title>
+              <Txt w="bold" color={tot.balance ? c.red : c.green}>
+                {tot.balance ? `${rs(tot.balance)} baaki` : 'Sab mil gaya'}
+              </Txt>
+            </View>
+            <Txt muted>
+              Earned {rs(tot.earned)} · Paid {rs(tot.paid)}
+              {tot.upcoming ? ` · Upcoming ${rs(tot.upcoming)}` : ''}
+            </Txt>
+            {earnings.slice(0, 8).map((r, i) => (
+              <View key={(r.eventId ?? 'other') + i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                <Txt size={14} style={{ flex: 1 }}>
+                  {r.eventId ? `${r.type} · ${fmtLong(r.date)}` : 'Other payouts'}
+                  {r.client ? ` · ${r.client.split(' ')[0]}` : ''}
+                </Txt>
+                <Txt size={14} muted>
+                  {r.eventId ? `${rs(r.rate)} · paid ${rs(r.paid)}` : `paid ${rs(r.paid)}`}
+                </Txt>
+              </View>
+            ))}
+          </Card>
+        ) : null}
 
         {isEditor ? (
           <View style={{ gap: 8 }}>
@@ -145,6 +216,18 @@ export default function MyWork() {
                   <Chip label={STAGES[d.stage] ?? ''} tone={d.stage === STAGE_DELIVERED ? 'green' : 'gold'} />
                 </View>
                 {d.events ? <Note>{d.events}</Note> : null}
+                {d.stage < STAGE_DELIVERED && d.lastEvent ? (
+                  (() => {
+                    const due = stageDue(d, d.lastEvent, d.stage + 1);
+                    const late = d.lastEvent < today && due < today;
+                    return (
+                      <Txt w="semibold" size={14} color={late ? c.red : c.ink}>
+                        {late ? 'Late: ' : 'Next: '}
+                        {STAGES[d.stage + 1]} by {fmtLong(due)}
+                      </Txt>
+                    );
+                  })()
+                ) : null}
                 {d.galleryLink ? (
                   <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(d.galleryLink)}>
                     <Txt color={c.wa} style={{ textDecorationLine: 'underline' }}>
@@ -164,6 +247,19 @@ export default function MyWork() {
                     />
                   ))}
                 </View>
+                <Field
+                  label="Delivery links (one per line)"
+                  multiline
+                  autoCapitalize="none"
+                  value={links[d.bookingId] ?? ''}
+                  onChangeText={(v) => setLinks((x) => ({ ...x, [d.bookingId]: v }))}
+                  placeholder="https://drive.google.com/..."
+                />
+                {(links[d.bookingId] ?? '') !== d.deliveryLinks ? (
+                  <View style={{ alignItems: 'flex-start' }}>
+                    <Btn small label="Save links" disabled={busy === d.bookingId} onPress={() => void saveLinks(d)} />
+                  </View>
+                ) : null}
                 {d.phone ? (
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <Btn small label="Call client" onPress={() => void callPhone(d.phone)} />

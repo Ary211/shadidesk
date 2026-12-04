@@ -41,6 +41,74 @@ export function contractStatus(c: Contract | undefined): ContractStatus {
   return c.acceptedAt ? 'accepted' : 'sent';
 }
 
+/** Latest terms link of a quote. */
+export function latestQuoteContract(contracts: Contract[], quoteId: string): Contract | undefined {
+  return contracts.filter((c) => c.quoteId === quoteId).sort((a, b) => b.created.localeCompare(a.created))[0];
+}
+
+/** "Android phone · Chrome" from a browser's user agent (shown as acceptance proof). */
+export function deviceLabel(ua: string): string {
+  if (!ua) return '';
+  const os = /iPhone|iPad/.test(ua)
+    ? 'iPhone/iPad'
+    : /Android/.test(ua)
+      ? 'Android phone'
+      : /Windows/.test(ua)
+        ? 'Windows computer'
+        : /Mac OS X|Macintosh/.test(ua)
+          ? 'Mac'
+          : /Linux/.test(ua)
+            ? 'Linux computer'
+            : 'Device';
+  const br = /SamsungBrowser/.test(ua)
+    ? 'Samsung Internet'
+    : /Edg\//.test(ua)
+      ? 'Edge'
+      : /FBAN|FBAV|Instagram/.test(ua)
+        ? 'in-app browser'
+        : /CriOS|Chrome\//.test(ua)
+          ? 'Chrome'
+          : /Firefox|FxiOS/.test(ua)
+            ? 'Firefox'
+            : /Safari\//.test(ua)
+              ? 'Safari'
+              : '';
+  return br ? `${os} · ${br}` : os;
+}
+
+/** One line of proof: "Accepted by X on 4 Dec 2026, 6:10 pm IST · IP 1.2.3.4 · Android phone · Chrome". */
+export function acceptanceProof(c: Pick<Contract, 'acceptedAt' | 'acceptedName' | 'acceptedIp' | 'acceptedDevice'>): string {
+  if (!c.acceptedAt) return '';
+  const t = new Date(c.acceptedAt);
+  const when = Number.isNaN(t.getTime())
+    ? c.acceptedAt
+    : t.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) +
+      ' IST';
+  return [`Accepted by ${c.acceptedName} on ${when}`, c.acceptedIp ? `IP ${c.acceptedIp}` : '', deviceLabel(c.acceptedDevice)]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** Terms text for a quote's accept link: the total, payment terms and the quote's own terms. */
+export function quoteTermsText(studio: string, client: string, total: string, payment: string, terms: string, validUntil: string): string {
+  return `Quotation from ${studio} for ${client}.
+
+Total: ${total} (valid until ${validUntil}).
+Payment: ${payment}
+
+${terms.trim()}`;
+}
+
+/** A new contract record (terms frozen now). */
+export function newContract(
+  id: string,
+  terms: string,
+  target: { bookingId: string | null; quoteId: string | null },
+  createdIso: string,
+): Contract {
+  return { id, ...target, terms, created: createdIso, acceptedAt: '', acceptedName: '', acceptedIp: '', acceptedDevice: '' };
+}
+
 /** Latest contract of a booking (a booking can be re-sent after terms change). */
 export function latestContract(contracts: Contract[], bookingId: string): Contract | undefined {
   return contracts.filter((c) => c.bookingId === bookingId).sort((a, b) => b.created.localeCompare(a.created))[0];
@@ -58,7 +126,7 @@ export function acceptLink(pageUrl: string, cloudUrl: string, anonKey: string, t
 
 export function contractHtml(s: Settings, b: Booking, c: Contract): string {
   const accepted = c.acceptedAt
-    ? `<div class="box" style="border-color:#1d7447"><b>✔ Accepted</b> by ${esc(c.acceptedName)} on ${esc(fmtDoc(c.acceptedAt.slice(0, 10)))}</div>`
+    ? `<div class="box" style="border-color:#1d7447"><b>✔ ${esc(acceptanceProof(c))}</b></div>`
     : `<div class="box">Client signature: ______________________ &nbsp; Date: __________</div>`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"/><style>
     body{font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#2a1a10;font-size:12.5px;margin:0}

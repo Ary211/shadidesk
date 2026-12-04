@@ -91,6 +91,8 @@ export const TABLES = {
     client_state: x.clientState,
     client_address: x.clientAddress,
     inclusions: x.inclusions,
+    stage_dues: JSON.stringify(x.stageDues ?? {}),
+    delivery_links: x.deliveryLinks,
   })),
   events: def<WeddingEvent>('events', ['id'], (x) => ({
     id: x.id,
@@ -101,9 +103,10 @@ export const TABLES = {
     venue: x.venue,
     done: b(x.done),
   })),
-  event_crew: def<{ eventId: string; crewId: string }>('event_crew', ['event_id', 'crew_id'], (x) => ({
+  event_crew: def<{ eventId: string; crewId: string; rate?: number | null }>('event_crew', ['event_id', 'crew_id'], (x) => ({
     event_id: x.eventId,
     crew_id: x.crewId,
+    rate: x.rate ?? null,
   })),
   milestones: def<Milestone>('milestones', ['id'], (x) => ({
     id: x.id,
@@ -134,6 +137,8 @@ export const TABLES = {
     booking_id: x.bookingId,
     amount: x.amount,
     date: x.date,
+    event_id: x.eventId,
+    mode: x.mode,
   })),
   leads: def<Lead>('leads', ['id'], (x) => ({
     id: x.id,
@@ -179,6 +184,9 @@ export const TABLES = {
     created: x.created,
     accepted_at: x.acceptedAt,
     accepted_name: x.acceptedName,
+    quote_id: x.quoteId,
+    accepted_ip: x.acceptedIp,
+    accepted_device: x.acceptedDevice,
   })),
   quotes: def<Quote>('quotes', ['id'], (x) => ({
     id: x.id,

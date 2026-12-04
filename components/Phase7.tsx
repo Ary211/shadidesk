@@ -5,7 +5,9 @@ import { newId } from '@/db';
 import { useTheme } from '@/hooks/useTheme';
 import { useToday } from '@/hooks/useToday';
 import {
+  acceptanceProof,
   acceptLink,
+  newContract,
   contractHtml,
   contractStatus,
   contractTerms,
@@ -13,7 +15,7 @@ import {
   isValidUrl,
   latestContract,
 } from '@/lib/contract';
-import { fmtLong, fmtShort, todayYMD } from '@/lib/dates';
+import { fmtShort, todayYMD } from '@/lib/dates';
 import { labStatus, validateLabOrder } from '@/lib/lab';
 import { DEFAULT_SHOTS, isCustomTemplate, shotList, shotProgress } from '@/lib/shots';
 import { type Booking, EVENT_TYPES, type EventType, type LabOrder, type WeddingEvent } from '@/lib/types';
@@ -216,7 +218,7 @@ export function ContractCard({ b }: { b: Booking }) {
 
   const create = async () => {
     const terms = contractTerms(data, b);
-    const contract = { id: newId(), bookingId: b.id, terms, created: new Date().toISOString(), acceptedAt: '', acceptedName: '' };
+    const contract = newContract(newId(), terms, { bookingId: b.id, quoteId: null }, new Date().toISOString());
     if (await A.saveContract(contract)) return contract;
     return null;
   };
@@ -245,7 +247,7 @@ export function ContractCard({ b }: { b: Booking }) {
       <Title size={24}>Agreement</Title>
       {st === 'accepted' && k ? (
         <Banner tone="green">
-          ✔ {k.acceptedName} accepted · {fmtLong(k.acceptedAt.slice(0, 10))}
+          ✔ {acceptanceProof(k)}
         </Banner>
       ) : st === 'sent' && k ? (
         <Banner tone="gold">Sent {fmtShort(k.created.slice(0, 10))}, not accepted yet.</Banner>

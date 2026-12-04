@@ -61,6 +61,9 @@ export const deleteBooking = (id: string) => run((db) => M.deleteBooking(db, id)
 export const setNotes = (id: string, notes: string) => run((db) => M.patchBooking(db, id, { notes }));
 export const setLock = (id: string, lock: boolean) => run((db) => M.patchBooking(db, id, { lock }));
 export const setStage = (id: string, stage: number) => run((db) => M.patchBooking(db, id, { stage }));
+/** Delivery due dates / links (phase 9b). */
+export const patchBookingFields = (id: string, p: Partial<Pick<Booking, 'stageDues' | 'deliveryLinks'>>) =>
+  run((db) => M.patchBooking(db, id, p));
 
 /* events */
 
@@ -120,8 +123,30 @@ export async function markUnpaid(m: Milestone): Promise<boolean> {
 
 export const saveCrew = (c: Omit<Crew, 'id'> & { id?: string }) => run((db) => M.upsertCrew(db, { ...c, id: c.id ?? newId() }));
 export const deleteCrew = (id: string) => run((db) => M.deleteCrew(db, id));
-export const recordPayout = (crewId: string, amount: number, date: YMD, bookingId: string | null = null) =>
-  run((db) => M.insertPayout(db, { id: newId(), crewId, bookingId, amount, date }));
+export const recordPayout = (
+  crewId: string,
+  amount: number,
+  date: YMD,
+  bookingId: string | null = null,
+  opts: { eventId?: string | null; mode?: PaymentMode | '' } = {},
+) => {
+  // A payout for an event also counts as a cost of that event's booking.
+  const ev = opts.eventId ? data().events.find((e) => e.id === opts.eventId) : undefined;
+  return run((db) =>
+    M.insertPayout(db, {
+      id: newId(),
+      crewId,
+      bookingId: bookingId ?? ev?.bookingId ?? null,
+      amount,
+      date,
+      eventId: ev?.id ?? null,
+      mode: opts.mode ?? '',
+    }),
+  );
+};
+/** Agreed rate for one crew member on one event (null = back to their normal rate). */
+export const setCrewRate = (eventId: string, crewId: string, rate: number | null) =>
+  run((db) => M.setCrewRate(db, eventId, crewId, rate));
 
 /* leads */
 
@@ -197,6 +222,9 @@ export async function acceptQuote(l: Lead, q: Quote): Promise<string | null> {
       for (const m of r.milestones) await M.upsertMilestone(db, m);
       await M.upsertLead(db, r.lead);
       await M.upsertQuote(db, r.quote);
+      // Terms the client accepted on the quote now belong to the booking too.
+      for (const k of d.contracts.filter((x) => x.quoteId === q.id && !x.bookingId))
+        await M.upsertContract(db, { ...k, bookingId: r.booking.id });
     });
   });
   return ok ? r.booking.id : null;

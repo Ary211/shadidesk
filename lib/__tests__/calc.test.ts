@@ -97,24 +97,24 @@ describe('bookingStatus', () => {
 
 describe('delivery lock', () => {
   test('blocks Delivered only when locked and money due', () => {
-    expect(isDeliveryBlocked(booking({ lock: true }), 100, 5)).toBe(true);
-    expect(isDeliveryBlocked(booking({ lock: true }), 0, 5)).toBe(false);
-    expect(isDeliveryBlocked(booking({ lock: false }), 100, 5)).toBe(false);
-    expect(isDeliveryBlocked(booking({ lock: true }), 100, 4)).toBe(false);
+    expect(isDeliveryBlocked(booking({ lock: true }), 100, 6)).toBe(true);
+    expect(isDeliveryBlocked(booking({ lock: true }), 0, 6)).toBe(false);
+    expect(isDeliveryBlocked(booking({ lock: false }), 100, 6)).toBe(false);
+    expect(isDeliveryBlocked(booking({ lock: true }), 100, 5)).toBe(false);
   });
   test('undoing a payment on a locked delivered booking drops it to Album print', () => {
-    expect(stageAfterUnpay(booking({ stage: 5, lock: true }), 500)).toBe(4);
-    expect(stageAfterUnpay(booking({ stage: 5, lock: false }), 500)).toBe(5);
-    expect(stageAfterUnpay(booking({ stage: 5, lock: true }), 0)).toBe(5);
+    expect(stageAfterUnpay(booking({ stage: 6, lock: true }), 500)).toBe(5);
+    expect(stageAfterUnpay(booking({ stage: 6, lock: false }), 500)).toBe(6);
+    expect(stageAfterUnpay(booking({ stage: 6, lock: true }), 0)).toBe(6);
     expect(stageAfterUnpay(booking({ stage: 2, lock: true }), 500)).toBe(2);
   });
   test('lockedAlbums', () => {
     const d = data({
       bookings: [
-        booking({ id: 'a', stage: 4, lock: true }),
-        booking({ id: 'b', stage: 4, lock: false }),
-        booking({ id: 'c', stage: 4, lock: true, total: 1000 }),
-        booking({ id: 'd', stage: 3, lock: true }),
+        booking({ id: 'a', stage: 5, lock: true }),
+        booking({ id: 'b', stage: 5, lock: false }),
+        booking({ id: 'c', stage: 5, lock: true, total: 1000 }),
+        booking({ id: 'd', stage: 4, lock: true }),
       ],
       milestones: [ms({ bookingId: 'c', amount: 1000, paid: true })],
     });
@@ -247,9 +247,9 @@ describe('crewStats', () => {
       ev({ id: '3', date: '2026-12-20', crew: ['c1'] }),
       ev({ id: '4', date: '2026-11-01', crew: ['c2'] }),
     ];
-    const payouts = [{ id: 'p', crewId: 'c1', bookingId: null, amount: 4000, date: TODAY }];
+    const payouts = [{ id: 'p', crewId: 'c1', bookingId: null, amount: 4000, date: TODAY, eventId: null, mode: '' as const }];
     expect(crewStats(c, events, payouts, TODAY)).toEqual({ done: 2, upcoming: 1, earned: 10000, paid: 4000, due: 6000 });
-    const over = [{ id: 'p', crewId: 'c1', bookingId: null, amount: 99999, date: TODAY }];
+    const over = [{ id: 'p', crewId: 'c1', bookingId: null, amount: 99999, date: TODAY, eventId: null, mode: '' as const }];
     expect(crewStats(c, events, over, TODAY).due).toBe(0);
   });
   test('no events', () => {

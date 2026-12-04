@@ -12,6 +12,7 @@ import { DialogHost } from '@/components/Dialog';
 import { SyncChip, SyncHost } from '@/components/SyncChip';
 import { fonts, MAROON } from '@/src/theme';
 import { PaidHost } from '@/components/Motion';
+import { ReminderHost } from '@/components/ReminderHost';
 import { Splash } from '@/components/Splash';
 import { useReduceMotion } from '@/src/motion';
 import { useTheme } from '@/hooks/useTheme';
@@ -116,6 +117,7 @@ export default function RootLayout() {
       )}
       <DialogHost />
       <SyncHost />
+      {!loading && gate.app ? <ReminderHost /> : null}
       <PaidHost />
       <Splash done={!loading} />
     </SafeAreaProvider>

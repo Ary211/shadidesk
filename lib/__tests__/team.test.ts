@@ -36,8 +36,8 @@ test('editor deliveries: clamp stage, pending first', () => {
   ]);
   expect(d.map((x) => [x.bookingId, x.stage])).toEqual([
     ['b1', 1],
-    ['b3', 5], // no events yet sorts before older deliveries
     ['b2', 5],
+    ['b3', 6], // clamped to Delivered (7 stages since phase 9b)
   ]);
   expect(JSON.stringify(d)).not.toContain('total');
 });

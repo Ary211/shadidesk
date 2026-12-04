@@ -112,13 +112,13 @@ describe('reports', () => {
       ],
       expenses: [{ id: 'x', bookingId: 'b1', category: 'Travel', amount: 5000, date: '2026-12-02', note: '' }],
       payouts: [
-        { id: 'p1', crewId: 'c1', bookingId: 'b1', amount: 6000, date: '2026-12-02' },
-        { id: 'p2', crewId: 'c1', bookingId: null, amount: 1000, date: '2026-12-03' },
+        { id: 'p1', crewId: 'c1', bookingId: 'b1', amount: 6000, date: '2026-12-02', eventId: null, mode: '' },
+        { id: 'p2', crewId: 'c1', bookingId: null, amount: 1000, date: '2026-12-03', eventId: null, mode: '' },
       ],
     });
     expect(monthly(d, ['2026-11', '2026-12'])).toEqual([
-      { month: '2026-11', collected: 30000, expenses: 0, payouts: 0, profit: 30000, newBookings: 1 },
-      { month: '2026-12', collected: 40000, expenses: 5000, payouts: 7000, profit: 28000, newBookings: 0 },
+      { month: '2026-11', collected: 30000, expenses: 0, payouts: 0, profit: 30000, newBookings: 1, pending: 0, general: 0 },
+      { month: '2026-12', collected: 40000, expenses: 5000, payouts: 7000, profit: 28000, newBookings: 0, pending: 30000, general: 0 },
     ]);
     expect(bookingProfit(d, d.bookings[0]!)).toEqual({ total: 100000, expenses: 5000, crew: 6000, cost: 11000, profit: 89000, margin: 89 });
   });

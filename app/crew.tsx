@@ -2,15 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { confirm } from '@/components/Dialog';
 import { Row } from '@/components/domain';
-import { ChipSelect, DateField, Field } from '@/components/form';
+import { Field } from '@/components/form';
+import { CrewLedgerSheet } from '@/components/Phase9b';
 import { Sheet, SheetActions } from '@/components/Sheet';
-import { Banner, Btn, Card, Screen, Txt } from '@/components/ui';
+import { Banner, Btn, Card, Screen, Title, Txt } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
 import { useToday } from '@/hooks/useToday';
 import { validateCrew, type Errors } from '@/lib/builders';
 import { clashes, crewStats } from '@/lib/calc';
-import { fmtShort, todayYMD } from '@/lib/dates';
-import { parseAmount, parsePositiveAmount, rs } from '@/lib/money';
+import { fmtShort } from '@/lib/dates';
+import { payoutsDue } from '@/lib/payouts';
+import { parseAmount, rs } from '@/lib/money';
 import type { Crew } from '@/lib/types';
 import { firstName, normalizeIndianMobile } from '@/lib/whatsapp';
 import * as A from '@/store/actions';
@@ -26,7 +28,7 @@ export default function CrewScreen() {
 
   const v = useMemo(() => {
     const rows = data.crew.map((x) => ({ x, ...crewStats(x, data.events, data.payouts, today) }));
-    return { rows, cl: clashes(data, today), dueTotal: rows.reduce((a, r) => a + r.due, 0) };
+    return { rows, cl: clashes(data, today), dueTotal: rows.reduce((a, r) => a + r.due, 0), owed: payoutsDue(data, today) };
   }, [data, today]);
 
   const name = (id: string) => data.crew.find((x) => x.id === id)?.name ?? '?';
@@ -41,6 +43,25 @@ export default function CrewScreen() {
         </View>
         {data.crew.length ? <Btn label="+ New crew member" kind="primary" onPress={() => setForm('new')} /> : null}
       </View>
+
+      {v.owed.length ? (
+        <Card>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Title size={22}>Kisko kitna dena hai</Title>
+            <Txt w="bold" color={c.red}>
+              {rs(v.dueTotal)}
+            </Txt>
+          </View>
+          {v.owed.map((o) => (
+            <Row key={o.crew.id} onPress={() => setPayFor(o.crew)} a11y={`${o.crew.name} payouts`} right={<Txt w="bold">{rs(o.balance)}</Txt>}>
+              <Txt w="semibold">{o.crew.name}</Txt>
+              <Txt size={14} muted>
+                {o.crew.role}
+              </Txt>
+            </Row>
+          ))}
+        </Card>
+      ) : null}
 
       {v.cl.length ? (
         v.cl.map((x) => (
@@ -68,7 +89,7 @@ export default function CrewScreen() {
               a11y={`${r.x.name} edit`}
               actions={
                 <>
-                  <Btn small kind={r.due ? 'primary' : 'plain'} label="Payout" onPress={() => setPayFor(r.x)} />
+                  <Btn small kind={r.due ? 'primary' : 'plain'} label="Payouts" onPress={() => setPayFor(r.x)} />
                   {r.x.phone ? <Btn small label="Call" onPress={() => void callPhone(r.x.phone)} /> : null}
                   <Btn
                     small
@@ -99,7 +120,7 @@ export default function CrewScreen() {
       )}
 
       <CrewSheet target={form} onClose={() => setForm(null)} />
-      <PayoutSheet crew={payFor} onClose={() => setPayFor(null)} />
+      <CrewLedgerSheet crew={payFor} onClose={() => setPayFor(null)} />
     </Screen>
   );
 }
@@ -143,68 +164,6 @@ function CrewSheet({ target, onClose }: { target: Crew | 'new' | null; onClose: 
               phone: f.phone.trim() ? (normalizeIndianMobile(f.phone) ?? '') : '',
             });
             if (ok) onClose();
-          }}
-        />
-      </SheetActions>
-    </Sheet>
-  );
-}
-
-function PayoutSheet({ crew, onClose }: { crew: Crew | null; onClose: () => void }) {
-  const data = useStore((s) => s.data);
-  const today = useToday();
-  const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(todayYMD());
-  const [bookingId, setBookingId] = useState<string>('');
-  const [err, setErr] = useState('');
-
-  const st = crew ? crewStats(crew, data.events, data.payouts, today) : null;
-  // Bookings this person worked on (newest first), so the payout can count as that booking's expense.
-  const worked = useMemo(() => {
-    if (!crew) return [];
-    const ids = new Set(data.events.filter((e) => e.crew.includes(crew.id)).map((e) => e.bookingId));
-    return data.bookings.filter((b) => ids.has(b.id)).reverse();
-  }, [crew, data]);
-
-  useEffect(() => {
-    if (crew && st) {
-      setAmount(st.due ? String(st.due) : '');
-      setDate(todayYMD());
-      setBookingId('');
-      setErr('');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [crew?.id]);
-
-  const NONE = '';
-  return (
-    <Sheet visible={!!crew} onClose={onClose} title={crew ? `Payout to ${crew.name}` : 'Payout'}>
-      {crew && st ? (
-        <Txt>
-          Due: <Txt w="bold">{rs(st.due)}</Txt> ({st.done} events × {rs(crew.rate)} − {rs(st.paid)} paid)
-        </Txt>
-      ) : null}
-      <Field label="Amount paid (₹)" keyboardType="number-pad" value={amount} onChangeText={setAmount} error={err} />
-      <DateField label="Date" value={date} onChange={setDate} />
-      {worked.length ? (
-        <ChipSelect
-          label="For which booking? (optional, counted as a cost in its profit)"
-          options={[NONE, ...worked.map((b) => b.id)]}
-          value={bookingId}
-          onChange={setBookingId}
-          render={(id) => (id ? firstName(data.bookings.find((b) => b.id === id)?.client ?? '?') : 'None')}
-          scroll
-        />
-      ) : null}
-      <SheetActions>
-        <Btn label="Cancel" onPress={onClose} />
-        <Btn
-          label="Save"
-          kind="primary"
-          onPress={async () => {
-            const amt = parsePositiveAmount(amount);
-            if (amt === null) return setErr('Amount must be more than 0');
-            if (crew && (await A.recordPayout(crew.id, amt, date, bookingId || null))) onClose();
           }}
         />
       </SheetActions>
