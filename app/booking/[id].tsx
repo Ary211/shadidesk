@@ -1,4 +1,5 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { AutopilotSwitch } from '@/components/Autopilot';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { BookingForm } from '@/components/BookingForm';
@@ -202,6 +203,7 @@ export default function BookingDetail() {
       {/* Payments */}
       <Card>
         <Title size={24}>Payment schedule</Title>
+        <AutopilotSwitch b={b} />
         {v.mismatch !== 0 ? (
           <Banner>
             Milestones add up to {rs(b.total + v.mismatch)}, which is {v.mismatch > 0 ? 'more' : 'less'} than the booking total{' '}

@@ -12,3 +12,14 @@ verify_jwt = false
 # Called by the scheduler (pg_cron) with the x-cron-secret header, not by a logged-in user.
 [functions.push-dispatch]
 verify_jwt = false
+
+# Called by the scheduler (pg_cron) with the x-cron-secret header.
+[functions.autopilot-run]
+verify_jwt = false
+
+[functions.whatsapp-connect]
+verify_jwt = true
+
+# Meta calls this one; the X-Hub-Signature-256 check (app secret) is the security.
+[functions.whatsapp-webhook]
+verify_jwt = false

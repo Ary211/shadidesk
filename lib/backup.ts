@@ -9,6 +9,7 @@
  * with unusable dates or missing ids are dropped, and links to missing records are cleaned up,
  * so a damaged file can never put the app into a crashing state.
  */
+import { parseAutopilotDays } from './autopilot';
 import { isValidYMD } from './dates';
 import { parseStageDues } from './delivery';
 import { parseManualMode } from './payouts';
@@ -118,6 +119,7 @@ function settingsFrom(o: unknown, legacy: boolean): Settings {
     state: isStateCode(str(s.state)) ? str(s.state) : '',
     sac: isValidSac(str(s.sac)) ? str(s.sac).trim() : d.sac,
     quoteTerms: str(s.quoteTerms),
+    autopilotDays: formatDaysPlain(parseAutopilotDays(s.autopilotDays ?? d.autopilotDays)),
   };
 }
 
@@ -213,6 +215,7 @@ function bookingFrom(o: Obj, today: YMD, legacy: boolean, oldStages: boolean): B
     inclusions: str(o.inclusions),
     stageDues: parseStageDues(o.stageDues),
     deliveryLinks: str(o.deliveryLinks).slice(0, 2000),
+    autopilot: o.autopilot == null ? true : bool(o.autopilot),
   };
 }
 
@@ -498,3 +501,5 @@ export function parseBackup(text: string, today: YMD, newId: IdGen): ParseResult
     },
   };
 }
+
+const formatDaysPlain = (days: readonly number[]) => days.join(',');

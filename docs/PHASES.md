@@ -21,6 +21,7 @@ phases are committed one after another and decisions are written here instead of
 | 9a | Parity: GST invoice, packages, quotation | 11 a–c | ✅ done |
 | 9b | Parity: crew payouts, delivery tracking, reminders, expenses report, terms acceptance | 11 d–h | ✅ done |
 | 10a | Plans (Free/Pro) + Crew Network (freelancer marketplace) + server push | 12.0, 12.1 | ✅ done |
+| 10b | Wasooli Autopilot: auto payment reminders (tap-to-send or WhatsApp Cloud API) | 12.2 | ✅ done |
 
 The order puts the server (2) before login (3) because login needs the studios/members tables,
 and sync (4) before team (5) because team members only see data once it syncs.
@@ -418,6 +419,49 @@ APK talking to the migrated server would show the old 6 stage names for a short 
 bookings/events/money/crew, studio B can't read or cancel A's requests, counter, expiry, confirm effects,
 ratings, blocks, reports, admin, push batch), `booking_pass_test.sql` now also checks a Free studio can't post;
 `lib/__tests__/phase10a.test.ts` (18). No local DB change (v10 stays).
+
+### Phase 10b: Wasooli Autopilot (spec 12.2)
+
+- **Two modes, Mode A by default.** Mode A (free to run): the server writes the message and the office gets a
+  push + a "Bhejna hai" card on Home; one tap opens WhatsApp, then the task is marked sent. Mode B: fully
+  automatic through the **studio's own** WhatsApp Business Platform (Cloud API) number and an approved Utility
+  template `payment_reminder` with 6 variables. Bayana never sends from a shared number, so each studio's
+  messages, sender name and Meta bill are their own. Mode B turns on as soon as the owner connects a number.
+- **Secrets.** Phone number id + token + app secret go through the `whatsapp-connect` Edge Function (owner only,
+  checked with Meta first) and are stored AES-GCM-encrypted with `PAYMENT_SECRETS_KEY` in
+  `private.whatsapp_accounts` (no client can select it). `whatsapp_status` returns only the display number,
+  template name and, for the owner, the webhook verify token.
+- **Schedule.** Default days `-3, 0, +3, +7` against each milestone's due date, editable in Settings (max 6,
+  -30..60, same rule checked in the DB). Cron every 15 min; it only claims reminders **10:00–19:59 IST**.
+- **Catch-up.** A step is due if its day is within the last 2 days. If several steps are due for one milestone
+  (phone off, cron down), only the latest is sent and the older ones are marked skipped: a client never gets
+  "3 days before" after the due date.
+- **One message per client per day** (client = phone number, else the booking): the earliest-due milestone wins,
+  the rest wait for tomorrow. One row per (milestone, step), unique, so nothing is ever sent twice.
+- **Stops when:** the balance is 0 (amount read from the DB at send time and again when listing), the booking's
+  Autopilot switch is off, the studio is on Free, the client replies STOP (webhook signed with the app secret;
+  turns autopilot off for every booking of that phone in that studio and tells the office), or the booking/
+  milestone is deleted.
+- **Pay link.** If Razorpay is connected: reuse an open link for the same milestone + amount from the last 7 days,
+  else create one (recorded like an office-made link). Otherwise the studio's UPI deep link. No link → the
+  message just leaves out "Pay here".
+- **Message** is English, word for word as the spec (owner's earlier choice), e.g. "Hi Ananya, a gentle reminder
+  from Lens Studio: ₹90,000 for Second instalment is due on 10 Mar 2027. Pay here: <link>. Thank you!"
+- **Phone reminders.** On Pro + cloud the phone's own 9:30 "payment due" notification is skipped for bookings with
+  Autopilot on (the server reminds instead), so the office isn't pinged twice. Free/offline phones are unchanged.
+- **Logging.** Every queued/sent/failed/skipped reminder and every STOP is in the Activity log; a failed Mode B
+  send notifies the office with Meta's reason (never the token).
+- **Who sees what.** Task list and marking: owner/manager only (RLS + function checks). Connect/disconnect: owner
+  only. Crew/editors never see it.
+- **Cost.** Mode B messages are charged by Meta per delivered utility template, billed to the studio's Meta account.
+  The Settings card says so and points to Meta's pricing page; Bayana shows no invented rates.
+
+**Files / tests.** Migration `20261204000008_autopilot.sql`; Edge Functions `autopilot-run`, `whatsapp-connect`,
+`whatsapp-webhook`, `_shared/autopilot.ts`; app `lib/autopilot.ts`, `services/autopilot.ts`,
+`components/Autopilot.tsx` (Home card, booking switch, Settings card). Local DB **v11** (`bookings.autopilot`,
+`settings.autopilot_days`; synced). Tests: `supabase/tests/autopilot_test.sql` (41 checks: quiet hours, one per
+client per day, latest step only, toggle/paid/Free skip, no double claim, office-only list, STOP, owner-only
+connect), `lib/__tests__/phase10b.test.ts` (11).
 
 ### Plan ahead: 9b and the USP phases 10a–10e (spec section 12)
 

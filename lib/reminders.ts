@@ -52,6 +52,8 @@ export interface ReminderInput {
   assignments?: readonly Assignment[];
   deliveries?: readonly Delivery[];
   studio?: string;
+  /** Wasooli Autopilot is on for this studio (Pro, cloud): bookings with autopilot get server reminders, not local ones. */
+  autopilot?: boolean;
 }
 
 export function planReminders(i: ReminderInput): Planned[] {
@@ -64,6 +66,7 @@ export function planReminders(i: ReminderInput): Planned[] {
       const b = byId.get(m.bookingId);
       const left = dueOf(m);
       if (!b || m.paid || left <= 0 || !isValidYMD(m.due)) continue;
+      if (i.autopilot && b.autopilot) continue;
       if (m.due > addDays(today, AHEAD_DAYS) || m.due < addDays(today, -OVERDUE_DAYS)) continue;
       const slot = at(m.due, 9, 30);
       const overdue = slot <= i.now;

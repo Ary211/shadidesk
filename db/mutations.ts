@@ -80,6 +80,7 @@ type Patchable = Pick<
   | 'inclusions'
   | 'stageDues'
   | 'deliveryLinks'
+  | 'autopilot'
 >;
 const PATCH_COLS: Record<keyof Patchable, string> = {
   notes: 'notes',
@@ -98,6 +99,7 @@ const PATCH_COLS: Record<keyof Patchable, string> = {
   inclusions: 'inclusions',
   stageDues: 'stage_dues',
   deliveryLinks: 'delivery_links',
+  autopilot: 'autopilot',
 };
 
 /** Partial update of booking columns (notes, stage, lock, GST...). */

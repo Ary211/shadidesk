@@ -19,6 +19,7 @@ import { lateDeliveries } from '@/lib/delivery';
 import { peak } from '@/lib/peak';
 import { type Booking, type Milestone, STAGES } from '@/lib/types';
 import { firstName } from '@/lib/whatsapp';
+import { BhejnaHaiCard } from '@/components/Autopilot';
 import { useStore } from '@/store/useStore';
 
 const WASOOLI_SHOW = 8;
@@ -79,6 +80,8 @@ export default function Today() {
           <Note>Have old data? More → Settings → "Restore from backup file".</Note>
         </Card>
       ) : null}
+
+      <BhejnaHaiCard />
 
       <Card>
         <Txt w="semibold" muted>

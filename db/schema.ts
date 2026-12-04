@@ -297,6 +297,11 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE contracts ADD COLUMN accepted_ip TEXT NOT NULL DEFAULT '';
   ALTER TABLE contracts ADD COLUMN accepted_device TEXT NOT NULL DEFAULT '';
   `,
+  // v11: Wasooli Autopilot: on/off per booking (on by default; works only on Pro), and the reminder days.
+  `
+  ALTER TABLE bookings ADD COLUMN autopilot INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE settings ADD COLUMN autopilot_days TEXT NOT NULL DEFAULT '-3,0,3,7';
+  `,
 ];
 
 /**

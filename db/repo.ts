@@ -132,6 +132,7 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
     state: s(st.state),
     sac: s(st.sac) || SETTINGS_EXTRAS.sac,
     quoteTerms: s(st.quote_terms),
+    autopilotDays: s(st.autopilot_days) || SETTINGS_EXTRAS.autopilotDays,
   };
 
   const overrides: MuhuratOverride[] = ovr.map((r) => ({ date: s(r.date), action: s(r.action) === 'hide' ? 'hide' : 'add' }));
@@ -161,6 +162,7 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
       inclusions: s(r.inclusions),
       stageDues: parseStageDues(r.stage_dues),
       deliveryLinks: s(r.delivery_links),
+      autopilot: r.autopilot == null ? true : b(r.autopilot),
     })),
     events: events.map((r) => ({
       id: s(r.id),

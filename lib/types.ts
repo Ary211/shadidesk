@@ -95,6 +95,9 @@ export interface Settings {
   sac: string;
   /** Terms printed on quotations. '' = built-in default. */
   quoteTerms: string;
+  // Phase 10b
+  /** Autopilot reminder days relative to the due date, e.g. '-3,0,3,7'. */
+  autopilotDays: string;
 }
 
 export interface Booking {
@@ -135,6 +138,9 @@ export interface Booking {
   stageDues: Record<string, YMD>;
   /** Delivery links (Google Drive / WeTransfer), one per line. */
   deliveryLinks: string;
+  // Phase 10b
+  /** Wasooli Autopilot payment reminders for this booking (only runs on Pro). On by default. */
+  autopilot: boolean;
 }
 
 export interface WeddingEvent {
@@ -362,6 +368,7 @@ export const BOOKING_EXTRAS = {
   inclusions: '',
   stageDues: {},
   deliveryLinks: '',
+  autopilot: true,
 } as const satisfies Pick<
   Booking,
   | 'gst'
@@ -377,6 +384,7 @@ export const BOOKING_EXTRAS = {
   | 'inclusions'
   | 'stageDues'
   | 'deliveryLinks'
+  | 'autopilot'
 >;
 
 export const SETTINGS_EXTRAS = {
@@ -394,6 +402,7 @@ export const SETTINGS_EXTRAS = {
   state: '',
   sac: '998383',
   quoteTerms: '',
+  autopilotDays: '-3,0,3,7',
 } as const satisfies Pick<
   Settings,
   | 'gstin'
@@ -410,5 +419,6 @@ export const SETTINGS_EXTRAS = {
   | 'state'
   | 'sac'
   | 'quoteTerms'
+  | 'autopilotDays'
 >;
 

@@ -119,6 +119,66 @@ Without this the app still works: updates show inside the app. With it, phones g
    ```
    Check: Dashboard → Edge Functions → push-dispatch → Logs shows `sent N` every minute.
 
+## 7. Wasooli Autopilot (Pro: payment reminders that send themselves)
+
+Needs section 6 (cron secret, pg_cron, pg_net) and `PAYMENT_SECRETS_KEY` from section 5 (it also encrypts the
+WhatsApp token). Without Razorpay the reminder carries the studio's UPI link instead.
+
+1. Deploy:
+   ```bash
+   npx supabase functions deploy autopilot-run --no-verify-jwt
+   ```
+   ```bash
+   npx supabase functions deploy whatsapp-connect
+   ```
+   ```bash
+   npx supabase functions deploy whatsapp-webhook --no-verify-jwt
+   ```
+2. Run it every 15 minutes (SQL Editor, same project ref and secret as section 6):
+   ```sql
+   select cron.schedule('bayana-autopilot', '*/15 * * * *', $$
+     select net.http_post(
+       url := 'https://<project-ref>.supabase.co/functions/v1/autopilot-run',
+       headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', '<CRON_SECRET>'),
+       body := '{}'::jsonb)
+   $$);
+   ```
+   It only picks reminders between 10:00 and 19:59 India time, so runs at night do nothing.
+
+**Mode A (default, free):** the owner/manager gets a push + a "Bhejna hai" card on Home; one tap opens
+WhatsApp with the message ready. Nothing more to set up.
+
+**Mode B (optional, fully automatic): the studio's own WhatsApp Business Platform (Cloud API) number.**
+Each studio does this once with their own Meta account. Bayana never uses one shared number.
+
+1. business.facebook.com → create/choose a **Meta Business** account (verify the business if Meta asks).
+2. developers.facebook.com → **Create app** → type **Business** → add the **WhatsApp** product.
+3. WhatsApp → **API Setup** → **Add phone number**. Use a number that is NOT on the normal WhatsApp app (or
+   delete it there first) and verify it by SMS/call. Copy the **Phone number ID**.
+4. **Permanent token:** Business settings → Users → **System users** → Add (Admin) → **Assign assets**: the app
+   (full control) and the WhatsApp account → **Generate token** with `whatsapp_business_messaging` and
+   `whatsapp_business_management`, expiry **Never**. (The 24-hour token on API Setup stops working next day.)
+5. App settings → Basic → **App secret** → Show → copy.
+6. **Template:** WhatsApp Manager → Message templates → **Create template**:
+   - Category **Utility**, name `payment_reminder`, language **English** (`en`).
+   - Body (exactly 6 variables, in this order):
+     `Hi {{1}}, a gentle reminder from {{2}}: {{3}} for {{4}} is due on {{5}}. Pay here: {{6}}. Thank you!`
+   - Sample values: `Ananya`, `Lens Studio`, `₹90,000`, `Second instalment`, `10 Mar 2027`, `https://rzp.io/i/abc`.
+   - Optional footer: `Reply STOP to stop these reminders.`
+   - Submit. Meta reviews it (often minutes, sometimes up to a day). Status must be **Active/Approved**.
+     If Meta changes the category to Marketing, edit the text to stay a plain payment notice and resubmit.
+7. In Bayana: Settings → **Wasooli Autopilot** → *Send automatically* → paste Phone number ID, token, app secret,
+   template name and language → **Connect**. The server checks them with Meta, then stores the token and secret
+   encrypted. Nobody can read them back from the app.
+8. **STOP replies:** in the same card copy the **webhook URL** and **verify token**. Meta app → WhatsApp →
+   **Configuration** → Webhook → Edit → paste both → **Verify and save** → Webhook fields → subscribe **messages**.
+   Now a client who replies STOP has Autopilot turned off for their bookings, and the office is told.
+9. **Cost:** Meta charges per delivered template message (utility category), billed to the studio's own Meta
+   account with a payment method added in WhatsApp Manager. Rates change; see Meta's WhatsApp pricing page for India.
+   Bayana adds nothing on top.
+
+Check: Activity log shows "Reminder sent"/"queued"; Edge Functions → autopilot-run → Logs shows `claimed N`.
+
 ## How access works
 
 | Role | Sees | Can change |

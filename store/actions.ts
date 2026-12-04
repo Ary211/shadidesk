@@ -62,7 +62,7 @@ export const setNotes = (id: string, notes: string) => run((db) => M.patchBookin
 export const setLock = (id: string, lock: boolean) => run((db) => M.patchBooking(db, id, { lock }));
 export const setStage = (id: string, stage: number) => run((db) => M.patchBooking(db, id, { stage }));
 /** Delivery due dates / links (phase 9b). */
-export const patchBookingFields = (id: string, p: Partial<Pick<Booking, 'stageDues' | 'deliveryLinks'>>) =>
+export const patchBookingFields = (id: string, p: Partial<Pick<Booking, 'stageDues' | 'deliveryLinks' | 'autopilot'>>) =>
   run((db) => M.patchBooking(db, id, p));
 
 /* events */

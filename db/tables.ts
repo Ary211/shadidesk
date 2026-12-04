@@ -66,6 +66,7 @@ export const TABLES = {
       state: x.state,
       sac: x.sac,
       quote_terms: x.quoteTerms,
+      autopilot_days: x.autopilotDays,
     }),
     false,
   ),
@@ -93,6 +94,7 @@ export const TABLES = {
     inclusions: x.inclusions,
     stage_dues: JSON.stringify(x.stageDues ?? {}),
     delivery_links: x.deliveryLinks,
+    autopilot: b(x.autopilot),
   })),
   events: def<WeddingEvent>('events', ['id'], (x) => ({
     id: x.id,

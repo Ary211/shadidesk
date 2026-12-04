@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { AutopilotSettings } from '@/components/Autopilot';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { AccountCard } from '@/components/AccountCard';
@@ -250,6 +251,7 @@ export default function Studio() {
       {FEATURES.muhurat ? <MuhuratCard /> : null}
 
       <ReminderCard />
+      <AutopilotSettings />
 
       <Card>
         <Title size={22}>Messages</Title>
