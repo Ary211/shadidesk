@@ -7,7 +7,9 @@ import * as A from '@/store/actions';
 import { useStore } from '@/store/useStore';
 import { confirm } from './Dialog';
 import { Row } from './domain';
-import { ChipSelect, Field } from './form';
+import { eventTypesFromText } from '@/lib/quotes';
+import { EVENT_TYPES } from '@/lib/types';
+import { ChipSelect, Field, MultiChips } from './form';
 import { Sheet, SheetActions } from './Sheet';
 import { Btn, Card, Note, Title, Txt } from './ui';
 
@@ -78,13 +80,18 @@ function PackageSheet({ target, onClose }: { target: Package | 'new' | null; onC
   return (
     <Sheet visible={!!target} onClose={onClose} title={editing ? 'Edit package' : 'New package'}>
       <Field label="Name" value={f.name} onChangeText={set('name')} error={err.name} placeholder="Gold" />
-      <Field label="Events" value={f.events} onChangeText={set('events')} placeholder="Haldi, Sangeet, Wedding" />
+      <MultiChips
+        label="Default events (added to a new booking)"
+        options={EVENT_TYPES}
+        value={eventTypesFromText(f.events)}
+        onChange={(v) => set('events')(v.join(', '))}
+      />
       <Field
-        label="Includes (one item per line)"
+        label="Inclusions (one per line)"
         multiline
         value={f.deliverables}
         onChangeText={set('deliverables')}
-        placeholder={'2 albums (60 pages)\nCinematic film\nDrone'}
+        placeholder={'2 photographers\n1 cinematographer\nDrone\n40-page album\nHighlight film'}
         style={{ minHeight: 110 }}
       />
       <Field label="Price (₹)" keyboardType="number-pad" value={f.price} onChangeText={set('price')} error={err.price} />
@@ -126,6 +133,11 @@ export function PackagesCard() {
           >
             <Txt w="bold">{p.name}</Txt>
             {p.events ? <Txt muted>{p.events}</Txt> : null}
+            {p.deliverables ? (
+              <Txt size={13} muted numberOfLines={2}>
+                {p.deliverables.split('\n').filter(Boolean).join(' · ')}
+              </Txt>
+            ) : null}
           </Row>
         ))}
       </View>

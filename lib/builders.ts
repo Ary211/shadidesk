@@ -39,6 +39,10 @@ export interface BookingInput {
   split?: SplitKey;
   /** Picked from Studio > Packages (optional). */
   packageId?: string | null;
+  /** What the package includes, one per line. */
+  inclusions?: string;
+  /** All events of a new booking (from the package). When set, it replaces type/date above. */
+  events?: { type: EventType; date: string }[];
 }
 
 export type BookingField = 'client' | 'phone' | 'total' | 'date';
@@ -48,7 +52,9 @@ export function validateBooking(i: BookingInput, isNew: boolean): Errors<Booking
   if (!i.client.trim()) e.client = 'Enter the client name';
   if (!normalizeIndianMobile(i.phone)) e.phone = 'Enter a 10-digit mobile number';
   if (parsePositiveAmount(i.total) === null) e.total = 'Amount must be more than 0';
-  if (isNew && !isValidYMD(i.date)) e.date = 'Pick a valid date';
+  if (isNew && i.events?.length) {
+    if (i.events.some((x) => !isValidYMD(x.date))) e.date = 'Every event needs a valid date';
+  } else if (isNew && !isValidYMD(i.date)) e.date = 'Pick a valid date';
   return e;
 }
 
@@ -61,8 +67,12 @@ export function newBookingRecords(
   const id = newId();
   const total = parsePositiveAmount(i.total) ?? 0;
   const date = i.date && isValidYMD(i.date) ? i.date : today;
+  const plan = (i.events?.length ? i.events : [{ type: i.type ?? 'Wedding', date }])
+    .map((e) => ({ type: e.type, date: isValidYMD(e.date) ? e.date : date }))
+    .sort((a, b) => a.date.localeCompare(b.date));
   const booking: Booking = {
     ...BOOKING_EXTRAS,
+    inclusions: (i.inclusions ?? '').trim(),
     packageId: i.packageId ?? null,
     id,
     client: i.client.trim(),
@@ -75,18 +85,20 @@ export function newBookingRecords(
     stage: 0,
     lock: true,
   };
-  const event: WeddingEvent = {
+  const events: WeddingEvent[] = plan.map((e) => ({
     id: newId(),
     bookingId: id,
-    type: i.type ?? 'Wedding',
-    date,
+    type: e.type,
+    date: e.date,
     time: '18:00',
     venue: (i.venue ?? '').trim(),
     crew: [],
     done: false,
-  };
-  const milestones = makeMilestones(total, i.split ?? '30-40-30', date, date, today, id, newId);
-  return { booking, events: [event], milestones };
+  }));
+  const first = plan[0]!.date;
+  const last = plan[plan.length - 1]!.date;
+  const milestones = makeMilestones(total, i.split ?? '30-40-30', first, last, today, id, newId);
+  return { booking, events, milestones };
 }
 
 /** Apply edit-form input to an existing booking (events/milestones untouched). */
@@ -99,6 +111,7 @@ export function editedBooking(b: Booking, i: BookingInput): Booking {
     package: i.pkg.trim(),
     total: parsePositiveAmount(i.total) ?? b.total,
     packageId: i.packageId === undefined ? b.packageId : i.packageId,
+    inclusions: i.inclusions === undefined ? b.inclusions : i.inclusions.trim(),
   };
 }
 
@@ -133,13 +146,16 @@ export function leadToBooking(
     phone: l.phone,
     city: '',
     package: pkg ? packageText(pkg) : l.events,
+    inclusions: pkg?.deliverables.trim() ?? '',
     total,
     created: today,
     notes: 'From lead: ' + l.source,
     stage: 0,
     lock: true,
   };
-  const events: WeddingEvent[] = [{ id: newId(), bookingId: id, type: guessEventType(l.events), date, time: '18:00', venue: '', crew: [], done: false }];
+  const events: WeddingEvent[] = [
+    { id: newId(), bookingId: id, type: guessEventType(l.events), date, time: '18:00', venue: '', crew: [], done: false },
+  ];
   const milestones = total > 0 ? makeMilestones(total, split, date, date, today, id, newId) : [];
   return { booking, events, milestones, lead: { ...l, stage: 2, convertedBookingId: id } };
 }

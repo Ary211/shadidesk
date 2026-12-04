@@ -6,11 +6,12 @@ import { baakiAmount, eventsOf, msOf, paidAmount } from './calc';
 import { receiptLines } from './payments';
 import { BRAND } from '@/src/config/brand';
 import { fmtDoc } from './dates';
-import { gstBreakup, rupeesInWords } from './gst';
+import { gstBreakup, INVOICE_TITLE, invoiceKind, isInterState, placeOfSupply, rupeesInWords, stateLabel } from './gst';
+import { quoteTotal, splitTerms, subtotalOf } from './quotes';
 import { rs } from './money';
 import { qrSvg } from './qr';
 import type { ReceiptView } from './receipt';
-import type { Booking, Data, Lead, Package, Settings, YMD } from './types';
+import type { Booking, Data, Lead, Quote, Settings, YMD } from './types';
 
 export const esc = (v: unknown) =>
   String(v ?? '')
@@ -80,6 +81,14 @@ export interface InvoiceInput {
   pay?: PayInfo | null;
 }
 
+/** "Punjab (03)" or '' */
+const stateText = (code: string) => esc(stateLabel(code));
+
+/**
+ * Tax Invoice (GSTIN + GST on), Bill of Supply (GSTIN, GST off) or plain Bill (no GSTIN).
+ * Has what a GST invoice needs: number (per financial year), date, supplier + recipient (GSTIN if any),
+ * place of supply, SAC, taxable value, CGST+SGST or IGST, total in words.
+ */
 export function invoiceHtml({ data, booking: b, invoiceNo, date, pay }: InvoiceInput): string {
   const s = data.settings;
   const ms = msOf(data, b.id);
@@ -90,30 +99,58 @@ export function invoiceHtml({ data, booking: b, invoiceNo, date, pay }: InvoiceI
     .sort((x, y) => x.paidOn.localeCompare(y.paidOn));
   const received = Math.min(b.total, paidAmount(ms));
   const baaki = baakiAmount(b.total, ms);
-  const g = b.gst ? gstBreakup(b.total, b.gstRate, b.igst) : null;
-  const title = g ? 'Tax Invoice' : 'Invoice';
+  const kind = invoiceKind(s.gstin, b.gst);
+  const inter = isInterState(s.state, b);
+  const g = kind === 'tax' ? gstBreakup(b.total, b.gstRate, inter) : null;
+  const title = INVOICE_TITLE[kind];
+  const sac = s.sac || SAC_PHOTOGRAPHY;
+  const incl = b.inclusions
+    .split('\n')
+    .map((x) => x.trim())
+    .filter(Boolean);
   const desc =
     esc(b.package || 'Wedding photography & videography') +
+    (incl.length ? `<br/><span class="muted">• ${incl.map(esc).join('<br/>• ')}</span>` : '') +
     (evs.length ? `<br/><span class="muted">${esc(evs.map((e) => `${e.type} (${fmtDoc(e.date)})`).join(', '))}</span>` : '');
+  const pos = placeOfSupply(s.state, b.clientState);
 
   const taxRows = g
     ? g.igst
       ? `<tr><td colspan="2" class="r">IGST @ ${g.rate}%</td><td class="r">${rs(g.igst)}</td></tr>`
       : `<tr><td colspan="2" class="r">CGST @ ${g.rate / 2}%</td><td class="r">${rs(g.cgst)}</td></tr><tr><td colspan="2" class="r">SGST @ ${g.rate / 2}%</td><td class="r">${rs(g.sgst)}</td></tr>`
     : '';
+  const billTo = [
+    `<b>${esc(b.client)}</b>`,
+    b.clientAddress ? nl(b.clientAddress) : '',
+    [b.phone, b.city].filter(Boolean).map(esc).join(' · '),
+    b.clientGstin ? `GSTIN: <b>${esc(b.clientGstin)}</b>` : '',
+    b.clientState ? `State: ${stateText(b.clientState)}` : '',
+  ].filter(Boolean);
+  const meta = [
+    `<b>${esc(invoiceNo)}</b>`,
+    `<span class="muted">Date: ${esc(fmtDoc(date))}</span>`,
+    kind === 'tax' && pos ? `<span class="muted">Place of supply: ${stateText(pos)}</span>` : '',
+    kind === 'tax' ? '<span class="muted">Reverse charge: No</span>' : '',
+  ].filter(Boolean);
+  const foot =
+    kind === 'tax'
+      ? 'Amounts are inclusive of GST. '
+      : kind === 'supply'
+        ? 'Bill of Supply: no GST is charged on this supply. '
+        : 'The supplier is not registered under GST; no GST is charged. ';
 
   const body = `
     <div class="band"></div>
     <div class="row">
-      <div>${studioBlock(s, !!g)}</div>
-      <div style="text-align:right"><span class="tag">${title}</span><br/><br/><b>${esc(invoiceNo)}</b><br/><span class="muted">Date: ${esc(fmtDoc(date))}</span></div>
+      <div>${studioBlock(s, kind !== 'bill')}${s.state && kind !== 'bill' ? `<div class="muted">State: ${stateText(s.state)}</div>` : ''}</div>
+      <div style="text-align:right"><span class="tag">${title}</span><br/><br/>${meta.join('<br/>')}</div>
     </div>
     <h2>Bill to</h2>
-    <div class="box"><b>${esc(b.client)}</b><br/>${[b.phone, b.city].filter(Boolean).map(esc).join(' · ')}</div>
+    <div class="box">${billTo.join('<br/>')}</div>
     <h2>Details</h2>
     <table>
       <tr><th>Description</th><th>SAC</th><th class="r">Amount</th></tr>
-      <tr><td>${desc}</td><td>${SAC_PHOTOGRAPHY}</td><td class="r">${rs(g ? g.taxable : b.total)}</td></tr>
+      <tr><td>${desc}</td><td>${esc(sac)}</td><td class="r">${rs(g ? g.taxable : b.total)}</td></tr>
       ${g ? `<tr><td colspan="2" class="r">Taxable value</td><td class="r">${rs(g.taxable)}</td></tr>` : ''}
       ${taxRows}
       <tr class="total"><td colspan="2" class="r">Total</td><td class="r">${rs(b.total)}</td></tr>
@@ -127,53 +164,68 @@ export function invoiceHtml({ data, booking: b, invoiceNo, date, pay }: InvoiceI
       <tr class="total"><td colspan="2" class="r">Balance due</td><td class="r">${rs(baaki)}</td></tr>
     </table>
     ${payBlock(pay, baaki, 'Balance payment')}
-    <div class="foot">${g ? 'Amounts are inclusive of GST. ' : ''}This is a computer-generated invoice. Thank you for choosing ${esc(s.studio)}!</div>`;
+    <div class="foot">${foot}This is a computer-generated document. Thank you for choosing ${esc(s.studio)}!</div>`;
   return page(`${title} ${invoiceNo}`, body);
 }
 
 /* ---------- quotation ---------- */
 
-export interface QuoteInput {
-  settings: Settings;
-  lead: Pick<Lead, 'name' | 'phone' | 'date' | 'events' | 'budget'>;
-  /** The package to quote. If null, every package is listed. */
-  pkg: Package | null;
-  packages: Package[];
-  today: YMD;
-  /** Extra % on peak/muhurat dates (0 = none). */
-  markup?: number;
-  validDays?: number;
+/** Round monogram from the studio's initials (no logo upload in v1). */
+function monogram(name: string) {
+  const ini =
+    name
+      .split(/\s+/)
+      .filter((w) => /^[A-Za-z0-9]/.test(w) && !/^(&|and|the|studio|studios|photography|films?)$/i.test(w))
+      .slice(0, 2)
+      .map((w) => w[0]!.toUpperCase())
+      .join('') || (name.trim()[0] ?? 'S').toUpperCase();
+  return `<div style="width:56px;height:56px;border-radius:28px;background:#6b0f2e;border:3px solid #f2a900;color:#f2a900;font-family:Georgia,serif;font-size:24px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">${esc(ini)}</div>`;
 }
 
-export function quoteHtml({ settings: s, lead: l, pkg, packages, today, markup = 0, validDays = 15 }: QuoteInput): string {
-  const list = pkg ? [pkg] : packages;
-  const price = (p: number) => (markup > 0 ? Math.round((p * (1 + markup / 100)) / 500) * 500 : p);
-  const rows = list.length
-    ? list
-        .map(
-          (p) => `<tr><td><b>${esc(p.name)}</b>${p.events ? `<br/><span class="muted">${esc(p.events)}</span>` : ''}</td>
-            <td>${p.deliverables ? '• ' + p.deliverables.split('\n').filter(Boolean).map(esc).join('<br/>• ') : ''}</td>
-            <td class="r">${rs(price(p.price))}</td></tr>`,
-        )
-        .join('')
-    : `<tr><td colspan="2">${esc(l.events || 'Wedding coverage')}</td><td class="r">${rs(l.budget)}</td></tr>`;
+export interface QuoteInput {
+  settings: Settings;
+  lead: Pick<Lead, 'name' | 'phone'>;
+  quote: Quote;
+}
+
+export function quoteHtml({ settings: s, lead: l, quote: q }: QuoteInput): string {
+  const sub = subtotalOf(q.items);
+  const total = quoteTotal(q);
+  const rows = q.items
+    .map((i) => {
+      const lines = i.details
+        .split('\n')
+        .map((x) => x.trim())
+        .filter(Boolean);
+      return `<tr><td><b>${esc(i.name)}</b>${lines.length ? `<br/><span class="muted">• ${lines.map(esc).join('<br/>• ')}</span>` : ''}</td><td class="r">${rs(i.amount)}</td></tr>`;
+    })
+    .join('');
+  const evs = [...q.events].sort((a, b) => a.date.localeCompare(b.date));
+  const terms = q.terms
+    .split('\n')
+    .map((x) => x.trim())
+    .filter(Boolean);
   const body = `
     <div class="band"></div>
     <div class="row">
-      <div>${studioBlock(s, false)}</div>
-      <div style="text-align:right"><span class="tag">Quotation</span><br/><br/><span class="muted">Date: ${esc(fmtDoc(today))}</span></div>
+      <div style="display:flex;gap:12px;align-items:center">${monogram(s.studio)}<div>${studioBlock(s, !!s.gstin)}</div></div>
+      <div style="text-align:right"><span class="tag">Quotation</span><br/><br/><span class="muted">Date: ${esc(fmtDoc(q.created))}</span><br/><b>Valid till: ${esc(fmtDoc(q.validUntil))}</b></div>
     </div>
-    <h2>For</h2>
-    <div class="box"><b>${esc(l.name)}</b>${l.phone ? ' · ' + esc(l.phone) : ''}<br/>${esc(l.events)}${l.date ? ' · ' + esc(fmtDoc(l.date)) : ''}</div>
-    <h2>${list.length > 1 ? 'Packages' : 'Package'}</h2>
+    <h2>Prepared for</h2>
+    <div class="box"><b>${esc(l.name)}</b>${l.phone ? ' · ' + esc(l.phone) : ''}</div>
+    ${evs.length ? `<h2>Events</h2><table><tr><th>Event</th><th class="r">Date</th></tr>${evs.map((e) => `<tr><td>${esc(e.type)}</td><td class="r">${esc(fmtDoc(e.date))}</td></tr>`).join('')}</table>` : ''}
+    <h2>What's included</h2>
     <table>
-      <tr><th>Package</th><th>Includes</th><th class="r">Price</th></tr>
+      <tr><th>Package / item</th><th class="r">Price</th></tr>
       ${rows}
+      ${q.discount > 0 ? `<tr><td class="r">Subtotal</td><td class="r">${rs(sub)}</td></tr><tr><td class="r">Discount</td><td class="r">− ${rs(q.discount)}</td></tr>` : ''}
+      <tr class="total"><td class="r">Total</td><td class="r">${rs(total)}</td></tr>
     </table>
-    ${markup > 0 ? `<div class="muted" style="margin-top:6px">Your date is a muhurat / peak date, so prices include a ${markup}% peak rate.</div>` : ''}
-    <h2>Terms</h2>
-    <div class="muted">• An advance is required to confirm the booking.<br/>• Travel & stay (outside the city) paid by the client.<br/>• This quote is valid for ${validDays} days.</div>
-    <div class="foot">${esc(s.studio)}${s.phone ? ' · ' + esc(s.phone) : ''}</div>`;
+    <div class="muted" style="margin-top:6px">${esc(rupeesInWords(total))}${s.gstin ? ' · inclusive of GST' : ''}</div>
+    <h2>Payment terms</h2>
+    <div>${esc(splitTerms(q.split))}</div>
+    ${terms.length ? `<h2>Terms</h2><div class="muted">• ${terms.map(esc).join('<br/>• ')}</div>` : ''}
+    <div class="foot">${esc(s.studio)}${s.phone ? ' · ' + esc(s.phone) : ''}${s.address ? ' · ' + esc(s.address.replace(/\n/g, ', ')) : ''}</div>`;
   return page('Quotation ' + l.name, body);
 }
 

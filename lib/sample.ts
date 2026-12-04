@@ -106,6 +106,7 @@ export function emptyData(settings: Settings = defaultSettings(), muhurat: YMD[]
     contracts: [],
     shotTemplates: [],
     shotDone: [],
+    quotes: [],
   };
 }
 
@@ -412,5 +413,6 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
     ],
     shotTemplates: [],
     shotDone: [],
+    quotes: [],
   };
 }

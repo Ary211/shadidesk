@@ -71,7 +71,7 @@ export class SyncError extends Error {
 }
 
 /** Tables that change live on other phones (spec: bookings, events, milestones, payments, leads, referrals). */
-export const LIVE_TABLES = ['bookings', 'events', 'milestones', 'payments', 'leads'];
+export const LIVE_TABLES = ['bookings', 'events', 'milestones', 'payments', 'leads', 'quotes'];
 
 /** Calls `onChange` whenever another phone changes one of the studio's live tables. Returns an unsubscribe. */
 export function watchStudio(studioId: string, onChange: () => void, tables: string[] = LIVE_TABLES): () => void {

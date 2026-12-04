@@ -99,6 +99,11 @@ export default function BookingDetail() {
       <View style={{ gap: 6 }}>
         <Title size={28}>{b.client}</Title>
         <Txt muted>{[b.city, b.package].filter(Boolean).join(' · ')}</Txt>
+        {b.inclusions ? (
+          <Txt size={14} muted>
+            {b.inclusions.split('\n').filter(Boolean).join(' · ')}
+          </Txt>
+        ) : null}
         <Pressable onPress={() => void openWhatsApp(b.phone)} accessibilityRole="link" accessibilityLabel={`WhatsApp ${b.phone}`}>
           <Txt w="semibold" color={c.wa} style={{ textDecorationLine: 'underline', paddingVertical: 6 }}>
             {b.phone} (WhatsApp)

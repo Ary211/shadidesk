@@ -21,20 +21,37 @@ import type {
   Milestone,
   Package,
   PaymentMode,
+  Quote,
   Settings,
   YMD,
 } from '@/lib/types';
+import { quoteToBooking } from '@/lib/quotes';
+import { claimInvoiceNo } from '@/services/invoices';
 import { claimReceiptNos } from '@/services/payments';
 import { cloudStudioId } from './useAuth';
+import { useSync } from './useSync';
 import { useStore } from './useStore';
 
 const run = (fn: Parameters<ReturnType<typeof useStore.getState>['run']>[0]) => useStore.getState().run(fn);
 const data = () => useStore.getState().data;
+/** Push this phone's changes before asking the server for something about them (errors: carry on). */
+const syncNow = () =>
+  useSync
+    .getState()
+    .syncNow()
+    .catch(() => {});
 
 /* bookings */
 
+/** A GST-registered studio charges GST on new bookings by default (can be switched off per booking). */
+const withGstDefaults = (b: Booking): Booking => {
+  const s = data().settings;
+  return { ...b, gst: !!s.gstin, gstRate: s.gstRate };
+};
+
 export async function createBooking(input: BookingInput): Promise<string | null> {
   const r = newBookingRecords(input, todayYMD(), newId);
+  r.booking = withGstDefaults(r.booking);
   const ok = await run((db) => M.createBooking(db, r.booking, r.events, r.milestones));
   return ok ? r.booking.id : null;
 }
@@ -116,6 +133,7 @@ export const moveLead = (l: Lead, dir: 1 | -1) => run((db) => M.upsertLead(db, {
 export async function convertLead(l: Lead): Promise<string | null> {
   const pkg = data().packages.find((p) => p.id === l.packageId) ?? null;
   const r = leadToBooking(l, data().settings.split, todayYMD(), newId, pkg);
+  r.booking = withGstDefaults(r.booking);
   const ok = await run(async (db) => {
     await db.withTransactionAsync(async () => {
       await M.upsertBooking(db, r.booking);
@@ -129,15 +147,59 @@ export async function convertLead(l: Lead): Promise<string | null> {
 
 /* GST + invoice */
 
-export const setGst = (id: string, p: Partial<Pick<Booking, 'gst' | 'gstRate' | 'igst'>>) => run((db) => M.patchBooking(db, id, p));
+export type TaxPatch = Partial<Pick<Booking, 'gst' | 'gstRate' | 'igst' | 'clientGstin' | 'clientState' | 'clientAddress' | 'inclusions'>>;
+export const setGst = (id: string, p: TaxPatch) => run((db) => M.patchBooking(db, id, p));
 
-/** Returns the booking's invoice number (assigning the next one in the series the first time). */
+/**
+ * Returns the booking's invoice number (giving it the next one in the series the first time).
+ * Logged-in studio: the server gives the number (sync first so the booking is there). Phone-only: local counter.
+ * Throws InvoiceError with a message for the user when the server can't be reached.
+ */
 export async function ensureInvoiceNo(bookingId: string): Promise<string | null> {
+  const have = data().bookings.find((b) => b.id === bookingId)?.invoiceNo;
+  if (have) return have;
+  const sid = cloudStudioId();
+  if (sid) {
+    await syncNow();
+    const no = await claimInvoiceNo(sid, bookingId);
+    const ok = await run((db) => M.patchBooking(db, bookingId, { invoiceNo: no }));
+    return ok ? no : null;
+  }
   let no = '';
   const ok = await run(async (db) => {
     no = await M.assignInvoiceNo(db, bookingId, todayYMD());
   });
   return ok ? no : null;
+}
+
+/* quotations */
+
+export const saveQuote = (q: Quote) => run((db) => M.upsertQuote(db, q));
+export const deleteQuote = (id: string) => run((db) => M.softDelete(db, 'quotes', id));
+
+/** Quote shared with the client: quote marked sent, lead moves to "Quote sent" (if it was New). */
+export const markQuoteSent = (q: Quote, l: Lead) =>
+  run(async (db) => {
+    await db.withTransactionAsync(async () => {
+      await M.upsertQuote(db, { ...q, status: q.status === 'accepted' ? 'accepted' : 'sent' });
+      if (l.stage === 0) await M.upsertLead(db, { ...l, stage: 1 });
+    });
+  });
+
+/** "Quote accepted": booking + events + payment schedule straight from the quote. Returns the booking id. */
+export async function acceptQuote(l: Lead, q: Quote): Promise<string | null> {
+  const d = data();
+  const r = quoteToBooking(l, q, d.settings, todayYMD(), newId, d.packages);
+  const ok = await run(async (db) => {
+    await db.withTransactionAsync(async () => {
+      await M.upsertBooking(db, r.booking);
+      for (const e of r.events) await M.upsertEventRow(db, e);
+      for (const m of r.milestones) await M.upsertMilestone(db, m);
+      await M.upsertLead(db, r.lead);
+      await M.upsertQuote(db, r.quote);
+    });
+  });
+  return ok ? r.booking.id : null;
 }
 
 /** Number any new payments of this booking before its receipt is shown or sent. */

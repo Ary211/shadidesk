@@ -10,6 +10,8 @@
  * so a damaged file can never put the app into a crashing state.
  */
 import { isValidYMD } from './dates';
+import { isStateCode, isValidGstin, isValidSac } from './gst';
+import { parseEvents, parseItems, parseSplit, parseStatus } from './quotes';
 import type { MuhuratOverride } from './muhurat';
 import { defaultSettings, DEFAULT_MUHURAT } from './sample';
 import {
@@ -33,6 +35,7 @@ import {
   type Milestone,
   ALL_PAYMENT_MODES,
   type Payment,
+  type Quote,
   type PaymentMode,
   type Settings,
   SPLITS,
@@ -107,6 +110,9 @@ function settingsFrom(o: unknown, legacy: boolean): Settings {
     receiptYear: /^\d{4}$/.test(str(s.receiptYear)) ? str(s.receiptYear) : '',
     receiptNext: Math.max(1, int(s.receiptNext)),
     gatewayFee: s.gatewayFee == null ? d.gatewayFee : clamp(Number(s.gatewayFee) || 0, 0, 10),
+    state: isStateCode(str(s.state)) ? str(s.state) : '',
+    sac: isValidSac(str(s.sac)) ? str(s.sac).trim() : d.sac,
+    quoteTerms: str(s.quoteTerms),
   };
 }
 
@@ -117,6 +123,7 @@ function clean(d: Data): Data {
   const pkgIds = new Set(d.packages.map((p) => p.id).filter(Boolean));
   const eventIds = new Set(d.events.filter((e) => bookingIds.has(e.bookingId) && isValidYMD(e.date)).map((e) => e.id));
   const pkg = (id: string | null) => (id && pkgIds.has(id) ? id : null);
+  const leadIds = new Set(d.leads.filter((l) => isValidYMD(l.date)).map((l) => l.id));
   const seen = new Set<string>();
   const uniq = <T extends { id: string }>(x: T) => (x.id && !seen.has(x.id) ? (seen.add(x.id), true) : false);
   return {
@@ -142,6 +149,9 @@ function clean(d: Data): Data {
       .filter((x) => bookingIds.has(x.bookingId) && isValidYMD(x.sent) && uniq(x))
       .map((x) => ({ ...x, expected: isValidYMD(x.expected) ? x.expected : '', received: isValidYMD(x.received) ? x.received : '' })),
     contracts: d.contracts.filter((x) => bookingIds.has(x.bookingId) && x.terms.trim() !== '' && uniq(x)),
+    quotes: (d.quotes ?? [])
+      .filter((q) => leadIds.has(q.leadId) && isValidYMD(q.created) && isValidYMD(q.validUntil) && uniq(q))
+      .map((q) => ({ ...q, bookingId: q.bookingId && bookingIds.has(q.bookingId) ? q.bookingId : null })),
     shotTemplates: [
       ...new Map(
         d.shotTemplates.filter((x) => (EVENT_TYPES as readonly string[]).includes(x.eventType)).map((x) => [x.eventType, x]),
@@ -177,6 +187,10 @@ function bookingFrom(o: Obj, today: YMD, legacy: boolean): Booking {
     packageId: o.packageId == null || o.packageId === '' ? null : str(o.packageId),
     galleryLink: str(o.galleryLink).trim(),
     editorCrewId: o.editorCrewId == null || o.editorCrewId === '' ? null : str(o.editorCrewId),
+    clientGstin: isValidGstin(str(o.clientGstin)) ? str(o.clientGstin).trim().toUpperCase() : '',
+    clientState: isStateCode(str(o.clientState)) ? str(o.clientState) : '',
+    clientAddress: str(o.clientAddress),
+    inclusions: str(o.inclusions),
   };
 }
 
@@ -321,6 +335,23 @@ function fromOwn(o: Obj, today: YMD): Data {
     shotDone: arr(d.shotDone)
       .filter(isObj)
       .map((x): ShotDone => ({ eventId: str(x.eventId), item: str(x.item) })),
+    quotes: arr(d.quotes)
+      .filter(isObj)
+      .map(
+        (x): Quote => ({
+          id: str(x.id),
+          leadId: str(x.leadId),
+          created: str(x.created),
+          validUntil: str(x.validUntil),
+          items: parseItems(x.items),
+          discount: int(x.discount),
+          events: parseEvents(x.events),
+          split: parseSplit(x.split),
+          terms: str(x.terms),
+          status: parseStatus(x.status),
+          bookingId: x.bookingId == null || x.bookingId === '' ? null : str(x.bookingId),
+        }),
+      ),
   };
 }
 
@@ -398,6 +429,7 @@ function fromPrototype(o: Obj, today: YMD, newId: IdGen): Data {
     contracts: [],
     shotTemplates: [],
     shotDone: [],
+    quotes: [],
   };
 }
 

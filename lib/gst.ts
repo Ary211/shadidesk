@@ -114,3 +114,89 @@ export function rupeesInWords(amount: number): string {
   ];
   return 'Rupees ' + parts.filter(Boolean).join(' ') + ' Only';
 }
+
+/* ---------- states, place of supply, document type (Phase 9a) ---------- */
+
+/** GST state codes (first two digits of a GSTIN). */
+export const STATES: readonly { code: string; name: string }[] = [
+  { code: '01', name: 'Jammu & Kashmir' },
+  { code: '02', name: 'Himachal Pradesh' },
+  { code: '03', name: 'Punjab' },
+  { code: '04', name: 'Chandigarh' },
+  { code: '05', name: 'Uttarakhand' },
+  { code: '06', name: 'Haryana' },
+  { code: '07', name: 'Delhi' },
+  { code: '08', name: 'Rajasthan' },
+  { code: '09', name: 'Uttar Pradesh' },
+  { code: '10', name: 'Bihar' },
+  { code: '11', name: 'Sikkim' },
+  { code: '12', name: 'Arunachal Pradesh' },
+  { code: '13', name: 'Nagaland' },
+  { code: '14', name: 'Manipur' },
+  { code: '15', name: 'Mizoram' },
+  { code: '16', name: 'Tripura' },
+  { code: '17', name: 'Meghalaya' },
+  { code: '18', name: 'Assam' },
+  { code: '19', name: 'West Bengal' },
+  { code: '20', name: 'Jharkhand' },
+  { code: '21', name: 'Odisha' },
+  { code: '22', name: 'Chhattisgarh' },
+  { code: '23', name: 'Madhya Pradesh' },
+  { code: '24', name: 'Gujarat' },
+  { code: '26', name: 'Dadra & Nagar Haveli and Daman & Diu' },
+  { code: '27', name: 'Maharashtra' },
+  { code: '29', name: 'Karnataka' },
+  { code: '30', name: 'Goa' },
+  { code: '31', name: 'Lakshadweep' },
+  { code: '32', name: 'Kerala' },
+  { code: '33', name: 'Tamil Nadu' },
+  { code: '34', name: 'Puducherry' },
+  { code: '35', name: 'Andaman & Nicobar Islands' },
+  { code: '36', name: 'Telangana' },
+  { code: '37', name: 'Andhra Pradesh' },
+  { code: '38', name: 'Ladakh' },
+];
+
+const STATE_NAME = new Map(STATES.map((s) => [s.code, s.name]));
+
+export const isStateCode = (v: string) => STATE_NAME.has(v);
+export const stateName = (code: string) => STATE_NAME.get(code) ?? '';
+/** "Punjab (03)" */
+export const stateLabel = (code: string) => (STATE_NAME.has(code) ? `${STATE_NAME.get(code)} (${code})` : '');
+
+/** The state a GSTIN belongs to ('' if the GSTIN is invalid or the code unknown). */
+export function stateFromGstin(gstin: string): string {
+  const g = gstin.trim().toUpperCase();
+  return isValidGstin(g) && STATE_NAME.has(g.slice(0, 2)) ? g.slice(0, 2) : '';
+}
+
+/** SAC codes for services are 6 digits starting with 99. */
+export const isValidSac = (v: string) => /^99\d{4}$/.test(v.trim());
+
+/** Invoice numbers may be at most 16 characters (GST rule 46): PREFIX/2026-27/001 leaves 4 for the prefix. */
+export const isValidInvoicePrefix = (v: string) => /^[A-Za-z0-9]{1,4}$/.test(v.trim());
+
+/**
+ * IGST or CGST+SGST? Different states = IGST. When the client's state isn't filled in, the older manual
+ * switch on the booking decides (old bookings keep working); with nothing set it's the same state.
+ */
+export function isInterState(studioState: string, b: { clientState: string; igst: boolean }): boolean {
+  if (studioState && b.clientState) return studioState !== b.clientState;
+  return b.igst;
+}
+
+/** Place of supply = the client's state, else the studio's. */
+export const placeOfSupply = (studioState: string, clientState: string) => clientState || studioState;
+
+/**
+ * Which document the studio may issue:
+ *  - 'tax'    GSTIN + GST on this booking: Tax Invoice with CGST/SGST or IGST.
+ *  - 'supply' GSTIN but no GST on this booking (composition scheme / exempt): Bill of Supply, no tax shown.
+ *  - 'bill'   no GSTIN: a plain bill, "not registered under GST", no tax.
+ */
+export type InvoiceKind = 'tax' | 'supply' | 'bill';
+export function invoiceKind(gstin: string, gstOn: boolean): InvoiceKind {
+  if (!gstin.trim()) return 'bill';
+  return gstOn ? 'tax' : 'supply';
+}
+export const INVOICE_TITLE: Record<InvoiceKind, string> = { tax: 'Tax Invoice', supply: 'Bill of Supply', bill: 'Bill' };

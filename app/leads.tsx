@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
-import { confirm } from '@/components/Dialog';
+import { confirm, showDialog } from '@/components/Dialog';
 import { openBooking } from '@/components/domain';
 import { ChipSelect, DateField, Field } from '@/components/form';
 import { PackagePicker } from '@/components/Packages';
@@ -12,18 +12,17 @@ import { quoteText, validateLead, type Errors } from '@/lib/builders';
 import { openLeads } from '@/lib/calc';
 import { addDays, fmtShort, todayYMD } from '@/lib/dates';
 import { parseAmount, rs } from '@/lib/money';
-import { quoteHtml } from '@/lib/pdf';
+import { isExpired, latestQuote, quoteTotal } from '@/lib/quotes';
+import { QuoteSheet, shareQuote } from '@/components/QuoteSheet';
 import { peak, suggestedPrice } from '@/lib/peak';
-import { type Lead, LEAD_SOURCES, LEAD_STAGES } from '@/lib/types';
+import { type Lead, LEAD_SOURCES, LEAD_STAGES, type Quote } from '@/lib/types';
 import { normalizeIndianMobile } from '@/lib/whatsapp';
 import * as A from '@/store/actions';
 import { PassSheet, type PassPrefill } from '@/components/PassSheet';
 import { useAuth } from '@/store/useAuth';
 import { useMuhurat } from '@/store/useMuhurat';
 import { useStore } from '@/store/useStore';
-import { sharePdf } from '@/utils/pdf';
 import { openWhatsApp } from '@/utils/share';
-import { showDialog } from '@/components/Dialog';
 
 export default function Leads() {
   const { c } = useTheme();
@@ -89,18 +88,28 @@ function LeadCard({ l, onEdit }: { l: Lead; onEdit: () => void }) {
   const p = peak(data, l.date, cityBusy);
   const i = l.stage;
   const pkg = data.packages.find((x) => x.id === l.packageId) ?? null;
-  const quotePdf = () =>
-    sharePdf(
-      quoteHtml({ settings: data.settings, lead: l, pkg, packages: data.packages, today: todayYMD(), markup: p.isPeak ? p.markup : 0 }),
-      `Quote-${l.name}`,
-      'Send quote',
-    ).catch((e) =>
-      showDialog({
-        title: 'Could not create quote',
-        message: e instanceof Error ? e.message : String(e),
-        buttons: [{ label: 'OK', kind: 'primary' }],
-      }),
-    );
+  const q = latestQuote(data.quotes, l.id);
+  const today = todayYMD();
+  const [quoteOpen, setQuoteOpen] = useState<{ quote: Quote | null } | null>(null);
+  const accept = (qq: Quote) =>
+    showDialog({
+      title: 'Quote accepted?',
+      message: `This creates the booking: ${rs(quoteTotal(qq))}, ${qq.events.length} event${qq.events.length === 1 ? '' : 's'}, ${qq.split} payments.`,
+      buttons: [
+        { label: 'Not yet' },
+        {
+          label: 'Create booking',
+          kind: 'primary',
+          onPress: async () => {
+            const id = await A.acceptQuote(l, qq);
+            if (id) {
+              router.navigate('/bookings');
+              openBooking(id);
+            }
+          },
+        },
+      ],
+    });
   return (
     <View style={{ backgroundColor: c.bg, borderRadius: 12, borderWidth: 1, borderColor: c.line, padding: 12, gap: 4 }}>
       <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel={`${l.name} edit`} style={{ gap: 4 }}>
@@ -119,9 +128,37 @@ function LeadCard({ l, onEdit }: { l: Lead; onEdit: () => void }) {
           </View>
         ) : null}
       </Pressable>
+      {q ? (
+        <View style={{ backgroundColor: c.panel, borderRadius: 10, padding: 10, gap: 6, marginTop: 4 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+            <Txt w="bold">Quote {rs(quoteTotal(q))}</Txt>
+            <Chip
+              tone={q.status === 'accepted' ? 'green' : isExpired(q, today) ? 'red' : 'gold'}
+              label={
+                q.status === 'accepted'
+                  ? 'Accepted'
+                  : isExpired(q, today)
+                    ? 'Expired'
+                    : q.status === 'sent'
+                      ? `Sent · till ${fmtShort(q.validUntil)}`
+                      : 'Draft'
+              }
+            />
+          </View>
+          {q.status !== 'accepted' ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              <Btn small label="Edit" onPress={() => setQuoteOpen({ quote: q })} />
+              <Btn small kind="whatsapp" label="Share PDF" onPress={() => void shareQuote(l, q)} />
+              <Btn small kind="primary" label="✓ Quote accepted" onPress={() => accept(q)} />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
         {i < 2 ? <Btn small kind="whatsapp" label="Quote" onPress={() => void openWhatsApp(l.phone, quoteText(data.settings, l))} /> : null}
-        {i < 2 && (pkg || data.packages.length) ? <Btn small label="Create quote (PDF)" onPress={() => void quotePdf()} /> : null}
+        {i < 2 ? (
+          <Btn small label={q && q.status !== 'accepted' ? 'New quote' : 'Quote banao'} onPress={() => setQuoteOpen({ quote: null })} />
+        ) : null}
         {i > 0 ? <Btn small label="←" accessibilityLabel="Back" onPress={() => void A.moveLead(l, -1)} /> : null}
         {i < 3 ? <Btn small label="→" accessibilityLabel="Next" onPress={() => void A.moveLead(l, 1)} /> : null}
         {i === 2 ? (
@@ -150,6 +187,7 @@ function LeadCard({ l, onEdit }: { l: Lead; onEdit: () => void }) {
         <Btn small kind="ghost" label="Delete" onPress={() => confirm(`Delete lead ${l.name}?`, () => A.deleteLead(l.id))} />
       </View>
       <PassSheet prefill={pass} onClose={() => setPass(null)} onDone={() => router.push('/passes')} />
+      <QuoteSheet lead={quoteOpen ? l : null} quote={quoteOpen?.quote ?? null} onClose={() => setQuoteOpen(null)} />
     </View>
   );
 }

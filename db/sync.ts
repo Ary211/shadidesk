@@ -159,7 +159,7 @@ export async function bindStudio(db: SQLiteDatabase, studioId: string): Promise<
 export async function hasRealData(db: SQLiteDatabase): Promise<boolean> {
   const s = await db.getFirstAsync<{ is_sample: number }>('SELECT is_sample FROM settings WHERE id = 1');
   if (s?.is_sample) return false;
-  for (const t of ['bookings', 'leads', 'crew', 'packages', 'expenses', 'lab_orders', 'contracts'] as const) {
+  for (const t of ['bookings', 'leads', 'crew', 'packages', 'expenses', 'lab_orders', 'contracts', 'quotes'] as const) {
     const r = await db.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t} WHERE deleted_at IS NULL`);
     if (Number(r?.n ?? 0) > 0) return true;
   }

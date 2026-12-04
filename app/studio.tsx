@@ -9,7 +9,9 @@ import { ChipSelect, Field } from '@/components/form';
 import { Banner, Btn, Card, Note, Screen, Title, Txt } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
 import { parseBackup } from '@/lib/backup';
-import { isValidGstin } from '@/lib/gst';
+import { isValidGstin, isValidInvoicePrefix, isValidSac, stateFromGstin, stateLabel } from '@/lib/gst';
+import { DEFAULT_QUOTE_TERMS } from '@/lib/quotes';
+import { StatePicker } from '@/components/StatePicker';
 import { isValidVpa } from '@/lib/upi';
 import { todayYMD } from '@/lib/dates';
 import { parseAmount } from '@/lib/money';
@@ -70,7 +72,13 @@ export default function Studio() {
     if (f.gstin.trim() && !isValidGstin(f.gstin)) e.gstin = '15 character GSTIN (jaise 03ABCDE1234F1Z5)';
     const gr = parseAmount(f.gstRate);
     if (gr === null || gr > 28) e.gstRate = 'Between 0 and 28';
-    if (!/^[A-Za-z0-9-]{1,10}$/.test(f.invoicePrefix.trim())) e.invoicePrefix = '1-10 letters/numbers';
+    // A new prefix must keep invoice numbers within GST's 16 characters; an old longer one may stay as it is.
+    if (f.invoicePrefix.trim() !== data.settings.invoicePrefix && !isValidInvoicePrefix(f.invoicePrefix))
+      e.invoicePrefix = '1-4 letters/numbers';
+    if (!isValidSac(f.sac)) e.sac = '6 digits starting with 99 (photography: 998383)';
+    const gstState = stateFromGstin(f.gstin);
+    if (gstState && f.state && gstState !== f.state) e.state = `Your GSTIN is from ${stateLabel(gstState)}`;
+    if (f.gstin.trim() && !f.state && !gstState) e.state = 'Pick your state';
     if (f.reviewLink.trim() && !/^https?:\/\/\S+$/.test(f.reviewLink.trim())) e.reviewLink = 'Must start with https://';
     const mk = parseAmount(f.markup);
     if (mk === null || mk > 200) e.markup = 'Between 0 and 200';
@@ -79,25 +87,27 @@ export default function Studio() {
     setErr(e);
     if (Object.keys(e).length) return;
     setBusy(true);
-    const ok =
-      (await A.saveSettings({
-        ...data.settings,
-        studio: f.studio.trim(),
-        owner: f.owner.trim(),
-        phone: f.phone.trim() ? (normalizeIndianMobile(f.phone) ?? '') : '',
-        upi: f.upi.trim(),
-        split: f.split,
-        markup: mk ?? 15,
-        reminderTemplate: f.reminderTemplate,
-        quoteTemplate: f.quoteTemplate,
-        isSample: data.settings.isSample,
-        gstin: f.gstin.trim().toUpperCase(),
-        address: f.address.trim(),
-        gstRate: gr ?? 18,
-        invoicePrefix: f.invoicePrefix.trim().toUpperCase(),
-        reviewLink: f.reviewLink.trim(),
-        gatewayFee: Math.round(gf * 100) / 100,
-      }));
+    const ok = await A.saveSettings({
+      ...data.settings,
+      studio: f.studio.trim(),
+      owner: f.owner.trim(),
+      phone: f.phone.trim() ? (normalizeIndianMobile(f.phone) ?? '') : '',
+      upi: f.upi.trim(),
+      split: f.split,
+      markup: mk ?? 15,
+      reminderTemplate: f.reminderTemplate,
+      quoteTemplate: f.quoteTemplate,
+      isSample: data.settings.isSample,
+      gstin: f.gstin.trim().toUpperCase(),
+      address: f.address.trim(),
+      gstRate: gr ?? 18,
+      invoicePrefix: f.invoicePrefix.trim().toUpperCase(),
+      reviewLink: f.reviewLink.trim(),
+      gatewayFee: Math.round(gf * 100) / 100,
+      state: f.state || gstState,
+      sac: f.sac.trim(),
+      quoteTerms: f.quoteTerms.trim(),
+    });
     setBusy(false);
     setMsg(ok ? 'Settings saved ✓' : '');
   };
@@ -185,10 +195,21 @@ export default function Studio() {
           autoCapitalize="characters"
           maxLength={15}
           value={f.gstin}
-          onChangeText={set('gstin')}
+          onChangeText={(v) => {
+            set('gstin')(v);
+            // The first 2 digits of a GSTIN are the state: fill it in.
+            const st = stateFromGstin(v);
+            if (st) setF((p) => ({ ...p, state: st }));
+          }}
           error={err.gstin}
           placeholder="03ABCDE1234F1Z5"
         />
+        <StatePicker label="Studio state" value={f.state} onChange={set('state')} error={err.state} />
+        <Note>
+          {f.gstin.trim()
+            ? 'Tax Invoice with GST. Client in another state → IGST, same state → CGST + SGST. Switch GST off on a booking for a Bill of Supply.'
+            : 'No GSTIN: invoices go out as a plain Bill with no GST.'}
+        </Note>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}>
             <Field label="Default GST %" keyboardType="number-pad" value={f.gstRate} onChangeText={set('gstRate')} error={err.gstRate} />
@@ -203,6 +224,8 @@ export default function Studio() {
             />
           </View>
         </View>
+        <Field label="SAC code" keyboardType="number-pad" maxLength={6} value={f.sac} onChangeText={set('sac')} error={err.sac} />
+        <Note>998383 = event photography & videography, usually 18% GST. Please confirm both with your CA once.</Note>
         <Note>
           Invoice numbers will look like: {(f.invoicePrefix.trim() || SETTINGS_EXTRAS.invoicePrefix).toUpperCase()}/
           {data.settings.invoiceFy || 'YYYY-YY'}/{String(data.settings.invoiceNext).padStart(3, '0')} (restarts at 001 every April).
@@ -237,6 +260,15 @@ export default function Studio() {
         <Note>Placeholders: {'{client} {amount} {label} {due} {studio} {upi}'}</Note>
         <Field label="Lead quote" multiline value={f.quoteTemplate} onChangeText={set('quoteTemplate')} style={{ minHeight: 120 }} />
         <Note>Placeholders: {'{name} {events} {date} {budget} {studio}'}</Note>
+        <Field
+          label="Quotation terms (PDF)"
+          multiline
+          value={f.quoteTerms}
+          placeholder={DEFAULT_QUOTE_TERMS}
+          onChangeText={set('quoteTerms')}
+          style={{ minHeight: 120 }}
+        />
+        <Note>One term per line. Empty = the built-in terms shown above.</Note>
       </Card>
 
       {msg ? <Banner tone="green">{msg}</Banner> : null}

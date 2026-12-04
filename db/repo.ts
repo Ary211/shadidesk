@@ -12,12 +12,14 @@ import {
   type Milestone,
   type Payment,
   type PaymentMode,
+  type Quote,
   type Settings,
   SETTINGS_EXTRAS,
   type SplitKey,
   SPLITS,
 } from '@/lib/types';
 import { effectiveMuhurat, type MuhuratOverride } from '@/lib/muhurat';
+import { parseEvents, parseItems, parseSplit, parseStatus } from '@/lib/quotes';
 import { DATA_TABLES, save, upsertRow } from './tables';
 
 /** Timestamp for updated_at/deleted_at. (A timestamp, not a calendar date, so ISO/UTC is right here.) */
@@ -36,32 +38,51 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
   if (!st) return null;
 
   const region = (await getMeta(db, 'muhurat_region')) ?? '';
-  const [bookings, events, links, milestones, crew, payouts, leads, muhurat, packages, expenses, labs, contracts, shotT, shotD, ovr, central, pays] =
-    await Promise.all([
-      db.getAllAsync<Row>(live('bookings')),
-      db.getAllAsync<Row>(live('events')),
-      db.getAllAsync<Row>(
-        `SELECT ec.event_id, ec.crew_id FROM event_crew ec
+  const [
+    bookings,
+    events,
+    links,
+    milestones,
+    crew,
+    payouts,
+    leads,
+    muhurat,
+    packages,
+    expenses,
+    labs,
+    contracts,
+    shotT,
+    shotD,
+    ovr,
+    central,
+    pays,
+    quotes,
+  ] = await Promise.all([
+    db.getAllAsync<Row>(live('bookings')),
+    db.getAllAsync<Row>(live('events')),
+    db.getAllAsync<Row>(
+      `SELECT ec.event_id, ec.crew_id FROM event_crew ec
        JOIN crew c ON c.id = ec.crew_id AND c.deleted_at IS NULL
        WHERE ec.deleted_at IS NULL ORDER BY ec.updated_at`,
-      ),
-      db.getAllAsync<Row>(live('milestones', 'due, updated_at')),
-      db.getAllAsync<Row>(live('crew', 'name COLLATE NOCASE')),
-      db.getAllAsync<Row>(live('crew_payouts', 'date')),
-      db.getAllAsync<Row>(live('leads', 'date')),
-      db.getAllAsync<Row>(live('muhurat_dates', 'date')),
-      db.getAllAsync<Row>(live('packages', 'price')),
-      db.getAllAsync<Row>(live('expenses', 'date')),
-      db.getAllAsync<Row>(live('lab_orders', 'sent')),
-      db.getAllAsync<Row>(live('contracts', 'created')),
-      db.getAllAsync<Row>(live('shot_templates', 'event_type')),
-      db.getAllAsync<Row>(
-        `SELECT sd.event_id, sd.item FROM shot_done sd JOIN events e ON e.id = sd.event_id AND e.deleted_at IS NULL WHERE sd.deleted_at IS NULL`,
-      ),
-      db.getAllAsync<Row>(live('muhurat_overrides', 'date')),
-      db.getAllAsync<Row>('SELECT date FROM muhurat_central WHERE region = ? ORDER BY date', region),
-      db.getAllAsync<Row>(live('payments', 'paid_on, updated_at')),
-    ]);
+    ),
+    db.getAllAsync<Row>(live('milestones', 'due, updated_at')),
+    db.getAllAsync<Row>(live('crew', 'name COLLATE NOCASE')),
+    db.getAllAsync<Row>(live('crew_payouts', 'date')),
+    db.getAllAsync<Row>(live('leads', 'date')),
+    db.getAllAsync<Row>(live('muhurat_dates', 'date')),
+    db.getAllAsync<Row>(live('packages', 'price')),
+    db.getAllAsync<Row>(live('expenses', 'date')),
+    db.getAllAsync<Row>(live('lab_orders', 'sent')),
+    db.getAllAsync<Row>(live('contracts', 'created')),
+    db.getAllAsync<Row>(live('shot_templates', 'event_type')),
+    db.getAllAsync<Row>(
+      `SELECT sd.event_id, sd.item FROM shot_done sd JOIN events e ON e.id = sd.event_id AND e.deleted_at IS NULL WHERE sd.deleted_at IS NULL`,
+    ),
+    db.getAllAsync<Row>(live('muhurat_overrides', 'date')),
+    db.getAllAsync<Row>('SELECT date FROM muhurat_central WHERE region = ? ORDER BY date', region),
+    db.getAllAsync<Row>(live('payments', 'paid_on, updated_at')),
+    db.getAllAsync<Row>(live('quotes', 'created, updated_at')),
+  ]);
   const payments: Payment[] = pays.map((r) => ({
     id: s(r.id),
     bookingId: s(r.booking_id),
@@ -104,6 +125,9 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
     receiptYear: s(st.receipt_year),
     receiptNext: Math.max(1, n(st.receipt_next)),
     gatewayFee: st.gateway_fee == null ? SETTINGS_EXTRAS.gatewayFee : Number(st.gateway_fee),
+    state: s(st.state),
+    sac: s(st.sac) || SETTINGS_EXTRAS.sac,
+    quoteTerms: s(st.quote_terms),
   };
 
   const overrides: MuhuratOverride[] = ovr.map((r) => ({ date: s(r.date), action: s(r.action) === 'hide' ? 'hide' : 'add' }));
@@ -127,6 +151,10 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
       packageId: ns(r.package_id),
       galleryLink: s(r.gallery_link),
       editorCrewId: r.editor_crew_id == null || r.editor_crew_id === '' ? null : s(r.editor_crew_id),
+      clientGstin: s(r.client_gstin),
+      clientState: s(r.client_state),
+      clientAddress: s(r.client_address),
+      inclusions: s(r.inclusions),
     })),
     events: events.map((r) => ({
       id: s(r.id),
@@ -210,6 +238,21 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
       return t ? [{ eventType: t, items: s(r.items) }] : [];
     }),
     shotDone: shotD.map((r) => ({ eventId: s(r.event_id), item: s(r.item) })),
+    quotes: quotes.map(
+      (r): Quote => ({
+        id: s(r.id),
+        leadId: s(r.lead_id),
+        created: s(r.created),
+        validUntil: s(r.valid_until),
+        items: parseItems(r.items),
+        discount: n(r.discount),
+        events: parseEvents(r.events_json),
+        split: parseSplit(r.split),
+        terms: s(r.terms),
+        status: parseStatus(r.status),
+        bookingId: ns(r.booking_id),
+      }),
+    ),
   };
 }
 
@@ -254,6 +297,7 @@ export async function replaceAll(db: SQLiteDatabase, data: Data, opts: { keepMuh
     for (const x of data.leads) await save(db, 'leads', x, t);
     for (const x of data.labOrders) await save(db, 'lab_orders', x, t);
     for (const x of data.contracts) await save(db, 'contracts', x, t);
+    for (const x of data.quotes ?? []) await save(db, 'quotes', x, t);
     for (const x of data.shotTemplates) await save(db, 'shot_templates', x, t);
     for (const x of data.shotDone) await save(db, 'shot_done', x, t);
     if (!opts.keepMuhurat) {

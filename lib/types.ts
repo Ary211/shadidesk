@@ -86,6 +86,13 @@ export interface Settings {
   receiptNext: number;
   /** Payment gateway fee % (before 18% GST), for the estimate shown before sending a Razorpay link. */
   gatewayFee: number;
+  // Phase 9a
+  /** Studio's state, as the 2-digit GST state code ('03' = Punjab). '' = not set. */
+  state: string;
+  /** SAC code printed on invoices (998383 = event photography & videography). */
+  sac: string;
+  /** Terms printed on quotations. '' = built-in default. */
+  quoteTerms: string;
 }
 
 export interface Booking {
@@ -113,6 +120,14 @@ export interface Booking {
   galleryLink: string;
   /** Crew member (with the Editor role) who edits and delivers this booking. */
   editorCrewId: string | null;
+  // Phase 9a
+  /** Client's GSTIN for a B2B tax invoice ('' = none). */
+  clientGstin: string;
+  /** Client's state code (place of supply). '' = same state as the studio. */
+  clientState: string;
+  clientAddress: string;
+  /** What the package includes, one per line ("2 photographers", "40-page album"). */
+  inclusions: string;
 }
 
 export interface WeddingEvent {
@@ -200,6 +215,41 @@ export interface Package {
   price: number;
 }
 
+/** One line on a quotation. */
+export interface QuoteItem {
+  name: string;
+  /** Inclusions, one per line. */
+  details: string;
+  amount: number;
+  packageId: string | null;
+}
+
+/** An event planned in a quote (becomes a real event when the quote is accepted). */
+export interface QuoteEvent {
+  type: EventType;
+  date: YMD;
+}
+
+export const QUOTE_STATUSES = ['draft', 'sent', 'accepted'] as const;
+export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
+
+/** A quotation sent to a lead. "Quote accepted" turns it into a booking. */
+export interface Quote {
+  id: string;
+  leadId: string;
+  created: YMD;
+  validUntil: YMD;
+  items: QuoteItem[];
+  /** Flat discount in rupees. */
+  discount: number;
+  events: QuoteEvent[];
+  split: SplitKey;
+  terms: string;
+  status: QuoteStatus;
+  /** Set when accepted and converted. */
+  bookingId: string | null;
+}
+
 export const EXPENSE_CATEGORIES = ['Freelancer', 'Travel', 'Album/Lab', 'Equipment rent', 'Other'] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 
@@ -274,6 +324,7 @@ export interface Data {
   contracts: Contract[];
   shotTemplates: ShotTemplate[];
   shotDone: ShotDone[];
+  quotes: Quote[];
 }
 
 export type IdGen = () => string;
@@ -287,7 +338,14 @@ export const BOOKING_EXTRAS = {
   packageId: null,
   galleryLink: '',
   editorCrewId: null,
-} as const satisfies Pick<Booking, 'gst' | 'gstRate' | 'igst' | 'invoiceNo' | 'packageId' | 'galleryLink' | 'editorCrewId'>;
+  clientGstin: '',
+  clientState: '',
+  clientAddress: '',
+  inclusions: '',
+} as const satisfies Pick<
+  Booking,
+  'gst' | 'gstRate' | 'igst' | 'invoiceNo' | 'packageId' | 'galleryLink' | 'editorCrewId' | 'clientGstin' | 'clientState' | 'clientAddress' | 'inclusions'
+>;
 
 export const SETTINGS_EXTRAS = {
   gstin: '',
@@ -301,6 +359,9 @@ export const SETTINGS_EXTRAS = {
   receiptYear: '',
   receiptNext: 1,
   gatewayFee: 2,
+  state: '',
+  sac: '998383',
+  quoteTerms: '',
 } as const satisfies Pick<
   Settings,
   | 'gstin'
@@ -314,5 +375,8 @@ export const SETTINGS_EXTRAS = {
   | 'receiptYear'
   | 'receiptNext'
   | 'gatewayFee'
+  | 'state'
+  | 'sac'
+  | 'quoteTerms'
 >;
 

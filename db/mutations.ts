@@ -14,6 +14,7 @@ import type {
   Expense,
   LabOrder,
   Lead,
+  Quote,
   Milestone,
   PaymentMode,
   Package,
@@ -33,6 +34,7 @@ export const upsertPackage = (db: SQLiteDatabase, x: Package) => save(db, 'packa
 export const upsertExpense = (db: SQLiteDatabase, x: Expense) => save(db, 'expenses', x, now());
 export const upsertLabOrder = (db: SQLiteDatabase, x: LabOrder) => save(db, 'lab_orders', x, now());
 export const upsertContract = (db: SQLiteDatabase, x: Contract) => save(db, 'contracts', x, now());
+export const upsertQuote = (db: SQLiteDatabase, x: Quote) => save(db, 'quotes', x, now());
 
 /** Save the studio's shot list for an event type. Empty text = go back to the built-in default. */
 export async function setShotTemplate(db: SQLiteDatabase, eventType: EventType, items: string): Promise<void> {
@@ -60,7 +62,23 @@ export async function setShotDone(db: SQLiteDatabase, eventId: string, item: str
     );
 }
 
-type Patchable = Pick<Booking, 'notes' | 'stage' | 'lock' | 'total' | 'gst' | 'gstRate' | 'igst' | 'galleryLink' | 'editorCrewId'>;
+type Patchable = Pick<
+  Booking,
+  | 'notes'
+  | 'stage'
+  | 'lock'
+  | 'total'
+  | 'gst'
+  | 'gstRate'
+  | 'igst'
+  | 'galleryLink'
+  | 'editorCrewId'
+  | 'invoiceNo'
+  | 'clientGstin'
+  | 'clientState'
+  | 'clientAddress'
+  | 'inclusions'
+>;
 const PATCH_COLS: Record<keyof Patchable, string> = {
   notes: 'notes',
   stage: 'stage',
@@ -71,6 +89,11 @@ const PATCH_COLS: Record<keyof Patchable, string> = {
   igst: 'igst',
   galleryLink: 'gallery_link',
   editorCrewId: 'editor_crew_id',
+  invoiceNo: 'invoice_no',
+  clientGstin: 'client_gstin',
+  clientState: 'client_state',
+  clientAddress: 'client_address',
+  inclusions: 'inclusions',
 };
 
 /** Partial update of booking columns (notes, stage, lock, GST...). */
@@ -114,7 +137,8 @@ type SoftTable =
   | 'packages'
   | 'expenses'
   | 'lab_orders'
-  | 'contracts';
+  | 'contracts'
+  | 'quotes';
 
 export async function softDelete(db: SQLiteDatabase, table: SoftTable, id: string): Promise<void> {
   const t = now();
@@ -308,7 +332,17 @@ export async function recordPayment(
     await save(
       db,
       'payments',
-      { id: p.id, bookingId: m.bookingId, milestoneId: m.id, amount: p.amount, mode: p.mode, paidOn: p.date, receiptNo: '', source: 'manual', ref: '' },
+      {
+        id: p.id,
+        bookingId: m.bookingId,
+        milestoneId: m.id,
+        amount: p.amount,
+        mode: p.mode,
+        paidOn: p.date,
+        receiptNo: '',
+        source: 'manual',
+        ref: '',
+      },
       t,
     );
     if (before + p.amount >= m.amount) await save(db, 'milestones', { ...m, paid: true, paidOn: p.date, mode: p.mode }, t);
@@ -318,11 +352,18 @@ export async function recordPayment(
 /** Remove one hand-recorded part-payment (online ones stay: that money really came). The milestone is unpaid again. */
 export async function deletePayment(db: SQLiteDatabase, paymentId: string): Promise<void> {
   await db.withTransactionAsync(async () => {
-    const p = await db.getFirstAsync<{ milestone_id: string; source: string }>('SELECT milestone_id, source FROM payments WHERE id = ?', paymentId);
+    const p = await db.getFirstAsync<{ milestone_id: string; source: string }>(
+      'SELECT milestone_id, source FROM payments WHERE id = ?',
+      paymentId,
+    );
     if (!p || p.source !== 'manual') return;
     const t = now();
     await db.runAsync('UPDATE payments SET deleted_at = ?, updated_at = ? WHERE id = ?', t, t, paymentId);
-    await db.runAsync("UPDATE milestones SET paid = 0, paid_on = '', mode = '', updated_at = ? WHERE id = ? AND paid = 1", t, p.milestone_id);
+    await db.runAsync(
+      "UPDATE milestones SET paid = 0, paid_on = '', mode = '', updated_at = ? WHERE id = ? AND paid = 1",
+      t,
+      p.milestone_id,
+    );
   });
 }
 

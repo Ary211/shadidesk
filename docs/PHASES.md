@@ -222,3 +222,57 @@ and sync (4) before team (5) because team members only see data once it syncs.
   list rows and the skeleton pulse don't animate, the splash ring is drawn at once and the celebration just
   appears. Everything stays ≤ 300 ms.
 - Not verifiable here: 60 fps on a mid-range Android needs a real phone (see the test list).
+
+### Phase 9a: parity — GST invoice, packages, quotation
+
+Numbered 9a/9b as asked, although it was built after the UI (9) and animation (10) phases above. Nothing new
+became a tab: everything sits inside Settings, the booking screen and the lead card.
+
+**What already existed (phase 6 of the old app) and was kept:** GSTIN + address + GST % + invoice prefix,
+FY-wise invoice series, GST-inclusive maths, amount in words, packages (name, events, inclusions, price),
+quote PDF and WhatsApp quote text.
+
+**GST invoice**
+- New settings: studio **state** (GST state code; filled from the GSTIN's first 2 digits), **SAC** (default
+  998383 = event photography & videography, usually 18% — the owner should confirm SAC and rate with their CA;
+  both are editable), quotation terms.
+- New booking fields: client GSTIN (B2B), client state (place of supply), client address. IGST vs CGST+SGST is
+  now decided by studio state ≠ client state; the old manual "IGST" switch is only used when the client's state
+  is unknown (old bookings keep working).
+- Three documents: **Tax Invoice** (GSTIN + GST on), **Bill of Supply** (GSTIN but GST off — composition/exempt),
+  plain **Bill** (no GSTIN, "not registered under GST"). A GST-registered studio's new bookings start with GST on.
+- Tax invoice shows: number, date, place of supply, reverse charge No, both GSTINs + states, SAC, inclusions,
+  taxable value, CGST/SGST or IGST, total in words.
+- **Invoice numbers come from the server** for a logged-in studio (`claim_invoice_no`): one counter per studio
+  per financial year (Asia/Kolkata), PREFIX/2026-27/001. Two phones can never issue the same number. The first
+  server number starts after the phone's old counter and after any number already on a booking. A trigger keeps
+  an issued number forever (a phone can't clear or change it). It needs internet; the app syncs first so the
+  booking exists on the server. Phone-only (no login) mode keeps the local counter.
+- New prefixes are limited to 4 letters/digits so a number stays within GST's 16 characters; an existing longer
+  prefix is left alone (issued numbers never change).
+- Server-side checks: client GSTIN format, state codes, SAC format, lengths. Studio GSTIN format is checked in the
+  app only (an old invalid value on the server would otherwise block every settings sync).
+- Owner/manager only: the booking screen is office-only (phase 9) and the server function checks the role.
+
+**Packages**
+- Default events are picked with chips (stored as the same comma text, so old packages still work).
+  "Includes" is now "Inclusions".
+- New booking: picking a package fills price, package text, inclusions and **all its events** (on the first
+  date; each date editable, add/remove events). Inclusions are saved on the booking (shown on the booking
+  screen and invoice). The payment schedule uses the first and last event dates.
+
+**Quotation**
+- New synced table `quotes` (owner/manager only, like leads; crew/editors can't read it): items (package or
+  custom, with inclusions and price), flat discount, valid-till date, events, payment split, terms, status
+  (draft / sent / accepted), booking id. JSON shape and sizes checked by the server.
+- Lead card: **Quote banao** opens the sheet. Adding a package also adds its default events. On a peak/muhurat
+  date it offers "Use peak prices". "Save & share PDF" opens the share sheet (WhatsApp) and moves a New lead to
+  "Quote sent". The card shows the latest quote: total, Draft / Sent till … / Expired / Accepted.
+- **✓ Quote accepted → Create booking**: booking, every event, inclusions, total after discount and the payment
+  schedule come from the quote — nothing typed twice. Lead becomes Confirmed and linked; quote marked accepted.
+- PDF (English): monogram logo from the studio's initials (no logo upload in v1 — it would need an image picker
+  and storage; decided against for now), studio details + GSTIN, valid till, events, items with inclusions,
+  subtotal/discount/total, total in words ("inclusive of GST" if registered), payment terms, terms.
+- A studio with packages starts a lead's quote empty (pick a package) instead of guessing from the budget.
+- Local DB v9; server migration `20261204000005_invoice_quotes.sql`; tests: `supabase/tests/invoice_quotes_test.sql`
+  (21 checks), `lib/__tests__/quotes.test.ts`.

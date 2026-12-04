@@ -6,7 +6,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { fmtLong, isValidYMD, parseYMD, toYMD } from '@/lib/dates';
 import { Txt } from './ui';
 
-function Label({ text, error }: { text: string; error?: string }) {
+export function Label({ text, error }: { text: string; error?: string }) {
   const { c } = useTheme();
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
@@ -51,7 +51,7 @@ export function Field({ label, error, style, ...rest }: TextInputProps & { label
   );
 }
 
-function PickerButton({ text, onPress, error, a11y }: { text: string; onPress: () => void; error?: string; a11y: string }) {
+export function PickerButton({ text, onPress, error, a11y }: { text: string; onPress: () => void; error?: string; a11y: string }) {
   const { c } = useTheme();
   return (
     <Pressable
@@ -199,6 +199,53 @@ export function ChipSelect<T extends string>({
       ) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{chips}</View>
       )}
+    </View>
+  );
+}
+
+/** Pick several options as chips; keeps the order they were tapped in. */
+export function MultiChips<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label?: string;
+  options: readonly T[];
+  value: readonly T[];
+  onChange: (v: T[]) => void;
+}) {
+  const { c } = useTheme();
+  return (
+    <View style={{ gap: 6 }}>
+      {label ? <Label text={label} /> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {options.map((o) => {
+          const on = value.includes(o);
+          return (
+            <Pressable
+              key={o}
+              onPress={() => onChange(on ? value.filter((x) => x !== o) : [...value, o])}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on }}
+              style={{
+                minHeight: 44,
+                paddingHorizontal: 14,
+                borderRadius: 22,
+                borderWidth: 1.5,
+                borderColor: on ? c.gold : c.line,
+                backgroundColor: on ? c.gold : c.bg,
+                justifyContent: 'center',
+              }}
+            >
+              <Txt w="semibold" size={15} color={on ? c.onGold : c.ink}>
+                {on ? '✓ ' : ''}
+                {o}
+              </Txt>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }

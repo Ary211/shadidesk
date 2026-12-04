@@ -195,18 +195,6 @@ describe('pdf html', () => {
     expect(ig).not.toContain('CGST');
   });
 
-  test('quote lists one package or all, with peak markup', () => {
-    const lead = sample.leads[0]!;
-    const one = quoteHtml({ settings: sample.settings, lead, pkg: sample.packages[1]!, packages: sample.packages, today: TODAY });
-    expect(one).toContain('Gold');
-    expect(one).not.toContain('Silver');
-    expect(one).toContain('₹3,00,000');
-    const all = quoteHtml({ settings: sample.settings, lead, pkg: null, packages: sample.packages, today: TODAY, markup: 20 });
-    for (const p of sample.packages) expect(all).toContain(p.name);
-    expect(all).toContain('₹3,60,000');
-    expect(all).toContain('20% peak');
-  });
-
   test('payment request sheet', () => {
     const h = paymentRequestHtml(
       sample.settings,

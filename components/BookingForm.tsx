@@ -7,6 +7,7 @@ import { addDays, todayYMD } from '@/lib/dates';
 import { parsePositiveAmount, rs } from '@/lib/money';
 import { peak, suggestedPrice } from '@/lib/peak';
 import { type Booking, type EventType, EVENT_TYPES, SPLIT_KEYS, type SplitKey } from '@/lib/types';
+import { eventTypesFromText } from '@/lib/quotes';
 import { createBooking, saveBooking } from '@/store/actions';
 import { FEATURES } from '@/src/config/features';
 import { useMuhurat } from '@/store/useMuhurat';
@@ -28,8 +29,12 @@ function initial(b: Booking | undefined, split: SplitKey): BookingInput {
     venue: '',
     split,
     packageId: b ? b.packageId : null,
+    inclusions: b?.inclusions ?? '',
+    events: b ? undefined : [{ type: 'Wedding', date: addDays(todayYMD(), 30) }],
   };
 }
+
+const MAX_EVENTS = 12;
 
 /** New booking (booking undefined) or edit. onSaved gets the booking id. */
 export function BookingForm({
@@ -62,8 +67,13 @@ export function BookingForm({
 
   const set = <K extends keyof BookingInput>(k: K, v: BookingInput[K]) => setF((p) => ({ ...p, [k]: v }));
 
+  const evs = f.events ?? [];
+  const setEv = (i: number, p: Partial<{ type: EventType; date: string }>) =>
+    setF((x) => ({ ...x, events: (x.events ?? []).map((e, j) => (j === i ? { ...e, ...p } : e)) }));
+  const firstDate = evs.map((e) => e.date).sort()[0];
+
   // Muhurat pricing hint for the (first) event date.
-  const hintDate = isNew ? f.date : booking ? firstEventDate(eventsOf(data, booking.id), booking.created) : undefined;
+  const hintDate = isNew ? firstDate : booking ? firstEventDate(eventsOf(data, booking.id), booking.created) : undefined;
   const hint = useMemo(() => {
     if (!hintDate) return null;
     const p = peak(data, hintDate, cityBusy);
@@ -107,21 +117,70 @@ export function BookingForm({
       <Field label="City" value={f.city} onChangeText={(v) => set('city', v)} />
       <PackagePicker
         value={f.packageId ?? null}
-        onPick={(p) => setF((x) => ({ ...x, packageId: p?.id ?? null, ...(p ? { pkg: packageText(p), total: String(p.price) } : {}) }))}
+        onPick={(p) =>
+          setF((x) => {
+            if (!p) return { ...x, packageId: null };
+            // Fill price, text, inclusions and (new booking) the package's events, all on the first chosen date.
+            const types = eventTypesFromText(p.events);
+            const d = (x.events ?? []).map((e) => e.date).sort()[0] ?? addDays(todayYMD(), 30);
+            return {
+              ...x,
+              packageId: p.id,
+              pkg: packageText(p),
+              total: String(p.price),
+              inclusions: p.deliverables,
+              ...(isNew && types.length ? { events: types.map((type) => ({ type, date: d })) } : {}),
+            };
+          })
+        }
       />
       <Field label="Package" placeholder="Gold: 3 days, album, film" value={f.pkg} onChangeText={(v) => set('pkg', v)} />
+      <Field
+        label="Inclusions (one per line)"
+        multiline
+        value={f.inclusions ?? ''}
+        onChangeText={(v) => set('inclusions', v)}
+        placeholder={'2 photographers\nDrone\n40-page album'}
+        style={{ minHeight: 80 }}
+      />
       <Field label="Total amount (₹)" keyboardType="number-pad" value={f.total} onChangeText={(v) => set('total', v)} error={err.total} />
 
       {isNew ? (
         <>
-          <ChipSelect<EventType>
-            label="First event"
-            options={EVENT_TYPES}
-            value={f.type ?? 'Wedding'}
-            onChange={(v) => set('type', v)}
-            scroll
-          />
-          <DateField label="Date" value={f.date ?? ''} onChange={(v) => set('date', v)} error={err.date} />
+          {evs.map((e, i) => (
+            <View key={i} style={{ gap: 8, borderWidth: 1, borderColor: c.line, borderRadius: 12, padding: 10 }}>
+              <ChipSelect<EventType>
+                label={`Event ${i + 1}`}
+                options={EVENT_TYPES}
+                value={e.type}
+                onChange={(v) => setEv(i, { type: v })}
+                scroll
+              />
+              <DateField label="Date" value={e.date} onChange={(v) => setEv(i, { date: v })} />
+              {evs.length > 1 ? (
+                <View style={{ alignItems: 'flex-start' }}>
+                  <Btn
+                    small
+                    kind="ghost"
+                    label="Remove event"
+                    onPress={() => setF((x) => ({ ...x, events: evs.filter((_, j) => j !== i) }))}
+                  />
+                </View>
+              ) : null}
+            </View>
+          ))}
+          {err.date ? <Txt color={c.red}>{err.date}</Txt> : null}
+          {evs.length < MAX_EVENTS ? (
+            <View style={{ alignItems: 'flex-start' }}>
+              <Btn
+                small
+                label="+ Add event"
+                onPress={() =>
+                  setF((x) => ({ ...x, events: [...evs, { type: 'Wedding', date: evs[evs.length - 1]?.date ?? addDays(todayYMD(), 30) }] }))
+                }
+              />
+            </View>
+          ) : null}
         </>
       ) : null}
 
@@ -129,11 +188,15 @@ export function BookingForm({
         <View style={{ backgroundColor: c.goldBg, borderRadius: 12, padding: 12, gap: 8 }}>
           <Txt w="semibold" color={c.goldText}>
             Peak date{hint.total ? ` — suggested price ${rs(hint.sug)}` : ''}.{' '}
-            {[hint.p.muh && 'Muhurat', hint.p.demand && 'demand day (2+ of your inquiries/bookings)', hint.p.cityDemand && 'busy day in your city']
+            {[
+              hint.p.muh && 'Muhurat',
+              hint.p.demand && 'demand day (2+ of your inquiries/bookings)',
+              hint.p.cityDemand && 'busy day in your city',
+            ]
               .filter(Boolean)
               .join(', ')}
-            . You have {hint.p.ev} events that day,{' '}
-            {hint.p.free}/{hint.p.totalCrew} crew free{hint.p.leads ? `, and ${hint.p.leads} more inquiries for this date` : ''}.{' '}
+            . You have {hint.p.ev} events that day, {hint.p.free}/{hint.p.totalCrew} crew free
+            {hint.p.leads ? `, and ${hint.p.leads} more inquiries for this date` : ''}.{' '}
             {hint.total ? `Suggested price: ${rs(hint.sug)} (+${hint.p.markup}%)` : `Quote ${hint.p.markup}% higher.`}
           </Txt>
           {hint.p.free === 0 ? (

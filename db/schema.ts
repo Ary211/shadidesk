@@ -258,6 +258,32 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX payments_milestone ON payments (milestone_id);
   ALTER TABLE settings ADD COLUMN gateway_fee REAL NOT NULL DEFAULT 2;
   `,
+  // v9: GST invoice details (studio state, SAC, client GSTIN/state/address), package inclusions on bookings, quotations.
+  `
+  ALTER TABLE settings ADD COLUMN state TEXT NOT NULL DEFAULT '';
+  ALTER TABLE settings ADD COLUMN sac TEXT NOT NULL DEFAULT '998383';
+  ALTER TABLE settings ADD COLUMN quote_terms TEXT NOT NULL DEFAULT '';
+  ALTER TABLE bookings ADD COLUMN client_gstin TEXT NOT NULL DEFAULT '';
+  ALTER TABLE bookings ADD COLUMN client_state TEXT NOT NULL DEFAULT '';
+  ALTER TABLE bookings ADD COLUMN client_address TEXT NOT NULL DEFAULT '';
+  ALTER TABLE bookings ADD COLUMN inclusions TEXT NOT NULL DEFAULT '';
+  CREATE TABLE quotes (
+    id TEXT PRIMARY KEY NOT NULL,
+    lead_id TEXT NOT NULL,
+    created TEXT NOT NULL,
+    valid_until TEXT NOT NULL,
+    items TEXT NOT NULL DEFAULT '[]',
+    discount INTEGER NOT NULL DEFAULT 0,
+    events_json TEXT NOT NULL DEFAULT '[]',
+    split TEXT NOT NULL DEFAULT '30-40-30',
+    terms TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'draft',
+    booking_id TEXT,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+  );
+  CREATE INDEX quotes_lead ON quotes (lead_id);
+  `,
 ];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {

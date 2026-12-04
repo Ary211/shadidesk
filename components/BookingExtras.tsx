@@ -6,7 +6,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { useTheme } from '@/hooks/useTheme';
 import { baakiAmount, msOf } from '@/lib/calc';
 import { fmtShort, isValidYMD, todayYMD } from '@/lib/dates';
-import { gstBreakup } from '@/lib/gst';
+import { gstBreakup, INVOICE_TITLE, invoiceKind, isInterState, isValidGstin, stateFromGstin, stateLabel } from '@/lib/gst';
 import { parsePositiveAmount, rs } from '@/lib/money';
 import { invoiceHtml, paymentRequestHtml, receiptHtml, type PayInfo } from '@/lib/pdf';
 import { receiptView } from '@/lib/receipt';
@@ -22,6 +22,7 @@ import { confirm, showDialog } from './Dialog';
 import { Row } from './domain';
 import { ChipSelect, DateField, Field, ToggleRow } from './form';
 import { Sheet, SheetActions } from './Sheet';
+import { StatePicker } from './StatePicker';
 import { Btn, Card, Kpi, Note, Title, Txt } from './ui';
 
 const oops = (title: string, e: unknown) =>
@@ -35,14 +36,24 @@ async function payInfo(amount: number, note: string): Promise<PayInfo | null> {
 /* ---------- invoice ---------- */
 
 export async function makeInvoice(b: Booking): Promise<void> {
-  const no = await A.ensureInvoiceNo(b.id);
+  let no: string | null;
+  try {
+    no = await A.ensureInvoiceNo(b.id);
+  } catch (e) {
+    return oops('Could not create invoice', e);
+  }
   if (!no) return;
   const data = useStore.getState().data;
   const fresh = data.bookings.find((x) => x.id === b.id) ?? b;
   try {
     const baaki = baakiAmount(fresh.total, msOf(data, fresh.id));
     const pay = baaki > 0 ? await payInfo(baaki, `${no} balance`) : null;
-    await sharePdf(invoiceHtml({ data, booking: fresh, invoiceNo: no, date: todayYMD(), pay }), `Invoice-${no}`, 'Send invoice');
+    const title = INVOICE_TITLE[invoiceKind(data.settings.gstin, fresh.gst)];
+    await sharePdf(
+      invoiceHtml({ data, booking: fresh, invoiceNo: no, date: todayYMD(), pay }),
+      `${title.replace(/ /g, '-')}-${no.replace(/\//g, '-')}`,
+      `Send ${title.toLowerCase()}`,
+    );
   } catch (e) {
     oops('Could not create invoice', e);
   }
@@ -70,18 +81,29 @@ const RATES = ['0', '5', '12', '18', '28'] as const;
 export function GstCard({ b }: { b: Booking }) {
   const { c } = useTheme();
   const settings = useStore((s) => s.data.settings);
-  const g = gstBreakup(b.total, b.gstRate, b.igst);
+  const [edit, setEdit] = useState(false);
+  const kind = invoiceKind(settings.gstin, b.gst);
+  const inter = isInterState(settings.state, b);
+  const g = gstBreakup(b.total, b.gstRate, inter);
+  const clientBits = [
+    b.clientGstin && `GSTIN ${b.clientGstin}`,
+    b.clientState && stateLabel(b.clientState),
+    b.clientAddress && 'address added',
+  ].filter(Boolean);
   return (
     <Card>
       <Title size={24}>Invoice</Title>
-      <ToggleRow
-        label="Apply GST (total includes GST)"
-        value={b.gst}
-        onChange={(x) => void A.setGst(b.id, x ? { gst: true, gstRate: b.gstRate || settings.gstRate } : { gst: false })}
-      />
-      {b.gst ? (
+      {settings.gstin ? (
+        <ToggleRow
+          label="Charge GST (total includes GST)"
+          value={b.gst}
+          onChange={(x) => void A.setGst(b.id, x ? { gst: true, gstRate: b.gstRate || settings.gstRate } : { gst: false })}
+        />
+      ) : (
+        <Note>No GSTIN in Settings, so this goes out as a plain Bill (no GST). Add your GSTIN in More → Settings for tax invoices.</Note>
+      )}
+      {kind === 'tax' ? (
         <>
-          {!settings.gstin ? <Txt color={c.red}>No GSTIN in Studio settings. A tax invoice needs a GSTIN.</Txt> : null}
           <ChipSelect
             label="GST %"
             options={RATES}
@@ -89,10 +111,13 @@ export function GstCard({ b }: { b: Booking }) {
             render={(r) => r + '%'}
             onChange={(r) => void A.setGst(b.id, { gstRate: Number(r) })}
           />
-          <ToggleRow label="Client is in another state (IGST)" value={b.igst} onChange={(x) => void A.setGst(b.id, { igst: x })} />
+          {!settings.state ? <Txt color={c.red}>Set your studio state in Settings so IGST / CGST+SGST is picked correctly.</Txt> : null}
+          {!b.clientState ? (
+            <ToggleRow label="Client is in another state (IGST)" value={b.igst} onChange={(x) => void A.setGst(b.id, { igst: x })} />
+          ) : null}
           <View style={{ gap: 2 }}>
             <Line k="Taxable value" v={rs(g.taxable)} />
-            {b.igst ? (
+            {inter ? (
               <Line k={`IGST ${g.rate}%`} v={rs(g.igst)} />
             ) : (
               <>
@@ -103,16 +128,71 @@ export function GstCard({ b }: { b: Booking }) {
             <Line k="Total (client dega)" v={rs(g.total)} bold />
           </View>
         </>
-      ) : (
-        <Note>GST off: a simple invoice without tax.</Note>
-      )}
+      ) : kind === 'supply' ? (
+        <Note>GST off for this booking: a Bill of Supply without tax (composition scheme / exempt).</Note>
+      ) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <Txt size={14} muted style={{ flex: 1 }}>
+          Client: {clientBits.length ? clientBits.join(' · ') : 'no GSTIN / address (fine for a family)'}
+        </Txt>
+        <Btn small label="Edit" onPress={() => setEdit(true)} />
+      </View>
       {b.invoiceNo ? (
-        <Note>Invoice number: {b.invoiceNo} (this never changes)</Note>
+        <Note>Number: {b.invoiceNo} (this never changes)</Note>
       ) : (
-        <Note>The next invoice number is assigned the first time you create it.</Note>
+        <Note>The next number in the series ({INVOICE_TITLE[kind]}) is given the first time you create it.</Note>
       )}
-      <Btn label="📄 Create invoice (PDF)" kind="primary" onPress={() => void makeInvoice(b)} />
+      <Btn label={`📄 Create ${INVOICE_TITLE[kind].toLowerCase()} (PDF)`} kind="primary" onPress={() => void makeInvoice(b)} />
+      <ClientTaxSheet b={b} visible={edit} onClose={() => setEdit(false)} />
     </Card>
+  );
+}
+
+/** Client's GSTIN (B2B), state (place of supply) and address for the invoice. */
+function ClientTaxSheet({ b, visible, onClose }: { b: Booking; visible: boolean; onClose: () => void }) {
+  const [gstin, setGstin] = useState(b.clientGstin);
+  const [state, setState] = useState(b.clientState);
+  const [address, setAddress] = useState(b.clientAddress);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    if (visible) {
+      setGstin(b.clientGstin);
+      setState(b.clientState);
+      setAddress(b.clientAddress);
+      setErr('');
+    }
+  }, [visible, b]);
+  const save = async () => {
+    const g = gstin.trim().toUpperCase();
+    if (g && !isValidGstin(g)) return setErr('15 character GSTIN (like 07ABCDE1234F1Z5)');
+    const fromG = stateFromGstin(g);
+    if (fromG && state && fromG !== state) return setErr(`This GSTIN is from ${stateLabel(fromG)}`);
+    if (address.trim().length > 500) return setErr('Address is too long');
+    if (await A.setGst(b.id, { clientGstin: g, clientState: state || fromG, clientAddress: address.trim() })) onClose();
+  };
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Client details for the invoice">
+      <Field
+        label="Client GSTIN (only for a business client)"
+        autoCapitalize="characters"
+        maxLength={15}
+        value={gstin}
+        onChangeText={(v) => {
+          setGstin(v);
+          setErr('');
+          const st = stateFromGstin(v);
+          if (st) setState(st);
+        }}
+        error={err}
+        placeholder="07ABCDE1234F1Z5"
+      />
+      <StatePicker label="Client state (place of supply)" value={state} onChange={setState} emptyText="Same as studio" />
+      <Field label="Client address" multiline value={address} onChangeText={setAddress} style={{ minHeight: 70 }} />
+      <SheetActions>
+        <Btn label="Cancel" onPress={onClose} />
+        <Btn label="Save" kind="primary" onPress={() => void save()} />
+      </SheetActions>
+    </Sheet>
   );
 }
 
