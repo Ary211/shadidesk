@@ -45,6 +45,7 @@ import {
   type SplitKey,
   type WeddingEvent,
   type YMD,
+  PACKAGE_EXTRAS,
 } from './types';
 import { BRAND } from '@/src/config/brand';
 
@@ -121,6 +122,8 @@ function settingsFrom(o: unknown, legacy: boolean): Settings {
     quoteTerms: str(s.quoteTerms),
     autopilotDays: formatDaysPlain(parseAutopilotDays(s.autopilotDays ?? d.autopilotDays)),
     holdRefundPolicy: str(s.holdRefundPolicy).slice(0, 500),
+    profitWarnPct: s.profitWarnPct == null ? d.profitWarnPct : clamp(int(s.profitWarnPct), 0, 90),
+    profitTargetPct: s.profitTargetPct == null ? d.profitTargetPct : clamp(int(s.profitTargetPct), 1, 90),
   };
 }
 
@@ -319,6 +322,9 @@ function fromOwn(o: Obj, today: YMD): Data {
           events: str(p.events),
           deliverables: str(p.deliverables),
           price: int(p.price),
+          crewCount: p.crewCount == null ? PACKAGE_EXTRAS.crewCount : clamp(int(p.crewCount), 0, 20),
+          albumCost: Math.max(0, int(p.albumCost)),
+          otherCost: Math.max(0, int(p.otherCost)),
         }),
       ),
     expenses: arr(d.expenses)

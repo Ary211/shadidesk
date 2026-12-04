@@ -17,6 +17,7 @@ import {
   SETTINGS_EXTRAS,
   type SplitKey,
   SPLITS,
+  PACKAGE_EXTRAS,
 } from '@/lib/types';
 import { effectiveMuhurat, type MuhuratOverride } from '@/lib/muhurat';
 import { parseEvents, parseItems, parseSplit, parseStatus } from '@/lib/quotes';
@@ -134,6 +135,8 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
     quoteTerms: s(st.quote_terms),
     autopilotDays: s(st.autopilot_days) || SETTINGS_EXTRAS.autopilotDays,
     holdRefundPolicy: s(st.hold_refund_policy),
+    profitWarnPct: st.profit_warn == null ? SETTINGS_EXTRAS.profitWarnPct : n(st.profit_warn),
+    profitTargetPct: st.profit_target == null ? SETTINGS_EXTRAS.profitTargetPct : n(st.profit_target),
   };
 
   const overrides: MuhuratOverride[] = ovr.map((r) => ({ date: s(r.date), action: s(r.action) === 'hide' ? 'hide' : 'add' }));
@@ -224,6 +227,9 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
       events: s(r.events_text),
       deliverables: s(r.deliverables),
       price: n(r.price),
+      crewCount: r.crew_count == null ? PACKAGE_EXTRAS.crewCount : n(r.crew_count),
+      albumCost: n(r.album_cost),
+      otherCost: n(r.other_cost),
     })),
     expenses: expenses.map((r) => ({
       id: s(r.id),

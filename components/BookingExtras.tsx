@@ -11,7 +11,8 @@ import { parsePositiveAmount, rs } from '@/lib/money';
 import { invoiceHtml, paymentRequestHtml, receiptHtml, type PayInfo } from '@/lib/pdf';
 import { receiptView } from '@/lib/receipt';
 import { qrMatrix, qrPath } from '@/lib/qr';
-import { bookingProfit, reviewText } from '@/lib/reports';
+import { reviewText } from '@/lib/reports';
+import { profitCard } from '@/lib/profit';
 import { type Booking, EXPENSE_CATEGORIES, type ExpenseCategory, type Milestone } from '@/lib/types';
 import { paymentProvider } from '@/lib/upi';
 import * as A from '@/store/actions';
@@ -23,7 +24,7 @@ import { Row } from './domain';
 import { ChipSelect, DateField, Field, ToggleRow } from './form';
 import { Sheet, SheetActions } from './Sheet';
 import { StatePicker } from './StatePicker';
-import { Btn, Card, Kpi, Note, Title, Txt } from './ui';
+import { Banner, Btn, Card, Kpi, Note, Title, Txt } from './ui';
 
 const oops = (title: string, e: unknown) =>
   showDialog({ title, message: e instanceof Error ? e.message : String(e), buttons: [{ label: 'OK', kind: 'primary' }] });
@@ -291,7 +292,7 @@ export function ExpensesCard({ b }: { b: Booking }) {
   const [add, setAdd] = useState(false);
   const exps = data.expenses.filter((x) => x.bookingId === b.id);
   const pays = data.payouts.filter((x) => x.bookingId === b.id);
-  const p = bookingProfit(data, b);
+  const pc = profitCard(data, b);
   const crewName = (id: string) => data.crew.find((x) => x.id === id)?.name ?? 'Crew';
   const rows = [
     ...exps.map((x) => ({ key: x.id, date: x.date, title: x.category, sub: x.note, amount: x.amount, del: () => A.deleteExpense(x.id) })),
@@ -308,9 +309,25 @@ export function ExpensesCard({ b }: { b: Booking }) {
     <Card>
       <Title size={24}>Expenses & profit</Title>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-        <Kpi label="Expenses" value={rs(p.cost)} accent={c.red} />
-        <Kpi label={`Profit (${p.margin}%)`} value={rs(p.profit)} color={p.profit < 0 ? c.red : c.green} accent={c.green} />
+        <Kpi label="Received so far" value={rs(pc.received)} accent={c.green} />
+        <Kpi label="Costs so far" value={rs(pc.costsSoFar)} accent={c.red} />
+        <Kpi
+          label={`Expected profit (${pc.expectedPct}%)`}
+          value={rs(pc.expectedProfit)}
+          color={pc.low || pc.expectedProfit < 0 ? c.red : c.green}
+          accent={pc.low ? c.red : c.green}
+        />
       </View>
+      {pc.expectedCost > pc.costsSoFar ? (
+        <Txt size={13} muted>
+          Expected costs {rs(pc.expectedCost)}: includes assigned crew not paid yet and the package's album/other costs.
+        </Txt>
+      ) : null}
+      {pc.low ? (
+        <Banner>
+          Profit only {pc.expectedPct}% on {rs(pc.revenue)} — below your {data.settings.profitWarnPct}% limit. Check costs or the price.
+        </Banner>
+      ) : null}
       {rows.length === 0 ? <Txt muted>No expenses yet. Add freelancers, travel, album/lab, rent here.</Txt> : null}
       {rows.map((r, i) => (
         <Row

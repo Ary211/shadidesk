@@ -101,6 +101,11 @@ export interface Settings {
   // Phase 10c
   /** Refund policy printed on the date hold token message. '' = not shown. */
   holdRefundPolicy: string;
+  // Phase 10e
+  /** Profit % below this shows red on a booking. */
+  profitWarnPct: number;
+  /** Target profit % for the "minimum price" suggestion. */
+  profitTargetPct: number;
 }
 
 export interface Booking {
@@ -234,7 +239,16 @@ export interface Package {
   /** Deliverables, one per line: "2 albums\n4K film" */
   deliverables: string;
   price: number;
+  // Phase 10e: cost defaults for the profit estimate.
+  /** Photographers/videographers per event. */
+  crewCount: number;
+  /** Album / print / lab cost for the whole booking. */
+  albumCost: number;
+  /** Travel, editing, other cost for the whole booking. */
+  otherCost: number;
 }
+
+export const PACKAGE_EXTRAS = { crewCount: 2, albumCost: 0, otherCost: 0 } as const satisfies Pick<Package, 'crewCount' | 'albumCost' | 'otherCost'>;
 
 /** One line on a quotation. */
 export interface QuoteItem {
@@ -407,6 +421,8 @@ export const SETTINGS_EXTRAS = {
   quoteTerms: '',
   autopilotDays: '-3,0,3,7',
   holdRefundPolicy: '',
+  profitWarnPct: 20,
+  profitTargetPct: 35,
 } as const satisfies Pick<
   Settings,
   | 'gstin'
@@ -425,5 +441,7 @@ export const SETTINGS_EXTRAS = {
   | 'quoteTerms'
   | 'autopilotDays'
   | 'holdRefundPolicy'
+  | 'profitWarnPct'
+  | 'profitTargetPct'
 >;
 

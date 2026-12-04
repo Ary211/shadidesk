@@ -2,6 +2,7 @@
  * "Quote banao": packages / custom items, discount, validity, events, payment terms, terms -> branded PDF.
  * Saved on the lead, so "Quote accepted" can turn it into a booking without typing anything again.
  */
+import { ProfitEstimate } from './ProfitEstimate';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
@@ -260,6 +261,7 @@ export function QuoteSheet({ lead, quote, onClose }: { lead: Lead | null; quote:
           {rs(total)}
         </Txt>
       </View>
+      <ProfitEstimate price={total} events={q.events.length} packageId={built.items.find((i) => i.packageId)?.packageId ?? null} />
 
       <DateField label="Valid till" value={q.validUntil} onChange={(v) => setQ({ ...q, validUntil: v })} error={errFor('validUntil')} />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>

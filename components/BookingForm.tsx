@@ -14,6 +14,7 @@ import { useMuhurat } from '@/store/useMuhurat';
 import { useStore } from '@/store/useStore';
 import { ChipSelect, DateField, Field } from './form';
 import { HoldWarning } from './DateHold';
+import { ProfitEstimate } from './ProfitEstimate';
 import { PackagePicker, packageText } from './Packages';
 import { Sheet, SheetActions } from './Sheet';
 import { Btn, Note, Txt } from './ui';
@@ -145,6 +146,12 @@ export function BookingForm({
         style={{ minHeight: 80 }}
       />
       <Field label="Total amount (₹)" keyboardType="number-pad" value={f.total} onChangeText={(v) => set('total', v)} error={err.total} />
+      <ProfitEstimate
+        price={parsePositiveAmount(f.total) ?? 0}
+        events={isNew ? (f.events?.length ?? 1) : data.events.filter((e) => e.bookingId === booking?.id).length}
+        packageId={f.packageId ?? null}
+        onUse={(v) => set('total', String(v))}
+      />
 
       {isNew ? (
         <>

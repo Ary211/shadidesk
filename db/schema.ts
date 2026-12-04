@@ -306,6 +306,14 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE settings ADD COLUMN hold_refund_policy TEXT NOT NULL DEFAULT '';
   `,
+  // v13: Profit per booking: package cost defaults and the profit warning/target.
+  `
+  ALTER TABLE packages ADD COLUMN crew_count INTEGER NOT NULL DEFAULT 2;
+  ALTER TABLE packages ADD COLUMN album_cost INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE packages ADD COLUMN other_cost INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE settings ADD COLUMN profit_warn INTEGER NOT NULL DEFAULT 20;
+  ALTER TABLE settings ADD COLUMN profit_target INTEGER NOT NULL DEFAULT 35;
+  `,
 ];
 
 /**

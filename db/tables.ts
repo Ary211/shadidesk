@@ -68,6 +68,8 @@ export const TABLES = {
       quote_terms: x.quoteTerms,
       autopilot_days: x.autopilotDays,
       hold_refund_policy: x.holdRefundPolicy,
+      profit_warn: x.profitWarnPct,
+      profit_target: x.profitTargetPct,
     }),
     false,
   ),
@@ -161,6 +163,9 @@ export const TABLES = {
     events_text: x.events,
     deliverables: x.deliverables,
     price: x.price,
+    crew_count: x.crewCount,
+    album_cost: x.albumCost,
+    other_cost: x.otherCost,
   })),
   expenses: def<Expense>('expenses', ['id'], (x) => ({
     id: x.id,

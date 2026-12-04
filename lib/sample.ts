@@ -22,6 +22,7 @@ import {
   SETTINGS_EXTRAS,
   type WeddingEvent,
   type YMD,
+  PACKAGE_EXTRAS,
 } from './types';
 
 /** Muhurat dates from the prototype (North India list — users should check with their pandit/panchang). */
@@ -135,7 +136,7 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
     ['Destination', '2-3 days, all events', 'Full team travel\n2 albums\nCinematic film + reels', 400000],
     ['Pre-wedding', '1-day shoot, 2 locations', '50 edited photos\n1 reel (60 sec)', 45000],
   ];
-  const packages: Package[] = pkgDef.map(([name, evs, deliverables, price]) => ({ id: newId(), name, events: evs, deliverables, price }));
+  const packages: Package[] = pkgDef.map(([name, evs, deliverables, price]) => ({ ...PACKAGE_EXTRAS, id: newId(), name, events: evs, deliverables, price }));
   const P = (name: string) => packages.find((p) => p.name === name)!.id;
 
   const bookings: Booking[] = [];

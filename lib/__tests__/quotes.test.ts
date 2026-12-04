@@ -31,6 +31,9 @@ const lead: Lead = {
   packageId: null,
 };
 const gold: Package = {
+  crewCount: 2,
+  albumCost: 0,
+  otherCost: 0,
   id: 'P1',
   name: 'Gold',
   events: 'Haldi, Sangeet, Shaadi',

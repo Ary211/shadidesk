@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { confirm } from '@/components/Dialog';
 import { GeneralExpenseSheet } from '@/components/Phase9b';
+import { ProfitByCard } from '@/components/ProfitEstimate';
 import { Btn, Card, Kpi, Note, Screen, Title, Txt } from '@/components/ui';
 import { fmtShort } from '@/lib/dates';
 import * as A from '@/store/actions';
@@ -229,6 +230,8 @@ function OwnerReports() {
           </View>
         ))}
       </Card>
+
+      <ProfitByCard />
 
       <Card>
         <Title size={20}>All-time profit</Title>

@@ -167,7 +167,7 @@ describe('messages', () => {
       convertedBookingId: null,
       packageId: 'p1',
     };
-    const pkg = { id: 'p1', name: 'Gold', events: 'Haldi, Shaadi', deliverables: '', price: 300000 };
+    const pkg = { id: 'p1', name: 'Gold', events: 'Haldi, Shaadi', deliverables: '', price: 300000, crewCount: 2, albumCost: 0, otherCost: 0 };
     const r = leadToBooking(l, '50-50', TODAY, idGen('x'), pkg);
     expect(r.booking).toMatchObject({ package: 'Gold: Haldi, Shaadi', packageId: 'p1', total: 300000 });
     expect(r.milestones.map((m) => m.amount)).toEqual([150000, 150000]);

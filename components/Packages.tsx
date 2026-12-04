@@ -1,7 +1,7 @@
 /** Studio > Packages: list, add/edit sheet, and a picker used by booking + lead forms. */
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { parsePositiveAmount, rs } from '@/lib/money';
+import { parseAmount, parsePositiveAmount, rs } from '@/lib/money';
 import type { Package } from '@/lib/types';
 import * as A from '@/store/actions';
 import { useStore } from '@/store/useStore';
@@ -44,17 +44,27 @@ export { packageText } from '@/lib/builders';
 
 function PackageSheet({ target, onClose }: { target: Package | 'new' | null; onClose: () => void }) {
   const editing = target && target !== 'new' ? target : null;
-  const [f, setF] = useState({ name: '', events: '', deliverables: '', price: '' });
+  const blank = { name: '', events: '', deliverables: '', price: '', crewCount: '2', albumCost: '', otherCost: '' };
+  const [f, setF] = useState(blank);
   const [err, setErr] = useState<{ name?: string; price?: string }>({});
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!target) return;
     setF(
       editing
-        ? { name: editing.name, events: editing.events, deliverables: editing.deliverables, price: String(editing.price) }
-        : { name: '', events: '', deliverables: '', price: '' },
+        ? {
+            name: editing.name,
+            events: editing.events,
+            deliverables: editing.deliverables,
+            price: String(editing.price),
+            crewCount: String(editing.crewCount),
+            albumCost: editing.albumCost ? String(editing.albumCost) : '',
+            otherCost: editing.otherCost ? String(editing.otherCost) : '',
+          }
+        : blank,
     );
     setErr({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target, editing]);
   const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }));
 
@@ -72,6 +82,9 @@ function PackageSheet({ target, onClose }: { target: Package | 'new' | null; onC
       events: f.events.trim(),
       deliverables: f.deliverables.trim(),
       price: price ?? 0,
+      crewCount: Math.min(20, Math.max(0, Math.round(Number(f.crewCount) || 0))),
+      albumCost: parseAmount(f.albumCost) ?? 0,
+      otherCost: parseAmount(f.otherCost) ?? 0,
     });
     setBusy(false);
     if (ok) onClose();
@@ -95,6 +108,10 @@ function PackageSheet({ target, onClose }: { target: Package | 'new' | null; onC
         style={{ minHeight: 110 }}
       />
       <Field label="Price (₹)" keyboardType="number-pad" value={f.price} onChangeText={set('price')} error={err.price} />
+      <Txt w="semibold">Costs (for the profit estimate, only you see these)</Txt>
+      <Field label="Crew per event" keyboardType="number-pad" value={f.crewCount} onChangeText={set('crewCount')} />
+      <Field label="Album / print cost (₹)" keyboardType="number-pad" value={f.albumCost} onChangeText={set('albumCost')} placeholder="0" />
+      <Field label="Travel, editing, other (₹)" keyboardType="number-pad" value={f.otherCost} onChangeText={set('otherCost')} placeholder="0" />
       <SheetActions>
         <Btn label="Cancel" onPress={onClose} />
         <Btn label="Save" kind="primary" disabled={busy} onPress={save} />

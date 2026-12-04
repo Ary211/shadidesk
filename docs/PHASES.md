@@ -24,6 +24,7 @@ phases are committed one after another and decisions are written here instead of
 | 10b | Wasooli Autopilot: auto payment reminders (tap-to-send or WhatsApp Cloud API) | 12.2 | ✅ done |
 | 10c | Date Hold Token: token link, "On hold" dates, paid → booking on the server, auto release | 12.3 | ✅ done |
 | 10d | Client status link: secret revocable page (GitHub Pages), progress, files, balance + Pay | 12.4 | ✅ done |
+| 10e | Profit per booking: card, warning, estimate + minimum price, profit by month/package/source | 12.5 | ✅ done |
 
 The order puts the server (2) before login (3) because login needs the studios/members tables,
 and sync (4) before team (5) because team members only see data once it syncs.
@@ -538,6 +539,33 @@ late payment, cancel, no-price lead), `lib/__tests__/phase10c.test.ts` (7).
 Tests: `supabase/tests/status_link_test.sql` (36 checks: office-only, no private data in the JSON, stages/dates,
 balance, files held back, Razorpay/UPI pay link, regenerate/revoke/deleted → 404, per-IP limit),
 `lib/__tests__/phase10d.test.ts` (3). No local DB change.
+
+### Phase 10e: Profit per booking (spec 12.5)
+
+- **Worked out on the office phone, not the server.** Every input (booking total, milestones, payments, expenses,
+  crew payouts, crew rates, packages) is already synced to owner/manager phones and already office-only in RLS,
+  so profit needs no new server function. Crew, editors and freelancers never receive these rows (tests:
+  `profit_test.sql`) and the screens are office-only.
+- **Booking card** (the existing "Expenses & profit" card): received so far, costs so far (expenses + crew
+  payouts), expected profit and %. Expected costs also count what is still coming: crew assigned to the events at
+  their event rate or usual rate (if more than paid so far), and the package's album / other costs not yet
+  entered (album vs "Album/Lab" expenses, other vs "Travel" + "Other"). Red + a warning when the % is below the
+  studio's limit (Settings → Profit, default 20%).
+- **Estimate before saving** (new/edit booking and the quote sheet): events × the package's crew per event × the
+  studio's average crew rate + album + other cost → "Is price pe andaazan munafa ₹X (Y%)". Below the target
+  (default 35%): "For 35% profit: at least ₹Z" (rounded up to ₹1,000), with "Use this price" on the booking form.
+  No crew rates and no package costs → it says what to fill instead of showing a fake number.
+- **Package costs** (Settings → Packages → edit): crew per event (default 2), album/print cost, travel/editing/other.
+  Local DB **v13** + server columns with range checks; old backups get the defaults.
+- **Reports:** "Profit by month / package / source" card (expected profit per booking, grouped; month = first event,
+  source = the lead that became the booking, else "Direct (no lead)"). The existing cash-based "Profit each month"
+  chart stays (money actually in vs out that month); the new card is per booking.
+
+**Files / tests.** Migration `20261204000011_profit.sql`; `lib/profit.ts`, `components/ProfitEstimate.tsx`
+(estimate, report card, settings card); booking card in `components/BookingExtras.tsx`; package editor in
+`components/Packages.tsx`. Tests: `supabase/tests/profit_test.sql` (16 checks: office reads/edits, ranges, crew /
+editor / freelancer / other studio see nothing), `lib/__tests__/phase10e.test.ts` (6, incl. a hand-calculated
+booking: ₹3,00,000 − ₹63,000 = ₹2,37,000 = 79%).
 
 ### Plan ahead: 9b and the USP phases 10a–10e (spec section 12)
 
