@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { BookingForm } from '@/components/BookingForm';
@@ -82,6 +83,7 @@ export default function Aaj() {
           {rs(v.s.collected)} aa chuka, total {rs(v.s.total)}
         </Txt>
         <MoneyBar s={v.s} />
+        <Btn small kind="ghost" label="📊 Poori report dekho →" onPress={() => router.push('/reports')} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
           <Kpi label="Bookings" value={data.bookings.length} />
           <Kpi label="Agle 14 din events" value={v.up.length} />

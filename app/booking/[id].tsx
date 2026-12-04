@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { BookingForm } from '@/components/BookingForm';
+import { askReview, ExpensesCard, GstCard, makeInvoice, QrSheet } from '@/components/BookingExtras';
 import { confirm, showDialog } from '@/components/Dialog';
 import { MsChip, PaySheet, Row, sendReminder } from '@/components/domain';
 import { ChipSelect, DateField, Field, TimeField, ToggleRow } from '@/components/form';
@@ -42,6 +43,7 @@ export default function BookingDetail() {
   const [addMs, setAddMs] = useState(false);
   const [crewFor, setCrewFor] = useState<WeddingEvent | null>(null);
   const [receipt, setReceipt] = useState(false);
+  const [qr, setQr] = useState<{ b: Booking; m: Milestone } | null>(null);
 
   const v = useMemo(() => {
     if (!b) return null;
@@ -98,6 +100,7 @@ export default function BookingDetail() {
         </Pressable>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Btn label="Receipt" onPress={() => setReceipt(true)} />
+          <Btn label="Invoice PDF" onPress={() => void makeInvoice(b)} />
           <Btn label="Edit" onPress={() => setEdit(true)} />
           <Btn
             label="Delete"
@@ -185,6 +188,7 @@ export default function BookingDetail() {
                 ) : (
                   <>
                     <Btn small kind="whatsapp" label="Reminder" onPress={() => sendReminder(b, m)} />
+                    <Btn small label="QR" accessibilityLabel={`${m.label} ka UPI QR`} onPress={() => setQr({ b, m })} />
                     <Btn small kind="primary" label="Paid" onPress={() => setPay({ b, m })} />
                   </>
                 )}
@@ -257,7 +261,11 @@ export default function BookingDetail() {
         {b.lock && v.baaki > 0 && b.stage >= 3 ? (
           <Banner>{rs(v.baaki)} baaki hai. Client ko watermark wali preview bhejo, final files payment ke baad.</Banner>
         ) : null}
+        {b.stage === STAGE_DELIVERED ? <Btn label="⭐ Google review maango" kind="whatsapp" onPress={() => askReview(b)} /> : null}
       </Card>
+
+      <GstCard b={b} />
+      <ExpensesCard b={b} />
 
       <Card>
         <Title size={24}>Notes</Title>
@@ -266,6 +274,7 @@ export default function BookingDetail() {
 
       <BookingForm visible={edit} booking={b} onClose={() => setEdit(false)} />
       <PaySheet target={pay} onClose={() => setPay(null)} />
+      <QrSheet target={qr} onClose={() => setQr(null)} />
       <AddEventSheet visible={addEv} bookingId={b.id} defaultDate={lastEventDate(v.evs, b.created)} onClose={() => setAddEv(false)} />
       <AddMsSheet visible={addMs} bookingId={b.id} today={today} onClose={() => setAddMs(false)} />
       <CrewPickSheet event={crewFor} onClose={() => setCrewFor(null)} />

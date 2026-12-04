@@ -82,6 +82,7 @@ describe('lead conversion', () => {
     source: 'Instagram',
     stage: 2,
     convertedBookingId: null,
+    packageId: null,
   };
   test('guessEventType', () => {
     expect(guessEventType('Haldi, Shaadi')).toBe('Haldi');
@@ -146,6 +147,7 @@ describe('messages', () => {
       source: '',
       stage: 0,
       convertedBookingId: null,
+      packageId: null,
     });
     expect(t).toContain('Namaste Karan ji');
     expect(t).toContain('₹2,50,000');
@@ -169,5 +171,24 @@ describe('messages', () => {
     const t = receiptText(d, d.bookings[0]!, TODAY);
     expect(t).toContain('Abhi koi nahi');
     expect(t).toContain('Events: —');
+  });
+
+  test('lead with a package: booking gets package text, id and (if no budget) its price', () => {
+    const l = {
+      id: 'l9',
+      name: 'Tanvi',
+      phone: '9888011122',
+      date: '2027-01-15',
+      events: 'Haldi',
+      budget: 0,
+      source: 'Instagram',
+      stage: 2,
+      convertedBookingId: null,
+      packageId: 'p1',
+    };
+    const pkg = { id: 'p1', name: 'Gold', events: 'Haldi, Shaadi', deliverables: '', price: 300000 };
+    const r = leadToBooking(l, '50-50', TODAY, idGen('x'), pkg);
+    expect(r.booking).toMatchObject({ package: 'Gold: Haldi, Shaadi', packageId: 'p1', total: 300000 });
+    expect(r.milestones.map((m) => m.amount)).toEqual([150000, 150000]);
   });
 });

@@ -4,6 +4,7 @@ import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { confirm } from '@/components/Dialog';
 import { openBooking } from '@/components/domain';
 import { ChipSelect, DateField, Field } from '@/components/form';
+import { PackagePicker } from '@/components/Packages';
 import { Sheet, SheetActions } from '@/components/Sheet';
 import { Btn, Chip, Screen, Title, Txt } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
@@ -11,12 +12,15 @@ import { quoteText, validateLead, type Errors } from '@/lib/builders';
 import { openLeads } from '@/lib/calc';
 import { addDays, fmtShort, todayYMD } from '@/lib/dates';
 import { parseAmount, rs } from '@/lib/money';
+import { quoteHtml } from '@/lib/pdf';
 import { peak, suggestedPrice } from '@/lib/peak';
 import { type Lead, LEAD_SOURCES, LEAD_STAGES } from '@/lib/types';
 import { normalizeIndianMobile } from '@/lib/whatsapp';
 import * as A from '@/store/actions';
 import { useStore } from '@/store/useStore';
+import { sharePdf } from '@/utils/pdf';
 import { openWhatsApp } from '@/utils/share';
+import { showDialog } from '@/components/Dialog';
 
 export default function Leads() {
   const { c } = useTheme();
@@ -79,6 +83,19 @@ function LeadCard({ l, onEdit }: { l: Lead; onEdit: () => void }) {
   const data = useStore((s) => s.data);
   const p = peak(data, l.date);
   const i = l.stage;
+  const pkg = data.packages.find((x) => x.id === l.packageId) ?? null;
+  const quotePdf = () =>
+    sharePdf(
+      quoteHtml({ settings: data.settings, lead: l, pkg, packages: data.packages, today: todayYMD(), markup: p.muh ? p.markup : 0 }),
+      `Quote-${l.name}`,
+      'Quote bhejo',
+    ).catch((e) =>
+      showDialog({
+        title: 'Quote nahi bana',
+        message: e instanceof Error ? e.message : String(e),
+        buttons: [{ label: 'Theek hai', kind: 'primary' }],
+      }),
+    );
   return (
     <View style={{ backgroundColor: c.bg, borderRadius: 12, borderWidth: 1, borderColor: c.line, padding: 12, gap: 4 }}>
       <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel={`${l.name} edit`} style={{ gap: 4 }}>
@@ -89,6 +106,7 @@ function LeadCard({ l, onEdit }: { l: Lead; onEdit: () => void }) {
         <Txt size={14} muted>
           {rs(l.budget)} · {l.source}
         </Txt>
+        {pkg ? <Chip label={`📦 ${pkg.name}`} /> : null}
         {p.muh ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 2 }}>
             <Chip tone="gold" label={`Muhurat · +${p.markup}%`} />
@@ -98,6 +116,7 @@ function LeadCard({ l, onEdit }: { l: Lead; onEdit: () => void }) {
       </Pressable>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
         {i < 2 ? <Btn small kind="whatsapp" label="Quote" onPress={() => void openWhatsApp(l.phone, quoteText(data.settings, l))} /> : null}
+        {i < 2 && (pkg || data.packages.length) ? <Btn small label="Quote banao (PDF)" onPress={() => void quotePdf()} /> : null}
         {i > 0 ? <Btn small label="←" accessibilityLabel="Peeche" onPress={() => void A.moveLead(l, -1)} /> : null}
         {i < 3 ? <Btn small label="→" accessibilityLabel="Aage" onPress={() => void A.moveLead(l, 1)} /> : null}
         {i === 2 ? (
@@ -122,7 +141,15 @@ function LeadCard({ l, onEdit }: { l: Lead; onEdit: () => void }) {
 
 function LeadSheet({ target, onClose }: { target: Lead | 'new' | null; onClose: () => void }) {
   const editing = target && target !== 'new' ? target : null;
-  const blank = () => ({ name: '', phone: '', date: addDays(todayYMD(), 60), events: '', budget: '', source: 'Instagram' as string });
+  const blank = () => ({
+    name: '',
+    phone: '',
+    date: addDays(todayYMD(), 60),
+    events: '',
+    budget: '',
+    source: 'Instagram' as string,
+    packageId: null as string | null,
+  });
   const [f, setF] = useState(blank);
   const [err, setErr] = useState<Errors<'name' | 'phone' | 'date' | 'budget'>>({});
   useEffect(() => {
@@ -136,6 +163,7 @@ function LeadSheet({ target, onClose }: { target: Lead | 'new' | null; onClose: 
               events: editing.events,
               budget: editing.budget ? String(editing.budget) : '',
               source: editing.source,
+              packageId: editing.packageId,
             }
           : blank(),
       );
@@ -143,7 +171,7 @@ function LeadSheet({ target, onClose }: { target: Lead | 'new' | null; onClose: 
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target]);
-  const set = (k: keyof ReturnType<typeof blank>) => (v: string) => setF((p) => ({ ...p, [k]: v }));
+  const set = (k: Exclude<keyof ReturnType<typeof blank>, 'packageId'>) => (v: string) => setF((p) => ({ ...p, [k]: v }));
   // Keep a custom source (e.g. "Referral (Mehra family)") selectable when editing.
   const sources = editing && !LEAD_SOURCES.includes(editing.source as never) ? [...LEAD_SOURCES, editing.source] : [...LEAD_SOURCES];
 
@@ -152,6 +180,12 @@ function LeadSheet({ target, onClose }: { target: Lead | 'new' | null; onClose: 
       <Field label="Naam" value={f.name} onChangeText={set('name')} error={err.name} />
       <Field label="Phone" keyboardType="phone-pad" value={f.phone} onChangeText={set('phone')} error={err.phone} />
       <DateField label="Shaadi ki date" value={f.date} onChange={set('date')} error={err.date} />
+      <PackagePicker
+        value={f.packageId}
+        onPick={(pk) =>
+          setF((x) => ({ ...x, packageId: pk?.id ?? null, ...(pk ? { events: pk.events || x.events, budget: String(pk.price) } : {}) }))
+        }
+      />
       <Field label="Events" placeholder="Haldi, Sangeet, Shaadi" value={f.events} onChangeText={set('events')} />
       <Field label="Budget (₹)" keyboardType="number-pad" value={f.budget} onChangeText={set('budget')} error={err.budget} />
       <ChipSelect label="Kahan se aaya" options={sources} value={f.source} onChange={set('source')} />
@@ -174,6 +208,7 @@ function LeadSheet({ target, onClose }: { target: Lead | 'new' | null; onClose: 
               source: f.source,
               stage: editing?.stage ?? 0,
               convertedBookingId: editing?.convertedBookingId ?? null,
+              packageId: f.packageId,
             });
             if (ok) onClose();
           }}

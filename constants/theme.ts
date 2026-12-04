@@ -11,6 +11,8 @@ export const light = {
   rail: MAROON,
   /** Primary buttons/switches. Same as rail in light; brighter in dark so it stands out on the dark ground. */
   primary: MAROON,
+  /** Chart bars (validated: lightness band + >=3:1 vs panel). */
+  chart: '#a8264f',
   onRail: '#ffffff',
   gold: GOLD,
   onGold: '#2a0a14',
@@ -33,6 +35,7 @@ export const dark: Colors = {
   line: '#3b2330',
   rail: '#2b0a18',
   primary: '#a3224f',
+  chart: '#d6456f',
   onRail: '#ffffff',
   gold: GOLD,
   onGold: '#2a0a14',

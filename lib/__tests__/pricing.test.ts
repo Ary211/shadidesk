@@ -98,7 +98,7 @@ describe('peak', () => {
   });
 
   test('counts only live leads for that date', () => {
-    const l = { phone: '', events: '', budget: 0, source: '', convertedBookingId: null };
+    const l = { phone: '', events: '', budget: 0, source: '', convertedBookingId: null, packageId: null };
     const d = {
       ...base(),
       leads: [

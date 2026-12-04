@@ -6,12 +6,14 @@ import { fmtShort, isValidYMD } from './dates';
 import { makeMilestones } from './milestones';
 import { parseAmount, parsePositiveAmount, rs } from './money';
 import {
+  BOOKING_EXTRAS,
   type Booking,
   type Data,
   type EventType,
   type IdGen,
   type Lead,
   type Milestone,
+  type Package,
   type Settings,
   type SplitKey,
   type WeddingEvent,
@@ -35,6 +37,8 @@ export interface BookingInput {
   date?: string;
   venue?: string;
   split?: SplitKey;
+  /** Picked from Studio > Packages (optional). */
+  packageId?: string | null;
 }
 
 export type BookingField = 'client' | 'phone' | 'total' | 'date';
@@ -58,6 +62,8 @@ export function newBookingRecords(
   const total = parsePositiveAmount(i.total) ?? 0;
   const date = i.date && isValidYMD(i.date) ? i.date : today;
   const booking: Booking = {
+    ...BOOKING_EXTRAS,
+    packageId: i.packageId ?? null,
     id,
     client: i.client.trim(),
     phone: normalizeIndianMobile(i.phone) ?? i.phone.trim(),
@@ -91,8 +97,12 @@ export function editedBooking(b: Booking, i: BookingInput): Booking {
     city: i.city.trim(),
     package: i.pkg.trim(),
     total: parsePositiveAmount(i.total) ?? b.total,
+    packageId: i.packageId === undefined ? b.packageId : i.packageId,
   };
 }
+
+/** "Gold: Haldi, Sangeet, Shaadi" - the package text saved on a booking. */
+export const packageText = (p: Pick<Package, 'name' | 'events'>) => (p.events ? `${p.name}: ${p.events}` : p.name);
 
 /* ---------- lead -> booking ---------- */
 
@@ -107,16 +117,19 @@ export function leadToBooking(
   split: SplitKey,
   today: YMD,
   newId: IdGen,
+  pkg: Package | null = null,
 ): { booking: Booking; events: WeddingEvent[]; milestones: Milestone[]; lead: Lead } {
   const id = newId();
-  const total = Math.max(0, Math.round(l.budget || 0));
+  const total = Math.max(0, Math.round(l.budget || pkg?.price || 0));
   const date = isValidYMD(l.date) ? l.date : today;
   const booking: Booking = {
+    ...BOOKING_EXTRAS,
+    packageId: pkg?.id ?? l.packageId,
     id,
     client: l.name,
     phone: l.phone,
     city: '',
-    package: l.events,
+    package: pkg ? packageText(pkg) : l.events,
     total,
     created: today,
     notes: 'Lead se aaya: ' + l.source,

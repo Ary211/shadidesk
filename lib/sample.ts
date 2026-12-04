@@ -3,7 +3,25 @@
  * so it always looks alive: some payments overdue, a crew clash, a locked album, etc.
  */
 import { addDays } from './dates';
-import type { Booking, Crew, CrewPayout, Data, EventType, IdGen, Lead, Milestone, PaymentMode, Settings, WeddingEvent, YMD } from './types';
+import {
+  BOOKING_EXTRAS,
+  type Booking,
+  type Crew,
+  type CrewPayout,
+  type Data,
+  type EventType,
+  type Expense,
+  type ExpenseCategory,
+  type IdGen,
+  type Lead,
+  type Milestone,
+  type Package,
+  type PaymentMode,
+  type Settings,
+  SETTINGS_EXTRAS,
+  type WeddingEvent,
+  type YMD,
+} from './types';
 
 /** Muhurat dates from the prototype (North India list — users should check with their pandit/panchang). */
 export const DEFAULT_MUHURAT: YMD[] = [
@@ -65,11 +83,12 @@ export function defaultSettings(): Settings {
     reminderTemplate: DEFAULT_REMINDER_TEMPLATE,
     quoteTemplate: DEFAULT_QUOTE_TEMPLATE,
     isSample: false,
+    ...SETTINGS_EXTRAS,
   };
 }
 
 export function emptyData(settings: Settings = defaultSettings(), muhurat: YMD[] = DEFAULT_MUHURAT.slice()): Data {
-  return { settings, bookings: [], events: [], milestones: [], crew: [], payouts: [], leads: [], muhurat };
+  return { settings, bookings: [], events: [], milestones: [], crew: [], payouts: [], leads: [], muhurat, packages: [], expenses: [] };
 }
 
 export function buildSampleData(today: YMD, newId: IdGen): Data {
@@ -86,16 +105,31 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
   // c1..c5 in the prototype
   const C = (n: number): string => crew[n - 1]!.id;
 
+  const pkgDef: [string, string, string, number][] = [
+    ['Silver', 'Haldi/Roka, Shaadi', 'Candid + traditional photos\n1 album (40 pages)\nHighlight film (3-4 min)', 140000],
+    [
+      'Gold',
+      'Haldi, Sangeet, Shaadi, Reception',
+      'Candid + traditional photos\n2 albums (60 pages)\nCinematic film + teaser\nDrone (1 event)',
+      300000,
+    ],
+    ['Destination', '2-3 din, sab events', 'Full team travel\n2 albums\nCinematic film + reels', 400000],
+    ['Pre-wedding', '1 din shoot, 2 locations', '50 edited photos\n1 reel (60 sec)', 45000],
+  ];
+  const packages: Package[] = pkgDef.map(([name, evs, deliverables, price]) => ({ id: newId(), name, events: evs, deliverables, price }));
+  const P = (name: string) => packages.find((p) => p.name === name)!.id;
+
   const bookings: Booking[] = [];
   const events: WeddingEvent[] = [];
   const milestones: Milestone[] = [];
 
   type Ev = [EventType, number, string, string, number[]];
   type Ms = [string, number, number, number?, PaymentMode?];
-  const add = (b: Omit<Booking, 'id' | 'created'> & { createdDay: number }, evs: Ev[], mss: Ms[]): string => {
+  type NewB = Omit<Booking, 'id' | 'created' | keyof typeof BOOKING_EXTRAS> & Partial<Booking> & { createdDay: number };
+  const add = (b: NewB, evs: Ev[], mss: Ms[]): string => {
     const id = newId();
     const { createdDay, ...rest } = b;
-    bookings.push({ id, created: d(createdDay), ...rest });
+    bookings.push({ ...BOOKING_EXTRAS, id, created: d(createdDay), ...rest });
     for (const [type, day, time, venue, cr] of evs) {
       events.push({ id: newId(), bookingId: id, type, date: d(day), time, venue, crew: cr.map(C) });
     }
@@ -126,6 +160,7 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
       notes: 'Sangeet pe drone chahiye. Dulhan ki side se contact: Mrs. Mehra.',
       stage: 0,
       lock: true,
+      packageId: P('Gold'),
     },
     [
       ['Haldi', 6, '10:00', 'Mehra residence, Sector 8', [4]],
@@ -150,6 +185,7 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
       notes: 'Album mein family photos zyada chahiye.',
       stage: 2,
       lock: true,
+      packageId: P('Silver'),
     },
     [
       ['Roka', -20, '12:00', 'Gill farmhouse', [4]],
@@ -172,6 +208,9 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
       notes: 'Travel aur stay client ki taraf se.',
       stage: 0,
       lock: true,
+      packageId: P('Destination'),
+      gst: true,
+      igst: true,
     },
     [
       ['Mehendi', 20, '16:00', 'Taj Falaknuma', [1]],
@@ -194,6 +233,7 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
       notes: '',
       stage: 0,
       lock: false,
+      packageId: P('Pre-wedding'),
     },
     [['Pre-wedding', 3, '06:30', 'Kasauli hills', [1, 3]]],
     [
@@ -220,7 +260,7 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
       ['Delivery pe (30%)', 42000, 38],
     ],
   );
-  add(
+  const b6 = add(
     {
       client: 'Pooja & Nikhil Bansal',
       phone: '9872066778',
@@ -231,6 +271,7 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
       notes: 'Album lab se aa gaya, delivery baaki.',
       stage: 4,
       lock: true,
+      gst: true,
     },
     [
       ['Mehendi', -41, '15:00', 'Bansal residence', [1, 4]],
@@ -247,6 +288,22 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
   const payouts: CrewPayout[] = crewDef.flatMap(([, , , , paid], i) =>
     paid > 0 ? [{ id: newId(), crewId: crew[i]!.id, bookingId: b2, amount: paid, date: d(-10) }] : [],
   );
+
+  const expDef: [string, ExpenseCategory, number, number, string][] = [
+    [b2, 'Travel', 2500, -12, 'Gaadi + petrol'],
+    [b2, 'Album/Lab', 9000, -4, '1 album print'],
+    [b6, 'Freelancer', 6000, -40, 'Extra candid (Shaadi)'],
+    [b6, 'Album/Lab', 16000, -8, '2 albums print'],
+    [b6, 'Equipment rent', 3500, -41, 'Gimbal + lights'],
+  ];
+  const expenses: Expense[] = expDef.map(([bookingId, category, amount, day, note]) => ({
+    id: newId(),
+    bookingId,
+    category,
+    amount,
+    date: d(day),
+    note,
+  }));
 
   // Lead dates: the first muhurat date on/after N days from today (like the prototype's nm()).
   const nm = (n: number) => DEFAULT_MUHURAT.find((x) => x >= d(n)) ?? d(n);
@@ -267,7 +324,10 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
     source,
     stage,
     convertedBookingId: null,
+    packageId: null,
   }));
+  leads[1]!.packageId = P('Gold');
+  leads[2]!.packageId = P('Destination');
 
   return {
     settings: {
@@ -280,6 +340,10 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
       reminderTemplate: DEFAULT_REMINDER_TEMPLATE,
       quoteTemplate: DEFAULT_QUOTE_TEMPLATE,
       isSample: true,
+      ...SETTINGS_EXTRAS,
+      gstin: '03ABCDE1234F1Z5',
+      address: 'SCO 12, Sector 17, Chandigarh',
+      reviewLink: 'https://g.page/r/lens-and-lights/review',
     },
     bookings,
     events,
@@ -288,5 +352,7 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
     payouts,
     leads,
     muhurat: DEFAULT_MUHURAT.slice(),
+    packages,
+    expenses,
   };
 }

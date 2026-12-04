@@ -14,6 +14,10 @@ import { defaultSettings, DEFAULT_MUHURAT } from './sample';
 import {
   type Booking,
   type Crew,
+  EXPENSE_CATEGORIES,
+  type Expense,
+  type ExpenseCategory,
+  type Package,
   type CrewPayout,
   type Data,
   EVENT_TYPES,
@@ -84,6 +88,13 @@ function settingsFrom(o: unknown, legacy: boolean): Settings {
     reminderTemplate: str(legacy ? s.tmpl : s.reminderTemplate) || d.reminderTemplate,
     quoteTemplate: str(legacy ? s.qtmpl : s.quoteTemplate) || d.quoteTemplate,
     isSample: false,
+    gstin: str(s.gstin).trim().toUpperCase(),
+    address: str(s.address),
+    gstRate: s.gstRate == null ? d.gstRate : clamp(int(s.gstRate), 0, 28),
+    invoicePrefix: str(s.invoicePrefix).trim() || d.invoicePrefix,
+    invoiceFy: /^\d{4}-\d{2}$/.test(str(s.invoiceFy)) ? str(s.invoiceFy) : '',
+    invoiceNext: Math.max(1, int(s.invoiceNext)),
+    reviewLink: str(s.reviewLink).trim(),
   };
 }
 
@@ -91,11 +102,14 @@ function settingsFrom(o: unknown, legacy: boolean): Settings {
 function clean(d: Data): Data {
   const bookingIds = new Set(d.bookings.map((b) => b.id));
   const crewIds = new Set(d.crew.map((c) => c.id));
+  const pkgIds = new Set(d.packages.map((p) => p.id).filter(Boolean));
+  const pkg = (id: string | null) => (id && pkgIds.has(id) ? id : null);
   const seen = new Set<string>();
   const uniq = <T extends { id: string }>(x: T) => (x.id && !seen.has(x.id) ? (seen.add(x.id), true) : false);
   return {
     ...d,
-    bookings: d.bookings.filter(uniq),
+    packages: d.packages.filter(uniq),
+    bookings: d.bookings.filter(uniq).map((b) => ({ ...b, packageId: pkg(b.packageId) })),
     crew: d.crew.filter(uniq),
     events: d.events
       .filter((e) => bookingIds.has(e.bookingId) && isValidYMD(e.date) && uniq(e))
@@ -109,7 +123,9 @@ function clean(d: Data): Data {
       .map((l) => ({
         ...l,
         convertedBookingId: l.convertedBookingId && bookingIds.has(l.convertedBookingId) ? l.convertedBookingId : null,
+        packageId: pkg(l.packageId),
       })),
+    expenses: d.expenses.filter((x) => bookingIds.has(x.bookingId) && isValidYMD(x.date) && x.amount > 0 && uniq(x)),
     muhurat: [...new Set(d.muhurat.filter(isValidYMD))].sort(),
   };
 }
@@ -126,6 +142,11 @@ function bookingFrom(o: Obj, today: YMD, legacy: boolean): Booking {
     notes: str(o.notes),
     stage: clamp(int(o.stage), 0, 5),
     lock: o.lock == null ? true : bool(o.lock),
+    gst: bool(o.gst),
+    gstRate: o.gstRate == null ? 18 : clamp(int(o.gstRate), 0, 28),
+    igst: bool(o.igst),
+    invoiceNo: str(o.invoiceNo),
+    packageId: o.packageId == null || o.packageId === '' ? null : str(o.packageId),
   };
 }
 
@@ -190,9 +211,33 @@ function fromOwn(o: Obj, today: YMD): Data {
           source: str(l.source),
           stage: clamp(int(l.stage), 0, 3),
           convertedBookingId: l.convertedBookingId == null ? null : str(l.convertedBookingId),
+          packageId: l.packageId == null || l.packageId === '' ? null : str(l.packageId),
         }),
       ),
     muhurat: arr(d.muhurat).map((x) => str(x)),
+    packages: arr(d.packages)
+      .filter(isObj)
+      .map(
+        (p): Package => ({
+          id: str(p.id),
+          name: str(p.name).trim() || 'Package',
+          events: str(p.events),
+          deliverables: str(p.deliverables),
+          price: int(p.price),
+        }),
+      ),
+    expenses: arr(d.expenses)
+      .filter(isObj)
+      .map(
+        (x): Expense => ({
+          id: str(x.id),
+          bookingId: str(x.bookingId),
+          category: ((EXPENSE_CATEGORIES as readonly string[]).includes(str(x.category)) ? str(x.category) : 'Other') as ExpenseCategory,
+          amount: int(x.amount),
+          date: str(x.date),
+          note: str(x.note),
+        }),
+      ),
   };
 }
 
@@ -249,6 +294,7 @@ function fromPrototype(o: Obj, today: YMD, newId: IdGen): Data {
       source: str(l.src),
       stage: clamp(int(l.stage), 0, 3),
       convertedBookingId: null,
+      packageId: null,
     }));
   return {
     settings: settingsFrom(o.settings, true),
@@ -259,6 +305,8 @@ function fromPrototype(o: Obj, today: YMD, newId: IdGen): Data {
     payouts,
     leads,
     muhurat: Array.isArray(o.muhurat) ? o.muhurat.map((x) => str(x)) : DEFAULT_MUHURAT.slice(),
+    packages: [],
+    expenses: [],
   };
 }
 

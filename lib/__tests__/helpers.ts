@@ -1,5 +1,5 @@
 import { emptyData } from '../sample';
-import type { Booking, Crew, Data, Milestone, WeddingEvent } from '../types';
+import { BOOKING_EXTRAS, type Booking, Crew, Data, Milestone, WeddingEvent } from '../types';
 
 export const TODAY = '2026-12-03';
 
@@ -10,6 +10,7 @@ export function idGen(prefix = 'id'): () => string {
 
 export function booking(p: Partial<Booking> = {}): Booking {
   return {
+    ...BOOKING_EXTRAS,
     id: 'b1',
     client: 'Test Client',
     phone: '9876543210',

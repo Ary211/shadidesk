@@ -10,6 +10,7 @@ import { type Booking, type EventType, EVENT_TYPES, SPLIT_KEYS, type SplitKey } 
 import { createBooking, saveBooking } from '@/store/actions';
 import { useStore } from '@/store/useStore';
 import { ChipSelect, DateField, Field } from './form';
+import { PackagePicker, packageText } from './Packages';
 import { Sheet, SheetActions } from './Sheet';
 import { Btn, Note, Txt } from './ui';
 
@@ -24,6 +25,7 @@ function initial(b: Booking | undefined, split: SplitKey): BookingInput {
     date: addDays(todayYMD(), 30),
     venue: '',
     split,
+    packageId: b ? b.packageId : null,
   };
 }
 
@@ -100,6 +102,10 @@ export function BookingForm({
         error={err.phone}
       />
       <Field label="Shehar" value={f.city} onChangeText={(v) => set('city', v)} />
+      <PackagePicker
+        value={f.packageId ?? null}
+        onPick={(p) => setF((x) => ({ ...x, packageId: p?.id ?? null, ...(p ? { pkg: packageText(p), total: String(p.price) } : {}) }))}
+      />
       <Field label="Package" placeholder="Gold: 3 din, album, film" value={f.pkg} onChangeText={(v) => set('pkg', v)} />
       <Field label="Total amount (₹)" keyboardType="number-pad" value={f.total} onChangeText={(v) => set('total', v)} error={err.total} />
 

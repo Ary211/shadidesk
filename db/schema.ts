@@ -122,6 +122,46 @@ export const MIGRATIONS: string[] = [
     value TEXT NOT NULL
   );
   `,
+  // v2: GST invoices, packages, expenses, review link
+  `
+  ALTER TABLE settings ADD COLUMN gstin TEXT NOT NULL DEFAULT '';
+  ALTER TABLE settings ADD COLUMN address TEXT NOT NULL DEFAULT '';
+  ALTER TABLE settings ADD COLUMN gst_rate INTEGER NOT NULL DEFAULT 18;
+  ALTER TABLE settings ADD COLUMN invoice_prefix TEXT NOT NULL DEFAULT 'SD';
+  ALTER TABLE settings ADD COLUMN invoice_fy TEXT NOT NULL DEFAULT '';
+  ALTER TABLE settings ADD COLUMN invoice_next INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE settings ADD COLUMN review_link TEXT NOT NULL DEFAULT '';
+
+  ALTER TABLE bookings ADD COLUMN gst INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE bookings ADD COLUMN gst_rate INTEGER NOT NULL DEFAULT 18;
+  ALTER TABLE bookings ADD COLUMN igst INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE bookings ADD COLUMN invoice_no TEXT NOT NULL DEFAULT '';
+  ALTER TABLE bookings ADD COLUMN package_id TEXT;
+
+  ALTER TABLE leads ADD COLUMN package_id TEXT;
+
+  CREATE TABLE packages (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    events_text TEXT NOT NULL DEFAULT '',
+    deliverables TEXT NOT NULL DEFAULT '',
+    price INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+  );
+
+  CREATE TABLE expenses (
+    id TEXT PRIMARY KEY NOT NULL,
+    booking_id TEXT NOT NULL REFERENCES bookings(id),
+    category TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+  );
+  CREATE INDEX idx_expenses_booking ON expenses(booking_id);
+  `,
 ];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {

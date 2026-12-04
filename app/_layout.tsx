@@ -4,6 +4,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { useSync } from '@/store/useSync';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DialogHost } from '@/components/Dialog';
@@ -19,7 +20,8 @@ export default function RootLayout() {
   const { c } = useTheme();
 
   useEffect(() => {
-    void init();
+    // Local data first (instant, offline); cloud sync starts after it.
+    void init().then(() => useSync.getState().init());
   }, [init]);
 
   // If fonts fail (rare), carry on with system fonts rather than block the app.
@@ -53,6 +55,17 @@ export default function RootLayout() {
             headerShown: true,
             title: 'Booking',
             headerBackTitle: 'Bookings',
+            headerStyle: { backgroundColor: c.rail },
+            headerTintColor: c.onRail,
+            headerTitleStyle: { fontFamily: fonts.semibold },
+          }}
+        />
+        <Stack.Screen
+          name="reports"
+          options={{
+            headerShown: true,
+            title: 'Reports',
+            headerBackTitle: 'Wapas',
             headerStyle: { backgroundColor: c.rail },
             headerTintColor: c.onRail,
             headerTitleStyle: { fontFamily: fonts.semibold },

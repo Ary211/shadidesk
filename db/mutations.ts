@@ -1,72 +1,48 @@
 /**
- * Single-record writes. Each sets updated_at; deletes are soft (deleted_at) so they can sync later.
+ * Single-record writes. Each sets updated_at; deletes are soft (deleted_at) so they sync to other devices.
  * Multi-row changes run in one transaction: all or nothing.
  */
 import type { SQLiteDatabase } from 'expo-sqlite';
-import type { Booking, Crew, CrewPayout, Lead, Milestone, WeddingEvent } from '@/lib/types';
+import { nextInvoice } from '@/lib/gst';
+import type { Booking, Crew, CrewPayout, Expense, Lead, Milestone, Package, WeddingEvent, YMD } from '@/lib/types';
 import { now } from './repo';
+import { save } from './tables';
 
-export async function upsertBooking(db: SQLiteDatabase, x: Booking): Promise<void> {
-  await db.runAsync(
-    `INSERT INTO bookings (id, client, phone, city, package, total, created, notes, stage, lock, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?)
-     ON CONFLICT(id) DO UPDATE SET client=excluded.client, phone=excluded.phone, city=excluded.city,
-       package=excluded.package, total=excluded.total, created=excluded.created, notes=excluded.notes,
-       stage=excluded.stage, lock=excluded.lock, updated_at=excluded.updated_at, deleted_at=NULL`,
-    x.id,
-    x.client,
-    x.phone,
-    x.city,
-    x.package,
-    x.total,
-    x.created,
-    x.notes,
-    x.stage,
-    x.lock ? 1 : 0,
-    now(),
-  );
-}
+export const upsertBooking = (db: SQLiteDatabase, x: Booking) => save(db, 'bookings', x, now());
+export const upsertEventRow = (db: SQLiteDatabase, x: WeddingEvent) => save(db, 'events', x, now());
+export const upsertMilestone = (db: SQLiteDatabase, x: Milestone) => save(db, 'milestones', x, now());
+export const upsertCrew = (db: SQLiteDatabase, x: Crew) => save(db, 'crew', x, now());
+export const insertPayout = (db: SQLiteDatabase, x: CrewPayout) => save(db, 'crew_payouts', x, now());
+export const upsertLead = (db: SQLiteDatabase, x: Lead) => save(db, 'leads', x, now());
+export const upsertPackage = (db: SQLiteDatabase, x: Package) => save(db, 'packages', x, now());
+export const upsertExpense = (db: SQLiteDatabase, x: Expense) => save(db, 'expenses', x, now());
 
-/** Partial update of booking columns (notes, stage, lock...). */
-export async function patchBooking(
-  db: SQLiteDatabase,
-  id: string,
-  p: Partial<Pick<Booking, 'notes' | 'stage' | 'lock' | 'total'>>,
-): Promise<void> {
+type Patchable = Pick<Booking, 'notes' | 'stage' | 'lock' | 'total' | 'gst' | 'gstRate' | 'igst'>;
+const PATCH_COLS: Record<keyof Patchable, string> = {
+  notes: 'notes',
+  stage: 'stage',
+  lock: 'lock',
+  total: 'total',
+  gst: 'gst',
+  gstRate: 'gst_rate',
+  igst: 'igst',
+};
+
+/** Partial update of booking columns (notes, stage, lock, GST...). */
+export async function patchBooking(db: SQLiteDatabase, id: string, p: Partial<Patchable>): Promise<void> {
   const cols: string[] = [];
   const vals: (string | number)[] = [];
-  if (p.notes !== undefined) (cols.push('notes = ?'), vals.push(p.notes));
-  if (p.stage !== undefined) (cols.push('stage = ?'), vals.push(p.stage));
-  if (p.lock !== undefined) (cols.push('lock = ?'), vals.push(p.lock ? 1 : 0));
-  if (p.total !== undefined) (cols.push('total = ?'), vals.push(p.total));
+  for (const [k, col] of Object.entries(PATCH_COLS) as [keyof Patchable, string][]) {
+    const v = p[k];
+    if (v === undefined) continue;
+    cols.push(`${col} = ?`);
+    vals.push(typeof v === 'boolean' ? (v ? 1 : 0) : v);
+  }
   if (!cols.length) return;
   await db.runAsync(`UPDATE bookings SET ${cols.join(', ')}, updated_at = ? WHERE id = ?`, ...vals, now(), id);
 }
 
-export async function upsertEventRow(db: SQLiteDatabase, x: WeddingEvent): Promise<void> {
-  await db.runAsync(
-    `INSERT INTO events (id, booking_id, type, date, time, venue, updated_at) VALUES (?,?,?,?,?,?,?)
-     ON CONFLICT(id) DO UPDATE SET booking_id=excluded.booking_id, type=excluded.type, date=excluded.date,
-       time=excluded.time, venue=excluded.venue, updated_at=excluded.updated_at, deleted_at=NULL`,
-    x.id,
-    x.bookingId,
-    x.type,
-    x.date,
-    x.time,
-    x.venue,
-    now(),
-  );
-}
-
-export async function assignCrew(db: SQLiteDatabase, eventId: string, crewId: string): Promise<void> {
-  await db.runAsync(
-    `INSERT INTO event_crew (event_id, crew_id, updated_at) VALUES (?,?,?)
-     ON CONFLICT(event_id, crew_id) DO UPDATE SET deleted_at=NULL, updated_at=excluded.updated_at`,
-    eventId,
-    crewId,
-    now(),
-  );
-}
+export const assignCrew = (db: SQLiteDatabase, eventId: string, crewId: string) => save(db, 'event_crew', { eventId, crewId }, now());
 
 export async function unassignCrew(db: SQLiteDatabase, eventId: string, crewId: string): Promise<void> {
   const t = now();
@@ -79,71 +55,7 @@ export async function unassignCrew(db: SQLiteDatabase, eventId: string, crewId: 
   );
 }
 
-export async function upsertMilestone(db: SQLiteDatabase, x: Milestone): Promise<void> {
-  await db.runAsync(
-    `INSERT INTO milestones (id, booking_id, label, amount, due, paid, paid_on, mode, updated_at) VALUES (?,?,?,?,?,?,?,?,?)
-     ON CONFLICT(id) DO UPDATE SET booking_id=excluded.booking_id, label=excluded.label, amount=excluded.amount,
-       due=excluded.due, paid=excluded.paid, paid_on=excluded.paid_on, mode=excluded.mode,
-       updated_at=excluded.updated_at, deleted_at=NULL`,
-    x.id,
-    x.bookingId,
-    x.label,
-    x.amount,
-    x.due,
-    x.paid ? 1 : 0,
-    x.paidOn,
-    x.mode,
-    now(),
-  );
-}
-
-export async function upsertCrew(db: SQLiteDatabase, x: Crew): Promise<void> {
-  await db.runAsync(
-    `INSERT INTO crew (id, name, role, rate_per_event, phone, updated_at) VALUES (?,?,?,?,?,?)
-     ON CONFLICT(id) DO UPDATE SET name=excluded.name, role=excluded.role, rate_per_event=excluded.rate_per_event,
-       phone=excluded.phone, updated_at=excluded.updated_at, deleted_at=NULL`,
-    x.id,
-    x.name,
-    x.role,
-    x.rate,
-    x.phone,
-    now(),
-  );
-}
-
-export async function insertPayout(db: SQLiteDatabase, x: CrewPayout): Promise<void> {
-  await db.runAsync(
-    `INSERT INTO crew_payouts (id, crew_id, booking_id, amount, date, updated_at) VALUES (?,?,?,?,?,?)`,
-    x.id,
-    x.crewId,
-    x.bookingId,
-    x.amount,
-    x.date,
-    now(),
-  );
-}
-
-export async function upsertLead(db: SQLiteDatabase, x: Lead): Promise<void> {
-  await db.runAsync(
-    `INSERT INTO leads (id, name, phone, date, events_text, budget, source, stage, converted_booking_id, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?)
-     ON CONFLICT(id) DO UPDATE SET name=excluded.name, phone=excluded.phone, date=excluded.date,
-       events_text=excluded.events_text, budget=excluded.budget, source=excluded.source, stage=excluded.stage,
-       converted_booking_id=excluded.converted_booking_id, updated_at=excluded.updated_at, deleted_at=NULL`,
-    x.id,
-    x.name,
-    x.phone,
-    x.date,
-    x.events,
-    x.budget,
-    x.source,
-    x.stage,
-    x.convertedBookingId,
-    now(),
-  );
-}
-
-type SoftTable = 'bookings' | 'events' | 'milestones' | 'crew' | 'crew_payouts' | 'leads';
+type SoftTable = 'bookings' | 'events' | 'milestones' | 'crew' | 'crew_payouts' | 'leads' | 'packages' | 'expenses';
 
 export async function softDelete(db: SQLiteDatabase, table: SoftTable, id: string): Promise<void> {
   const t = now();
@@ -159,7 +71,7 @@ export async function deleteEvent(db: SQLiteDatabase, eventId: string): Promise<
   });
 }
 
-/** Delete a booking with its events, crew assignments and milestones. */
+/** Delete a booking with its events, crew assignments, milestones and expenses. Linked payouts are kept (unlinked). */
 export async function deleteBooking(db: SQLiteDatabase, bookingId: string): Promise<void> {
   const t = now();
   await db.withTransactionAsync(async () => {
@@ -170,8 +82,15 @@ export async function deleteBooking(db: SQLiteDatabase, bookingId: string): Prom
       t,
       bookingId,
     );
-    await db.runAsync('UPDATE events SET deleted_at = ?, updated_at = ? WHERE booking_id = ? AND deleted_at IS NULL', t, t, bookingId);
-    await db.runAsync('UPDATE milestones SET deleted_at = ?, updated_at = ? WHERE booking_id = ? AND deleted_at IS NULL', t, t, bookingId);
+    for (const table of ['events', 'milestones', 'expenses']) {
+      await db.runAsync(`UPDATE ${table} SET deleted_at = ?, updated_at = ? WHERE booking_id = ? AND deleted_at IS NULL`, t, t, bookingId);
+    }
+    // The crew was still paid: keep the payout, just drop the link.
+    await db.runAsync(
+      'UPDATE crew_payouts SET booking_id = NULL, updated_at = ? WHERE booking_id = ? AND deleted_at IS NULL',
+      t,
+      bookingId,
+    );
     await db.runAsync('UPDATE bookings SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL', t, t, bookingId);
   });
 }
@@ -185,14 +104,51 @@ export async function deleteCrew(db: SQLiteDatabase, crewId: string): Promise<vo
   });
 }
 
+/** Delete a package. Bookings/leads that used it keep their text; only the link is cleared. */
+export async function deletePackage(db: SQLiteDatabase, id: string): Promise<void> {
+  const t = now();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('UPDATE bookings SET package_id = NULL, updated_at = ? WHERE package_id = ?', t, id);
+    await db.runAsync('UPDATE leads SET package_id = NULL, updated_at = ? WHERE package_id = ?', t, id);
+    await softDelete(db, 'packages', id);
+  });
+}
+
 /** New booking with its first event + milestones, atomically. */
 export async function createBooking(db: SQLiteDatabase, b: Booking, events: WeddingEvent[], ms: Milestone[]): Promise<void> {
+  const t = now();
   await db.withTransactionAsync(async () => {
-    await upsertBooking(db, b);
+    await save(db, 'bookings', b, t);
     for (const e of events) {
-      await upsertEventRow(db, e);
-      for (const c of new Set(e.crew)) await assignCrew(db, e.id, c);
+      await save(db, 'events', e, t);
+      for (const c of new Set(e.crew)) await save(db, 'event_crew', { eventId: e.id, crewId: c }, t);
     }
-    for (const m of ms) await upsertMilestone(db, m);
+    for (const m of ms) await save(db, 'milestones', m, t);
   });
+}
+
+/**
+ * Give a booking its invoice number (once; later calls return the same number).
+ * Reads the counter and writes both rows in ONE transaction, so two quick taps can't produce duplicates.
+ */
+export async function assignInvoiceNo(db: SQLiteDatabase, bookingId: string, today: YMD): Promise<string> {
+  let result = '';
+  await db.withTransactionAsync(async () => {
+    const b = await db.getFirstAsync<{ invoice_no: string }>('SELECT invoice_no FROM bookings WHERE id = ?', bookingId);
+    if (!b) throw new Error('Booking nahi mili');
+    if (b.invoice_no) {
+      result = b.invoice_no;
+      return;
+    }
+    const s = await db.getFirstAsync<{ invoice_prefix: string; invoice_fy: string; invoice_next: number }>(
+      'SELECT invoice_prefix, invoice_fy, invoice_next FROM settings WHERE id = 1',
+    );
+    if (!s) throw new Error('Settings nahi mili');
+    const n = nextInvoice({ invoicePrefix: s.invoice_prefix, invoiceFy: s.invoice_fy, invoiceNext: s.invoice_next }, today);
+    const t = now();
+    await db.runAsync('UPDATE settings SET invoice_fy = ?, invoice_next = ?, updated_at = ? WHERE id = 1', n.invoiceFy, n.invoiceNext, t);
+    await db.runAsync('UPDATE bookings SET invoice_no = ?, updated_at = ? WHERE id = ?', n.invoiceNo, t, bookingId);
+    result = n.invoiceNo;
+  });
+  return result;
 }

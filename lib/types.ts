@@ -45,6 +45,19 @@ export interface Settings {
   quoteTemplate: string;
   /** True while the app holds the built-in sample data. */
   isSample: boolean;
+  // Phase 6
+  gstin: string;
+  address: string;
+  /** Default GST % for new invoices. */
+  gstRate: number;
+  /** Invoice series prefix, e.g. 'SD' -> SD/2026-27/001 */
+  invoicePrefix: string;
+  /** Financial year of the last invoice issued, e.g. '2026-27' (series restarts each April). */
+  invoiceFy: string;
+  /** Next invoice number in invoiceFy. */
+  invoiceNext: number;
+  /** Google review link sent after delivery. */
+  reviewLink: string;
 }
 
 export interface Booking {
@@ -58,6 +71,15 @@ export interface Booking {
   notes: string;
   stage: number;
   lock: boolean;
+  // Phase 6
+  /** "GST lagao": invoice shows GST. Booking total is GST-inclusive. */
+  gst: boolean;
+  gstRate: number;
+  /** Client from another state: IGST instead of CGST+SGST. */
+  igst: boolean;
+  /** Set once the first invoice is generated; never changes after. */
+  invoiceNo: string;
+  packageId: string | null;
 }
 
 export interface WeddingEvent {
@@ -111,6 +133,30 @@ export interface Lead {
   stage: number;
   /** Set when "Booking banao" converts it. Kept (not deleted) so conversion % can be reported. */
   convertedBookingId: string | null;
+  packageId: string | null;
+}
+
+/** A studio package offered to clients (Studio > Packages). */
+export interface Package {
+  id: string;
+  name: string;
+  /** Included events, free text: "Haldi, Sangeet, Shaadi" */
+  events: string;
+  /** Deliverables, one per line: "2 albums\n4K film" */
+  deliverables: string;
+  price: number;
+}
+
+export const EXPENSE_CATEGORIES = ['Freelancer', 'Travel', 'Album/Lab', 'Equipment rent', 'Other'] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+export interface Expense {
+  id: string;
+  bookingId: string;
+  category: ExpenseCategory;
+  amount: number;
+  date: YMD;
+  note: string;
 }
 
 /** The whole studio's data, as loaded from SQLite. */
@@ -123,6 +169,24 @@ export interface Data {
   payouts: CrewPayout[];
   leads: Lead[];
   muhurat: YMD[];
+  packages: Package[];
+  expenses: Expense[];
 }
 
 export type IdGen = () => string;
+
+/** Defaults for the Phase 6 booking fields (keeps older code paths short). */
+export const BOOKING_EXTRAS = { gst: false, gstRate: 18, igst: false, invoiceNo: '', packageId: null } as const satisfies Pick<
+  Booking,
+  'gst' | 'gstRate' | 'igst' | 'invoiceNo' | 'packageId'
+>;
+
+export const SETTINGS_EXTRAS = {
+  gstin: '',
+  address: '',
+  gstRate: 18,
+  invoicePrefix: 'SD',
+  invoiceFy: '',
+  invoiceNext: 1,
+  reviewLink: '',
+} as const satisfies Pick<Settings, 'gstin' | 'address' | 'gstRate' | 'invoicePrefix' | 'invoiceFy' | 'invoiceNext' | 'reviewLink'>;

@@ -8,7 +8,7 @@ import { replaceAll, saveSettings as saveSettingsRow, setMuhurat as setMuhuratRo
 import { leadToBooking, newBookingRecords, type BookingInput } from '@/lib/builders';
 import { baakiAmount, msOf, stageAfterUnpay } from '@/lib/calc';
 import { todayYMD } from '@/lib/dates';
-import type { Booking, Crew, Data, EventType, Lead, Milestone, PaymentMode, Settings, YMD } from '@/lib/types';
+import type { Booking, Crew, Data, EventType, Expense, Lead, Milestone, Package, PaymentMode, Settings, YMD } from '@/lib/types';
 import { useStore } from './useStore';
 
 const run = (fn: Parameters<ReturnType<typeof useStore.getState>['run']>[0]) => useStore.getState().run(fn);
@@ -88,7 +88,8 @@ export const moveLead = (l: Lead, dir: 1 | -1) => run((db) => M.upsertLead(db, {
 
 /** "Booking banao": create a booking from the lead and mark the lead converted. Returns the new booking id. */
 export async function convertLead(l: Lead): Promise<string | null> {
-  const r = leadToBooking(l, data().settings.split, todayYMD(), newId);
+  const pkg = data().packages.find((p) => p.id === l.packageId) ?? null;
+  const r = leadToBooking(l, data().settings.split, todayYMD(), newId, pkg);
   const ok = await run(async (db) => {
     await db.withTransactionAsync(async () => {
       await M.upsertBooking(db, r.booking);
@@ -99,6 +100,30 @@ export async function convertLead(l: Lead): Promise<string | null> {
   });
   return ok ? r.booking.id : null;
 }
+
+/* GST + invoice */
+
+export const setGst = (id: string, p: Partial<Pick<Booking, 'gst' | 'gstRate' | 'igst'>>) => run((db) => M.patchBooking(db, id, p));
+
+/** Returns the booking's invoice number (assigning the next one in the series the first time). */
+export async function ensureInvoiceNo(bookingId: string): Promise<string | null> {
+  let no = '';
+  const ok = await run(async (db) => {
+    no = await M.assignInvoiceNo(db, bookingId, todayYMD());
+  });
+  return ok ? no : null;
+}
+
+/* packages */
+
+export const savePackage = (p: Omit<Package, 'id'> & { id?: string }) => run((db) => M.upsertPackage(db, { ...p, id: p.id ?? newId() }));
+export const deletePackage = (id: string) => run((db) => M.deletePackage(db, id));
+
+/* expenses */
+
+export const saveExpense = (x: Omit<Expense, 'id'> & { id?: string }) => run((db) => M.upsertExpense(db, { ...x, id: x.id ?? newId() }));
+export const deleteExpense = (id: string) => run((db) => M.softDelete(db, 'expenses', id));
+export const deletePayout = (id: string) => run((db) => M.softDelete(db, 'crew_payouts', id));
 
 /* studio */
 

@@ -259,7 +259,7 @@ describe('crewStats', () => {
 
 describe('leads', () => {
   test('newLeadsCount ignores pakka, lost and converted', () => {
-    const base = { phone: '', date: TODAY, events: '', budget: 0, source: '', convertedBookingId: null };
+    const base = { phone: '', date: TODAY, events: '', budget: 0, source: '', convertedBookingId: null, packageId: null };
     expect(
       newLeadsCount([
         { ...base, id: '1', name: 'a', stage: 0 },
