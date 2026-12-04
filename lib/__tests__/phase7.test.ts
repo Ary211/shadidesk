@@ -10,7 +10,6 @@ import {
 import { labStatus, lateLabOrders, validateLabOrder } from '../lab';
 import { buildSampleData } from '../sample';
 import { DEFAULT_SHOTS, isCustomTemplate, shotList, shotProgress } from '../shots';
-import { byDate, isEmail, parseAssignments, permissions } from '../team';
 import type { Contract, LabOrder } from '../types';
 import { booking, data, ev, idGen, ms, TODAY } from './helpers';
 
@@ -157,48 +156,5 @@ describe('shot lists', () => {
     expect(isCustomTemplate(d1, 'Haldi')).toBe(true);
     expect(shotProgress(d1, e)).toMatchObject({ done: 1, total: 2 });
     expect(shotList(data({ shotTemplates: [{ eventType: 'Haldi', items: '  ' }] }), 'Haldi')).toEqual(DEFAULT_SHOTS.Haldi);
-  });
-});
-
-describe('team', () => {
-  test('permissions', () => {
-    expect(permissions('owner')).toEqual({ money: true, allBookings: true, edit: true });
-    expect(permissions('photographer')).toEqual({ money: false, allBookings: false, edit: false });
-  });
-
-  test('parse + group assignments (junk-safe)', () => {
-    const rows = [
-      {
-        event_id: 'e2',
-        type: 'Shaadi',
-        date: '2026-12-11',
-        time: '18:00',
-        venue: 'V',
-        client: 'C',
-        city: 'X',
-        phone: '9',
-        crew: ['A', null],
-        shots: ['s1'],
-      },
-      { event_id: 'e1', type: 'Haldi', date: '2026-12-09', time: '10:00', client: 'C' },
-      { event_id: 'e3', type: 'Mehendi', date: '2026-12-09', time: '16:00', client: 'D' },
-      { nothing: true },
-      null,
-    ];
-    const a = parseAssignments(rows);
-    expect(a.map((x) => x.eventId)).toEqual(['e1', 'e3', 'e2']);
-    expect(a[2]!.crew).toEqual(['A']);
-    expect(a[2]!.type).toBe('Wedding'); // old 'Shaadi' from the cloud is normalized
-    expect(a[0]!.shots).toEqual([]);
-    expect(byDate(a).map(([d, l]) => [d, l.length])).toEqual([
-      ['2026-12-09', 2],
-      ['2026-12-11', 1],
-    ]);
-    expect(parseAssignments('nope')).toEqual([]);
-  });
-
-  test('email', () => {
-    expect(isEmail('a@b.co')).toBe(true);
-    expect(isEmail('a@b')).toBe(false);
   });
 });

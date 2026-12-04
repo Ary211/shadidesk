@@ -147,7 +147,7 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
     const { createdDay, ...rest } = b;
     bookings.push({ ...BOOKING_EXTRAS, id, created: d(createdDay), ...rest });
     for (const [type, day, time, venue, cr] of evs) {
-      events.push({ id: newId(), bookingId: id, type, date: d(day), time, venue, crew: cr.map(C) });
+      events.push({ id: newId(), bookingId: id, type, date: d(day), time, venue, crew: cr.map(C), done: day < 0 });
     }
     for (const [label, amount, dueDay, paidDay, mode] of mss) {
       const paid = paidDay !== undefined;

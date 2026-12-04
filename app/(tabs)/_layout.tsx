@@ -44,7 +44,7 @@ export default function TabsLayout() {
 
   // Crew and editors never see the office tabs (or any money): only their own work. The server enforces this too.
   const role = useRole();
-  if (!isOffice(role)) return <Redirect href="/team" />;
+  if (!isOffice(role)) return <Redirect href="/my-work" />;
 
   return (
     <Tabs

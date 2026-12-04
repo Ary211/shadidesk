@@ -45,7 +45,7 @@ export const setStage = (id: string, stage: number) => run((db) => M.patchBookin
 /* events */
 
 export const addEvent = (bookingId: string, e: { type: EventType; date: YMD; time: string; venue: string }) =>
-  run((db) => M.upsertEventRow(db, { id: newId(), bookingId, ...e, venue: e.venue.trim(), crew: [] }));
+  run((db) => M.upsertEventRow(db, { id: newId(), bookingId, ...e, venue: e.venue.trim(), crew: [], done: false }));
 export const deleteEvent = (eventId: string) => run((db) => M.deleteEvent(db, eventId));
 export const assignCrew = (eventId: string, crewId: string) => run((db) => M.assignCrew(db, eventId, crewId));
 export const unassignCrew = (eventId: string, crewId: string) => run((db) => M.unassignCrew(db, eventId, crewId));
@@ -145,6 +145,8 @@ export const deletePayout = (id: string) => run((db) => M.softDelete(db, 'crew_p
 
 /* Phase 7: gallery, lab orders, contracts, shot lists */
 
+export const setEditor = (id: string, editorCrewId: string | null) => run((db) => M.patchBooking(db, id, { editorCrewId }));
+export const setEventDone = (eventId: string, done: boolean) => run((db) => M.setEventDone(db, eventId, done));
 export const setGallery = (id: string, galleryLink: string) => run((db) => M.patchBooking(db, id, { galleryLink: galleryLink.trim() }));
 export const saveLabOrder = (x: Omit<LabOrder, 'id'> & { id?: string }) => run((db) => M.upsertLabOrder(db, { ...x, id: x.id ?? newId() }));
 export const deleteLabOrder = (id: string) => run((db) => M.softDelete(db, 'lab_orders', id));

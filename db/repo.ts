@@ -105,6 +105,7 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
       invoiceNo: s(r.invoice_no),
       packageId: ns(r.package_id),
       galleryLink: s(r.gallery_link),
+      editorCrewId: r.editor_crew_id == null || r.editor_crew_id === '' ? null : s(r.editor_crew_id),
     })),
     events: events.map((r) => ({
       id: s(r.id),
@@ -114,6 +115,7 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
       time: s(r.time),
       venue: s(r.venue),
       crew: crewByEvent.get(s(r.id)) ?? [],
+      done: n(r.done) === 1,
     })),
     milestones: milestones.map(
       (r): Milestone => ({

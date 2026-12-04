@@ -12,7 +12,7 @@ phases are committed one after another and decisions are written here instead of
 | 2 | Supabase backend v2: migrations folder, studios + members + roles, RLS on every table, money-safe views/RPCs for Crew/Editor, policy test script | 3 (schema), 5 (server side) | ✅ done |
 | 3 | Accounts: welcome, sign up, email verify, login, password reset, session in secure store, onboarding | 4 | ✅ done |
 | 4 | Sync v2: offline write queue, realtime, sync status chip, "Purana data upload karein?" | 3 (sync) | ✅ done |
-| 5 | Team in the app: invites (7 days), roles, crew/editor home, activity log | 5 | |
+| 5 | Team in the app: invites (7 days), roles, crew/editor home, activity log | 5 | ✅ done |
 | 6 | Muhurat: central dates + admin screen, regions, studio overrides, demand day, city demand | 6 | |
 | 7 | Payments: payments table (partial payments), UPI link, Razorpay links + webhook Edge Functions | 7 | |
 | 8 | Booking pass (studio-to-studio referrals) | 8 | |
@@ -88,3 +88,15 @@ and sync (4) before team (5) because team members only see data once it syncs.
 - **Deletes made before the phone ever synced are not uploaded** (no dead rows in the cloud).
 - **Muhurat dates typed on the phone stay on the phone** (not synced): phase 6 brings central dates.
 - A test (`db/__tests__/serverParity.test.ts`) fails if a phone column is missing on the server table.
+- **Team lives at Settings → Team & roles** (moves to More in phase 9). Only the owner sees invite/role/remove
+  buttons; managers see the list read-only (the server refuses them anyway).
+- **Invites are by email and need a crew member for Crew/Editor roles** (that link decides which events and
+  deliveries they see). The app has no email server of its own, so after inviting it offers a **WhatsApp
+  message** (Hinglish) telling the person to sign up with that email. Supabase sends only account emails.
+- **Crew and editors open "My work"** instead of the tabs: crew see their events (today/past ones get
+  "Mark done"), editors also see their deliveries with the stage buttons. "Delivered" is refused by the server
+  while money is due and the booking's payment lock is on. Shot-list ticks stay on that phone.
+- **Booking screen:** office can pick the booking's Editor and mark events done (synced like any edit).
+- **Delete studio:** owner only, two steps (warning, then type the exact studio name; the server checks the
+  name too). The phone keeps its local copy.
+- Local DB v6 adds `bookings.editor_crew_id` and `events.done` (server already had them).

@@ -29,6 +29,14 @@ export default function RootLayout() {
     void init().then(() => useAuth.getState().init());
   }, [init]);
 
+  const headerOpts = (title: string) => ({
+    headerShown: true,
+    title,
+    headerBackTitle: 'Back',
+    headerStyle: { backgroundColor: c.rail },
+    headerTintColor: c.onRail,
+    headerTitleStyle: { fontFamily: fonts.semibold },
+  });
   const signedIn = auth === 'signedIn';
   // Which part of the app is open. The server checks every permission again; this only picks screens.
   const gate = {
@@ -89,7 +97,9 @@ export default function RootLayout() {
             headerTitleStyle: { fontFamily: fonts.semibold },
           }}
         />
-        <Stack.Screen name="team" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="my-work" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="team" options={headerOpts('Team')} />
+        <Stack.Screen name="activity" options={headerOpts('Activity')} />
         <Stack.Screen
           name="reports"
           options={{

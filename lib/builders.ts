@@ -82,6 +82,7 @@ export function newBookingRecords(
     time: '18:00',
     venue: (i.venue ?? '').trim(),
     crew: [],
+    done: false,
   };
   const milestones = makeMilestones(total, i.split ?? '30-40-30', date, date, today, id, newId);
   return { booking, events: [event], milestones };
@@ -137,7 +138,7 @@ export function leadToBooking(
     stage: 0,
     lock: true,
   };
-  const events: WeddingEvent[] = [{ id: newId(), bookingId: id, type: guessEventType(l.events), date, time: '18:00', venue: '', crew: [] }];
+  const events: WeddingEvent[] = [{ id: newId(), bookingId: id, type: guessEventType(l.events), date, time: '18:00', venue: '', crew: [], done: false }];
   const milestones = total > 0 ? makeMilestones(total, split, date, date, today, id, newId) : [];
   return { booking, events, milestones, lead: { ...l, stage: 2, convertedBookingId: id } };
 }

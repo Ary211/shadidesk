@@ -95,6 +95,8 @@ export interface Booking {
   // Phase 7
   /** Samaro / Kamero / Drive link. We only store the link, no photo hosting. */
   galleryLink: string;
+  /** Crew member (with the Editor role) who edits and delivers this booking. */
+  editorCrewId: string | null;
 }
 
 export interface WeddingEvent {
@@ -107,6 +109,8 @@ export interface WeddingEvent {
   venue: string;
   /** Crew ids assigned (from event_crew). */
   crew: string[];
+  /** Marked done by the crew (or the office) after the shoot. */
+  done: boolean;
 }
 
 export interface Milestone {
@@ -245,7 +249,8 @@ export const BOOKING_EXTRAS = {
   invoiceNo: '',
   packageId: null,
   galleryLink: '',
-} as const satisfies Pick<Booking, 'gst' | 'gstRate' | 'igst' | 'invoiceNo' | 'packageId' | 'galleryLink'>;
+  editorCrewId: null,
+} as const satisfies Pick<Booking, 'gst' | 'gstRate' | 'igst' | 'invoiceNo' | 'packageId' | 'galleryLink' | 'editorCrewId'>;
 
 export const SETTINGS_EXTRAS = {
   gstin: '',
@@ -272,6 +277,3 @@ export const SETTINGS_EXTRAS = {
   | 'receiptNext'
 >;
 
-/** Team roles. Owner: everything. Photographer: only their assigned events, no money. */
-export const ROLES = ['owner', 'photographer'] as const;
-export type Role = (typeof ROLES)[number];

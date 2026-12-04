@@ -79,6 +79,7 @@ export const TABLES = {
     invoice_no: x.invoiceNo,
     package_id: x.packageId,
     gallery_link: x.galleryLink,
+    editor_crew_id: x.editorCrewId,
   })),
   events: def<WeddingEvent>('events', ['id'], (x) => ({
     id: x.id,
@@ -87,6 +88,7 @@ export const TABLES = {
     date: x.date,
     time: x.time,
     venue: x.venue,
+    done: b(x.done),
   })),
   event_crew: def<{ eventId: string; crewId: string }>('event_crew', ['event_id', 'crew_id'], (x) => ({
     event_id: x.eventId,

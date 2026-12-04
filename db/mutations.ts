@@ -59,7 +59,7 @@ export async function setShotDone(db: SQLiteDatabase, eventId: string, item: str
     );
 }
 
-type Patchable = Pick<Booking, 'notes' | 'stage' | 'lock' | 'total' | 'gst' | 'gstRate' | 'igst' | 'galleryLink'>;
+type Patchable = Pick<Booking, 'notes' | 'stage' | 'lock' | 'total' | 'gst' | 'gstRate' | 'igst' | 'galleryLink' | 'editorCrewId'>;
 const PATCH_COLS: Record<keyof Patchable, string> = {
   notes: 'notes',
   stage: 'stage',
@@ -69,12 +69,13 @@ const PATCH_COLS: Record<keyof Patchable, string> = {
   gstRate: 'gst_rate',
   igst: 'igst',
   galleryLink: 'gallery_link',
+  editorCrewId: 'editor_crew_id',
 };
 
 /** Partial update of booking columns (notes, stage, lock, GST...). */
 export async function patchBooking(db: SQLiteDatabase, id: string, p: Partial<Patchable>): Promise<void> {
   const cols: string[] = [];
-  const vals: (string | number)[] = [];
+  const vals: (string | number | null)[] = [];
   for (const [k, col] of Object.entries(PATCH_COLS) as [keyof Patchable, string][]) {
     const v = p[k];
     if (v === undefined) continue;
@@ -83,6 +84,10 @@ export async function patchBooking(db: SQLiteDatabase, id: string, p: Partial<Pa
   }
   if (!cols.length) return;
   await db.runAsync(`UPDATE bookings SET ${cols.join(', ')}, updated_at = ? WHERE id = ?`, ...vals, now(), id);
+}
+
+export async function setEventDone(db: SQLiteDatabase, eventId: string, done: boolean): Promise<void> {
+  await db.runAsync('UPDATE events SET done = ?, updated_at = ? WHERE id = ?', done ? 1 : 0, now(), eventId);
 }
 
 export const assignCrew = (db: SQLiteDatabase, eventId: string, crewId: string) => save(db, 'event_crew', { eventId, crewId }, now());

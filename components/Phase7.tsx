@@ -1,4 +1,4 @@
-/** Phase 7 UI: gallery link, lab orders, contract, shot lists, team. */
+/** Gallery link, lab orders, contract, shot lists. */
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { newId } from '@/db';
@@ -16,10 +16,9 @@ import {
 import { fmtLong, fmtShort, todayYMD } from '@/lib/dates';
 import { labStatus, validateLabOrder } from '@/lib/lab';
 import { DEFAULT_SHOTS, isCustomTemplate, shotList, shotProgress } from '@/lib/shots';
-import { isEmail } from '@/lib/team';
 import { type Booking, EVENT_TYPES, type EventType, type LabOrder, type WeddingEvent } from '@/lib/types';
 import { firstName } from '@/lib/whatsapp';
-import { addTeamMember, cloudKeys, CONTRACT_PAGE_URL, listTeam, removeTeamMember, type TeamMember } from '@/services/cloud';
+import { cloudKeys, CONTRACT_PAGE_URL } from '@/services/cloud';
 import * as A from '@/store/actions';
 import { useStore } from '@/store/useStore';
 import { useAuth } from '@/store/useAuth';
@@ -439,90 +438,22 @@ export function ContractTemplateCard() {
 
 /* ---------- team (Studio, owner only) ---------- */
 
-export function TeamCard() {
-  const { c } = useTheme();
-  const userId = useAuth((s) => s.user?.id ?? null);
+/** Who edits and delivers this booking. That person (Editor role) sees it in "My work", without money. */
+export function EditorCard({ b }: { b: Booking }) {
   const crew = useStore((s) => s.data.crew);
-  const [list, setList] = useState<TeamMember[] | null>(null);
-  const [err, setErr] = useState('');
-  const [email, setEmail] = useState('');
-  const [crewId, setCrewId] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const load = () =>
-    listTeam()
-      .then((l) => {
-        setList(l);
-        setErr('');
-      })
-      .catch((e) => setErr(e instanceof Error ? e.message : String(e)));
-  useEffect(() => {
-    if (userId) void load();
-  }, [userId]);
-
-  if (!userId) return null;
-  const name = (id: string) => crew.find((x) => x.id === id)?.name ?? '(crew deleted)';
+  if (!crew.length) return null;
+  const none = '__none__';
   return (
     <Card>
-      <Title size={22}>Team login</Title>
-      <Note>
-        Enter the photographer's email and link it to a crew member. They log in to the app with that email and see only their assigned
-        events (client, venue, time, shot list) — no money at all.
-      </Note>
-      {list?.map((m, i) => (
-        <Row
-          key={m.email}
-          last={i === list.length - 1}
-          actions={
-            <Btn
-              small
-              kind="ghost"
-              label="Delete"
-              onPress={() =>
-                confirm(`Remove access for ${m.email}?`, async () => {
-                  await removeTeamMember(m.email).catch((e) => oops('Failed', e));
-                  await load();
-                })
-              }
-            />
-          }
-        >
-          <Txt w="bold">{name(m.crewId)}</Txt>
-          <Txt size={14} muted>
-            {m.email} · photographer
-          </Txt>
-        </Row>
-      ))}
-      {list && list.length === 0 ? <Txt muted>No team logins yet.</Txt> : null}
-      {crew.length === 0 ? (
-        <Txt muted>Add a crew member in the Crew tab first.</Txt>
-      ) : (
-        <>
-          <Field label="Photographer email" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
-          <ChipSelect label="Who (crew)" options={crew.map((x) => x.id)} value={crewId} render={name} onChange={setCrewId} scroll />
-          <Btn
-            label="Give access"
-            kind="primary"
-            disabled={busy || !isEmail(email) || !crewId}
-            onPress={async () => {
-              setBusy(true);
-              try {
-                await addTeamMember(userId, email, crewId!);
-                setEmail('');
-                setCrewId(null);
-                await load();
-                void useSync.getState().syncNow(); // their events must be in the cloud for them to see
-              } catch (e) {
-                oops('Could not give access', e);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          />
-        </>
-      )}
-      {err ? <Txt color={c.red}>{err}</Txt> : null}
-      <Note>Tell them: install the app → Studio → Cloud sync → this email → code. That's it.</Note>
+      <Title size={24}>Editor</Title>
+      <Note>The editor updates the delivery stage from their own phone. They never see amounts.</Note>
+      <ChipSelect
+        options={[none, ...crew.map((x) => x.id)]}
+        value={b.editorCrewId ?? none}
+        onChange={(id) => void A.setEditor(b.id, id === none ? null : id)}
+        render={(id) => (id === none ? 'Nobody' : (crew.find((x) => x.id === id)?.name ?? ''))}
+        scroll
+      />
     </Card>
   );
 }

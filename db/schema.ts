@@ -220,6 +220,11 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE settings ADD COLUMN receipt_year TEXT NOT NULL DEFAULT '';
   ALTER TABLE settings ADD COLUMN receipt_next INTEGER NOT NULL DEFAULT 1;
   `,
+  // v6: team: who edits/delivers a booking (a crew member with the Editor role) + event marked done by crew
+  `
+  ALTER TABLE bookings ADD COLUMN editor_crew_id TEXT;
+  ALTER TABLE events ADD COLUMN done INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {

@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { AccountCard } from '@/components/AccountCard';
 import { confirm, showDialog } from '@/components/Dialog';
 import { PackagesCard } from '@/components/Packages';
-import { ContractTemplateCard, ShotTemplatesCard, TeamCard } from '@/components/Phase7';
+import { ContractTemplateCard, ShotTemplatesCard } from '@/components/Phase7';
 import { ChipSelect, Field } from '@/components/form';
 import { Banner, Btn, Card, Note, Screen, Title, Txt } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
@@ -20,7 +20,8 @@ import { newId } from '@/db';
 import * as A from '@/store/actions';
 import { useStore } from '@/store/useStore';
 import { CloudCard } from '@/components/CloudCard';
-import { useAuth } from '@/store/useAuth';
+import { isOffice } from '@/lib/auth';
+import { useAuth, useRole } from '@/store/useAuth';
 import { exportBackup, pickBackupText } from '@/utils/backupIO';
 
 type Form = Omit<Settings, 'markup' | 'isSample' | 'gstRate' | 'invoiceNext' | 'invoiceFy'> & {
@@ -42,6 +43,7 @@ export default function Studio() {
   const clearAll = useStore((s) => s.clearAll);
   const loadSample = useStore((s) => s.loadSample);
   const loggedIn = useAuth((s) => s.status === 'signedIn' && !!s.studio);
+  const role = useRole();
   const [f, setF] = useState<Form>(() => toForm(data.settings, data.muhurat));
   const [err, setErr] = useState<Partial<Record<keyof Form, string>>>({});
   const [msg, setMsg] = useState('');
@@ -254,8 +256,17 @@ export default function Studio() {
       <ShotTemplatesCard />
 
       <AccountCard />
+      {loggedIn && isOffice(role) ? (
+        <Card>
+          <Title size={22}>Team</Title>
+          <Txt muted>Invite managers, crew and editors. Crew and editors never see money.</Txt>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <Btn label="Team & roles" kind="primary" onPress={() => router.push('/team')} />
+            <Btn label="Activity log" onPress={() => router.push('/activity')} />
+          </View>
+        </Card>
+      ) : null}
       <CloudCard />
-      <TeamCard />
 
       <Card>
         <Title size={22}>Backup</Title>

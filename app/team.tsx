@@ -1,174 +1,330 @@
 /**
- * What a team photographer sees: only their own upcoming events (from the server's my_assignments()),
- * with client contact, venue, other crew and the shot list. No money anywhere.
- * Cached on the phone so it still opens without internet on the wedding day.
+ * Team (owner manages; manager can only look): members, open invites (7 days, resend/cancel),
+ * invite by email, change role, remove, delete studio. The server checks every action again.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
-import { confirm } from '@/components/Dialog';
+import { View } from 'react-native';
+import { confirm, showDialog } from '@/components/Dialog';
+import { ChipSelect, Field } from '@/components/form';
+import { Sheet, SheetActions } from '@/components/Sheet';
 import { Banner, Btn, Card, Chip, Note, Screen, Title, Txt } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
-import { useToday } from '@/hooks/useToday';
-import { diffDays, fmtLong } from '@/lib/dates';
-import { DEFAULT_SHOTS } from '@/lib/shots';
-import { type Assignment, byDate, parseAssignments } from '@/lib/team';
-import { myAssignmentRows } from '@/services/cloud';
+import { isEmail, type Role, ROLE_LABEL } from '@/lib/auth';
+import { INVITE_ROLES, type Invite, inviteState, needsCrew, ROLE_HELP, type TeamMember } from '@/lib/team';
+import * as T from '@/services/team';
 import { useAuth } from '@/store/useAuth';
-import { callPhone, openWhatsApp } from '@/utils/share';
+import { useStore } from '@/store/useStore';
+import { useSync } from '@/store/useSync';
+import { openWhatsApp } from '@/utils/share';
+import { create } from 'zustand';
 
-const CACHE = 'sd_assignments';
-const TICKS = 'sd_member_ticks';
+const errText = (e: unknown) => (e instanceof T.TeamError ? e.message : 'No internet. Try again when you are online.');
 
-export default function TeamHome() {
+export default function TeamScreen() {
   const { c } = useTheme();
-  const today = useToday();
   const studio = useAuth((s) => s.studio);
-  const member = studio ? { studio: studio.name, crewName: '' } : null;
-  const email = useAuth((s) => s.user?.email ?? '');
-  const logout = useAuth((s) => s.signOut);
-  const [list, setList] = useState<Assignment[] | null>(null);
+  const me = useAuth((s) => s.user);
+  const crew = useStore((s) => s.data.crew);
+  const isOwner = studio?.role === 'owner';
+  const sid = studio?.id ?? '';
+  const [team, setTeam] = useState<TeamMember[]>([]);
+  const [invites, setInvites] = useState<Invite[]>([]);
   const [state, setState] = useState<'loading' | 'ok' | 'offline'>('loading');
-  const [ticks, setTicks] = useState<Record<string, true>>({});
-  const [open, setOpen] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ tone: 'red' | 'green'; text: string } | null>(null);
+  const [form, setForm] = useState<'invite' | TeamMember | null>(null);
 
-  const refresh = useCallback(async () => {
+  const load = useCallback(async () => {
+    if (!sid) return;
     setState('loading');
     try {
-      const rows = await myAssignmentRows();
-      const l = parseAssignments(rows);
-      setList(l);
+      const [t, i] = await Promise.all([T.studioTeam(sid), isOwner ? T.openInvites(sid) : Promise.resolve([])]);
+      setTeam(t);
+      setInvites(i);
       setState('ok');
-      await AsyncStorage.setItem(CACHE, JSON.stringify(rows));
     } catch {
       setState('offline');
     }
-  }, []);
+  }, [sid, isOwner]);
 
-  useEffect(() => {
-    void (async () => {
-      const [cached, t] = await Promise.all([AsyncStorage.getItem(CACHE), AsyncStorage.getItem(TICKS)]);
-      if (cached) setList(parseAssignments(JSON.parse(cached)));
-      if (t) setTicks(JSON.parse(t) as Record<string, true>);
-      await refresh();
-    })();
-  }, [refresh]);
+  useEffect(() => void load(), [load]);
 
-  const tick = (key: string) =>
-    setTicks((p) => {
-      const n = { ...p };
-      if (n[key]) delete n[key];
-      else n[key] = true;
-      void AsyncStorage.setItem(TICKS, JSON.stringify(n));
-      return n;
-    });
+  const act = async (fn: () => Promise<unknown>, ok: string) => {
+    setMsg(null);
+    try {
+      await fn();
+      setMsg({ tone: 'green', text: ok });
+      await load();
+    } catch (e) {
+      setMsg({ tone: 'red', text: errText(e) });
+    }
+  };
+
+  const crewName = (id: string | null) => crew.find((x) => x.id === id)?.name ?? '';
+  const now = new Date();
 
   return (
     <Screen>
       <View>
-        <Title size={30}>My events</Title>
-        <Txt muted>
-          {member?.studio || 'Studio'} · {member?.crewName || email}
-        </Txt>
+        <Title size={28}>Team</Title>
+        <Txt muted>{studio?.name}</Txt>
       </View>
-      {state === 'offline' ? <Banner tone="gold">No internet. Showing the last saved list.</Banner> : null}
-      {list && list.length === 0 ? (
+      {!isOwner ? <Banner tone="gold">Only the studio owner can invite or change the team.</Banner> : null}
+      {state === 'offline' ? <Banner tone="gold">No internet. Team needs internet to load.</Banner> : null}
+      {msg ? <Banner tone={msg.tone}>{msg.text}</Banner> : null}
+      {isOwner ? <Btn label="+ Invite a member" kind="primary" onPress={() => setForm('invite')} /> : null}
+
+      <Card>
+        <Title size={20}>Members</Title>
+        {state === 'loading' && !team.length ? <Txt muted>Loading…</Txt> : null}
+        {team.map((m) => (
+          <View key={m.memberId} style={{ gap: 4, paddingVertical: 8, borderTopWidth: 1, borderTopColor: c.line }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <Txt w="bold">{m.name || m.email}</Txt>
+              <Chip label={ROLE_LABEL[m.role]} tone={m.role === 'owner' ? 'maroon' : 'plain'} />
+              {m.userId === me?.id ? <Chip label="You" tone="gold" /> : null}
+            </View>
+            <Note>
+              {m.email}
+              {m.crewId ? ` · crew: ${crewName(m.crewId) || 'deleted'}` : ''}
+            </Note>
+            {isOwner && m.userId !== me?.id ? (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Btn small label="Change role" onPress={() => setForm(m)} />
+                <Btn
+                  small
+                  kind="danger"
+                  label="Remove"
+                  onPress={() =>
+                    confirm(
+                      `Remove ${m.name || m.email} from the team? They lose access right away.`,
+                      () => act(() => T.removeMember(m.memberId), 'Removed.'),
+                      'Remove',
+                    )
+                  }
+                />
+              </View>
+            ) : null}
+          </View>
+        ))}
+      </Card>
+
+      {isOwner ? (
         <Card>
-          <Txt muted>No events assigned to you yet. Ask the studio owner.</Txt>
+          <Title size={20}>Invites waiting</Title>
+          {invites.length === 0 ? <Txt muted>No open invites.</Txt> : null}
+          {invites.map((i) => {
+            const st = inviteState(i.expiresAt, now);
+            return (
+              <View key={i.id} style={{ gap: 4, paddingVertical: 8, borderTopWidth: 1, borderTopColor: c.line }}>
+                <Txt w="bold">{i.email}</Txt>
+                <Note>
+                  {ROLE_LABEL[i.role]}
+                  {i.crewId ? ` · ${crewName(i.crewId)}` : ''} · {st.label}
+                </Note>
+                <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                  <Btn small label="Resend (7 days)" onPress={() => void act(() => T.resendInvite(i.id), 'Invite renewed for 7 days.')} />
+                  <Btn
+                    small
+                    kind="whatsapp"
+                    label="Tell on WhatsApp"
+                    onPress={() => void openWhatsApp(crewPhone(i.crewId), inviteMessage(studio?.name ?? '', i.email))}
+                  />
+                  <Btn
+                    small
+                    kind="danger"
+                    label="Cancel"
+                    onPress={() =>
+                      confirm(
+                        `Cancel the invite for ${i.email}?`,
+                        () => act(() => T.cancelInvite(i.id), 'Invite cancelled.'),
+                        'Cancel invite',
+                      )
+                    }
+                  />
+                </View>
+              </View>
+            );
+          })}
         </Card>
       ) : null}
-      {byDate(list ?? []).map(([date, items]) => {
-        const d = diffDays(date, today);
-        return (
-          <View key={date} style={{ gap: 8 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Txt w="bold" size={17}>
-                {fmtLong(date)}
-              </Txt>
-              {d === 0 ? <Chip tone="gold" label="Today" /> : d === 1 ? <Chip label="Tomorrow" /> : d < 0 ? <Chip label="Past" /> : null}
-            </View>
-            {items.map((a) => {
-              const shots = a.shots.length ? a.shots : (DEFAULT_SHOTS[a.type] ?? []);
-              const done = shots.filter((s) => ticks[a.eventId + '|' + s]).length;
-              const isOpen = open === a.eventId;
-              return (
-                <Card key={a.eventId}>
-                  <Txt w="bold" size={18}>
-                    {a.type} · {a.time || '—'}
-                  </Txt>
-                  <Txt>
-                    {a.client}
-                    {a.city ? ' · ' + a.city : ''}
-                  </Txt>
-                  {a.venue ? (
-                    <Pressable
-                      accessibilityRole="link"
-                      onPress={() =>
-                        void Linking.openURL(
-                          'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a.venue + ' ' + a.city),
-                        )
-                      }
-                    >
-                      <Txt color={c.wa} style={{ textDecorationLine: 'underline', paddingVertical: 4 }}>
-                        📍 {a.venue}
-                      </Txt>
-                    </Pressable>
-                  ) : null}
-                  {a.crew.length ? <Note>With: {a.crew.join(', ')}</Note> : null}
-                  <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-                    {a.phone ? <Btn small label="Call client" onPress={() => void callPhone(a.phone)} /> : null}
-                    {a.phone ? <Btn small kind="whatsapp" label="WhatsApp" onPress={() => void openWhatsApp(a.phone)} /> : null}
-                    <Btn
-                      small
-                      kind={isOpen ? 'primary' : 'plain'}
-                      label={`📋 Shots ${done}/${shots.length}`}
-                      onPress={() => setOpen(isOpen ? null : a.eventId)}
-                    />
-                  </View>
-                  {isOpen
-                    ? shots.map((s) => {
-                        const on = !!ticks[a.eventId + '|' + s];
-                        return (
-                          <Pressable
-                            key={s}
-                            onPress={() => tick(a.eventId + '|' + s)}
-                            accessibilityRole="checkbox"
-                            accessibilityState={{ checked: on }}
-                            style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 44 }}
-                          >
-                            <View
-                              style={{
-                                width: 24,
-                                height: 24,
-                                borderRadius: 6,
-                                borderWidth: 2,
-                                borderColor: on ? c.green : c.line,
-                                backgroundColor: on ? c.green : 'transparent',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                              }}
-                            >
-                              {on ? (
-                                <Txt w="bold" color="#fff">
-                                  ✓
-                                </Txt>
-                              ) : null}
-                            </View>
-                            <Txt muted={on} style={{ flex: 1, textDecorationLine: on ? 'line-through' : 'none' }}>
-                              {s}
-                            </Txt>
-                          </Pressable>
-                        );
-                      })
-                    : null}
-                </Card>
-              );
-            })}
-          </View>
-        );
-      })}
-      <Btn label={state === 'loading' ? 'Loading…' : 'Refresh'} disabled={state === 'loading'} onPress={() => void refresh()} />
-      <Btn label="Logout" kind="ghost" onPress={() => confirm('Log out?', () => logout(), 'Logout')} />
+
+      <Btn label="Activity log" onPress={() => router.push('/activity')} />
+
+      {isOwner ? (
+        <Card>
+          <Title size={20}>Danger zone</Title>
+          <Note>Deleting the studio removes all its data from the cloud for everyone. This phone keeps its copy.</Note>
+          <Btn kind="danger" label="Delete studio" onPress={() => deleteStudioFlow(studio?.name ?? '', sid)} />
+        </Card>
+      ) : null}
+
+      <DeleteStudioSheet />
+      <MemberSheet
+        target={form}
+        onClose={() => setForm(null)}
+        onDone={(text) => {
+          setForm(null);
+          setMsg({ tone: 'green', text });
+          void load();
+        }}
+      />
     </Screen>
+  );
+
+  function crewPhone(id: string | null) {
+    return crew.find((x) => x.id === id)?.phone ?? '';
+  }
+}
+
+/** WhatsApp text for the invited person (Hinglish, like every WhatsApp message). */
+export function inviteMessage(studio: string, email: string) {
+  return `Namaste! ${studio} ne aapko Bayana app pe team mein add kiya hai. Bayana install karke *${email}* se account banao, aap apne aap team mein aa jaoge. Invite 7 din tak valid hai. 🙏`;
+}
+
+function deleteStudioFlow(name: string, sid: string) {
+  showDialog({
+    title: 'Delete studio?',
+    message: `This deletes "${name}" and ALL its bookings, payments and team from the cloud, for everyone. It cannot be undone. Take a backup first (Settings → Backup).`,
+    buttons: [
+      { label: 'Keep studio' },
+      {
+        label: 'Continue',
+        kind: 'danger',
+        onPress: () => void setTimeout(() => useDeleteConfirm.getState().open(name, sid), 50),
+      },
+    ],
+  });
+}
+
+/* Second step: type the studio name (the server checks it too). */
+const useDeleteConfirm = create<{ name: string; sid: string; visible: boolean; open: (n: string, s: string) => void; close: () => void }>(
+  (set) => ({
+    name: '',
+    sid: '',
+    visible: false,
+    open: (name, sid) => set({ name, sid, visible: true }),
+    close: () => set({ visible: false }),
+  }),
+);
+
+export function DeleteStudioSheet() {
+  const { name, sid, visible, close } = useDeleteConfirm();
+  const signOut = useAuth((s) => s.signOut);
+  const [typed, setTyped] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <Sheet visible={visible} onClose={close} title="Type the studio name">
+      <Txt>
+        To delete, type <Txt w="bold">{name}</Txt> exactly.
+      </Txt>
+      <Field label="Studio name" value={typed} onChangeText={setTyped} autoCapitalize="none" />
+      {err ? <Banner tone="red">{err}</Banner> : null}
+      <SheetActions>
+        <Btn label="Cancel" onPress={close} />
+        <Btn
+          kind="danger"
+          label="Delete forever"
+          loading={busy}
+          disabled={typed.trim() !== name}
+          onPress={async () => {
+            setBusy(true);
+            try {
+              await T.deleteStudio(sid, typed.trim());
+              close();
+              await signOut();
+            } catch (e) {
+              setErr(errText(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      </SheetActions>
+    </Sheet>
+  );
+}
+
+function MemberSheet({
+  target,
+  onClose,
+  onDone,
+}: {
+  target: 'invite' | TeamMember | null;
+  onClose: () => void;
+  onDone: (msg: string) => void;
+}) {
+  const studio = useAuth((s) => s.studio);
+  const crew = useStore((s) => s.data.crew);
+  const editing = target && target !== 'invite' ? target : null;
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<Role>('crew');
+  const [crewId, setCrewId] = useState<string | null>(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setEmail('');
+    setErr('');
+    setRole(editing?.role ?? 'crew');
+    setCrewId(editing?.crewId ?? null);
+  }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const roles: readonly Role[] = editing ? ['owner', ...INVITE_ROLES] : INVITE_ROLES;
+  const submit = async () => {
+    if (!editing && !isEmail(email)) return setErr('Enter a valid email');
+    if (needsCrew(role) && !crewId) return setErr('Pick which crew member this person is');
+    setBusy(true);
+    setErr('');
+    try {
+      const cid = needsCrew(role) ? crewId : null;
+      if (cid) await useSync.getState().syncNow(); // the server must know this crew member first
+      if (editing) {
+        await T.changeRole(editing.memberId, role, cid);
+        onDone('Role changed.');
+      } else {
+        await T.inviteMember(studio!.id, email, role, cid);
+        const phone = crew.find((x) => x.id === cid)?.phone ?? '';
+        onDone(`Invite sent to ${email.trim().toLowerCase()} (valid 7 days).`);
+        if (phone) void openWhatsApp(phone, inviteMessage(studio?.name ?? '', email.trim().toLowerCase()));
+      }
+    } catch (e) {
+      setErr(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet visible={!!target} onClose={onClose} title={editing ? `Role: ${editing.name || editing.email}` : 'Invite a member'}>
+      {!editing ? (
+        <>
+          <Field label="Their email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+          <Note>They create a Bayana account with this email and join automatically.</Note>
+        </>
+      ) : null}
+      <ChipSelect label="Role" options={roles} value={role} onChange={setRole} render={(r) => ROLE_LABEL[r]} />
+      <Note>{ROLE_HELP[role]}</Note>
+      {needsCrew(role) ? (
+        crew.length ? (
+          <ChipSelect
+            label="Which crew member is this?"
+            options={crew.map((x) => x.id)}
+            value={crewId}
+            onChange={setCrewId}
+            render={(id) => crew.find((x) => x.id === id)?.name ?? ''}
+            scroll
+          />
+        ) : (
+          <Banner tone="gold">Add them in the Crew tab first, then invite.</Banner>
+        )
+      ) : null}
+      {err ? <Banner tone="red">{err}</Banner> : null}
+      <SheetActions>
+        <Btn label="Cancel" onPress={onClose} />
+        <Btn label={editing ? 'Save' : 'Send invite'} kind="primary" loading={busy} onPress={() => void submit()} />
+      </SheetActions>
+    </Sheet>
   );
 }

@@ -172,6 +172,7 @@ function bookingFrom(o: Obj, today: YMD, legacy: boolean): Booking {
     invoiceNo: str(o.invoiceNo),
     packageId: o.packageId == null || o.packageId === '' ? null : str(o.packageId),
     galleryLink: str(o.galleryLink).trim(),
+    editorCrewId: o.editorCrewId == null || o.editorCrewId === '' ? null : str(o.editorCrewId),
   };
 }
 
@@ -193,6 +194,7 @@ function fromOwn(o: Obj, today: YMD): Data {
           time: time(e.time),
           venue: str(e.venue),
           crew: arr(e.crew).map((x) => str(x)),
+          done: bool(e.done),
         }),
       ),
     milestones: arr(d.milestones)
@@ -316,6 +318,7 @@ function fromPrototype(o: Obj, today: YMD, newId: IdGen): Data {
         time: time(e.time),
         venue: str(e.venue),
         crew: arr(e.crew).map((x) => str(x)),
+        done: bool(e.done),
       });
     }
     for (const m of arr(b.ms).filter(isObj)) {

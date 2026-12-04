@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { BookingForm } from '@/components/BookingForm';
 import { askReview, ExpensesCard, GstCard, makeInvoice, makeReceiptPdf, QrSheet } from '@/components/BookingExtras';
-import { ContractCard, GalleryCard, LabCard, ShotButton } from '@/components/Phase7';
+import { ContractCard, EditorCard, GalleryCard, LabCard, ShotButton } from '@/components/Phase7';
 import { confirm, showDialog } from '@/components/Dialog';
 import { MsChip, PaySheet, Row, sendReminder } from '@/components/domain';
 import { ChipSelect, DateField, Field, TimeField, ToggleRow } from '@/components/form';
@@ -143,6 +143,9 @@ export default function BookingDetail() {
                   />
                 ))}
                 <ShotButton e={e} />
+                {e.date <= today ? (
+                  <Btn small label={e.done ? 'Not done' : 'Mark done'} onPress={() => void A.setEventDone(e.id, !e.done)} />
+                ) : null}
                 {data.crew.some((x) => !e.crew.includes(x.id)) ? (
                   <Btn small kind="primary" label="+ Crew" onPress={() => setCrewFor(e)} />
                 ) : null}
@@ -160,6 +163,7 @@ export default function BookingDetail() {
                 {e.type} · {fmtShort(e.date)} {e.time}
               </Txt>
               {v.clIds.has(e.id) ? <Chip tone="red" label="Crew clash" /> : null}
+              {e.done ? <Chip tone="green" label="Done ✓" /> : null}
             </View>
             {e.venue ? (
               <Txt size={14} muted>
@@ -273,6 +277,7 @@ export default function BookingDetail() {
       <ContractCard b={b} />
       <LabCard b={b} />
       <GalleryCard b={b} />
+      <EditorCard b={b} />
 
       <Card>
         <Title size={24}>Notes</Title>
