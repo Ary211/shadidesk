@@ -13,6 +13,7 @@ import { recordPayment } from '@/store/actions';
 import { useStore } from '@/store/useStore';
 import { openWhatsApp } from '@/utils/share';
 import { ChipSelect, DateField, Field } from './form';
+import { celebratePaid } from './Motion';
 import { Sheet, SheetActions } from './Sheet';
 import { Btn, Chip, Txt } from './ui';
 
@@ -133,6 +134,7 @@ export function PaySheet({ target, onClose }: { target: { b: Booking; m: Milesto
                 const ok = await recordPayment(target.m, c.amount, mode, date);
                 setBusy(false);
                 if (ok) {
+                  celebratePaid(c.settles ? 'Paid' : `${rs(c.amount)} received`);
                   setMode('UPI');
                   setDate(todayYMD());
                   onClose();

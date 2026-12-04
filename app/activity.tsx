@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Banner, Btn, Card, Note, Screen, Title, Txt } from '@/components/ui';
+import { SkeletonList } from '@/components/Motion';
 import { useTheme } from '@/hooks/useTheme';
 import { type Activity, activityText } from '@/lib/team';
 import { activityLog, studioTeam } from '@/services/team';
@@ -38,6 +39,7 @@ export default function ActivityScreen() {
       <Title size={28}>Activity log</Title>
       <Note>Written by the server, so it can't be changed from a phone. Latest 100.</Note>
       {state === 'offline' ? <Banner tone="gold">No internet. The log needs internet.</Banner> : null}
+      {state === 'loading' && !items.length ? <SkeletonList rows={4} /> : null}
       {state === 'ok' && items.length === 0 ? (
         <Card>
           <Txt muted>Nothing yet. Marking payments, editing bookings and team changes show up here.</Txt>

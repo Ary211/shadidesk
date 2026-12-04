@@ -198,3 +198,27 @@ and sync (4) before team (5) because team members only see data once it syncs.
 - **Empty states:** every list that can be empty says what to do and has a button (first booking, first crew
   member, clear search, go to leads, Home "Getting started" with Settings/Crew buttons).
 - Home keeps the big "Still to collect" figure, "+ New booking" and "Payment lo" on each due row.
+
+### Phase 10: animations + loading
+
+- **Libraries:** `react-native-reanimated` 4.7.1 + `react-native-worklets` 0.13.0 + `expo-haptics` ~58.0.8, the exact
+  versions Expo SDK 58 ships with (`bundledNativeModules.json`), so a dev/EAS build needs no extra config
+  (`babel-preset-expo` adds the worklets plugin itself). Moti was skipped: reanimated alone covers the spec and
+  one fewer dependency.
+- **Splash:** the native splash (maroon + logo, app.json) stays up until `components/Splash.tsx` draws its first
+  frame, which is pixel-identical (same colour, same 200 px logo), so no white flash. Then the logo settles
+  slightly and a gold ring draws around it; once local data, fonts and the session are ready it fades (~280 ms)
+  into the app. The app tree mounts underneath while it fades.
+- **Skeletons:** `Skeleton` / `SkeletonList` (gentle pulse) replace "Loading…" text and spinners on the network
+  screens: Team, Activity, Booking pass, Muhurat admin. Local screens load instantly from SQLite and need none.
+  Button spinners stay (they show a tap is being processed).
+- **Transitions:** native stack `slide_from_right` (250 ms). Bottom sheets: backdrop fades, panel springs up.
+  Booking list rows fade/slide in with a 30 ms stagger (capped at 8 rows so long lists don't wait).
+- **"Paid" success:** after saving a payment: green flash + check pop + a success haptic (phones only). Says
+  "Paid" or "₹X received" for a part payment. It never blocks touches. Mounted once (`PaidHost`) at the root.
+- **Pull-to-refresh** on Home and Bookings = "sync now" (hidden in local-only mode, where there is nothing to
+  pull). The crew/editor home already had it.
+- **Reduce motion:** with the OS setting on, screens fade instead of sliding, sheets appear without the spring,
+  list rows and the skeleton pulse don't animate, the splash ring is drawn at once and the celebration just
+  appears. Everything stays ≤ 300 ms.
+- Not verifiable here: 60 fps on a mid-range Android needs a real phone (see the test list).

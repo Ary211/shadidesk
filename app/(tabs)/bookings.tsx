@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FlatList, View } from 'react-native';
+import { EnterRow } from '@/components/Motion';
+import { usePullSync } from '@/hooks/usePullSync';
 import { BookingForm } from '@/components/BookingForm';
 import { BookingStatusChip, openBooking, Row } from '@/components/domain';
 import { Field } from '@/components/form';
@@ -17,6 +19,7 @@ export default function Bookings() {
   const today = useToday();
   const [q, setQ] = useState('');
   const [newOpen, setNewOpen] = useState(false);
+  const pull = usePullSync();
 
   const rows = useMemo(() => {
     const all = data.bookings.map((b) => {
@@ -69,28 +72,32 @@ export default function Bookings() {
             )}
           </View>
         }
+        refreshing={pull?.refreshing ?? false}
+        onRefresh={pull?.onRefresh}
         renderItem={({ item: r, index }) => (
-          <Row
-            last={index === rows.length - 1}
-            onPress={() => openBooking(r.b.id)}
-            right={
-              <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                <Txt w="bold" color={r.st.kind === 'overdue' ? c.red : undefined}>
-                  {r.baaki ? rs(r.baaki) : '—'}
-                </Txt>
-                <BookingStatusChip st={r.st} />
-              </View>
-            }
-          >
-            <Txt w="bold">{r.b.client}</Txt>
-            <Txt size={13} muted numberOfLines={1}>
-              {[r.b.city, r.b.package].filter(Boolean).join(' · ')}
-            </Txt>
-            <Txt size={13} muted>
-              {r.evCount} event · {fmtShort(r.first)}
-              {r.first !== r.last ? ' – ' + fmtShort(r.last) : ''} · Total {rs(r.b.total)}
-            </Txt>
-          </Row>
+          <EnterRow index={index}>
+            <Row
+              last={index === rows.length - 1}
+              onPress={() => openBooking(r.b.id)}
+              right={
+                <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                  <Txt w="bold" color={r.st.kind === 'overdue' ? c.red : undefined}>
+                    {r.baaki ? rs(r.baaki) : '—'}
+                  </Txt>
+                  <BookingStatusChip st={r.st} />
+                </View>
+              }
+            >
+              <Txt w="bold">{r.b.client}</Txt>
+              <Txt size={13} muted numberOfLines={1}>
+                {[r.b.city, r.b.package].filter(Boolean).join(' · ')}
+              </Txt>
+              <Txt size={13} muted>
+                {r.evCount} event · {fmtShort(r.first)}
+                {r.first !== r.last ? ' – ' + fmtShort(r.last) : ''} · Total {rs(r.b.total)}
+              </Txt>
+            </Row>
+          </EnterRow>
         )}
       />
       <BookingForm visible={newOpen} onClose={() => setNewOpen(false)} onSaved={openBooking} />

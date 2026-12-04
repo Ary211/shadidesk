@@ -1,6 +1,16 @@
 /** Small shared building blocks. Keep screens free of repeated styling. */
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type TextProps, type ViewStyle } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type TextProps,
+  type ViewStyle,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fonts, TOUCH, type Colors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -35,12 +45,25 @@ export function Title({ size = 30, color, style, ...rest }: TextProps & { size?:
   );
 }
 
-export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+export function Screen({
+  children,
+  scroll = true,
+  refresh,
+}: {
+  children: ReactNode;
+  scroll?: boolean;
+  /** Pull-to-refresh (e.g. from usePullSync). */
+  refresh?: { refreshing: boolean; onRefresh: () => void };
+}) {
   const { c } = useTheme();
   return (
     <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: c.bg }}>
       {scroll ? (
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 16 }} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 16 }}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={refresh ? <RefreshControl {...refresh} tintColor={c.primary} colors={[c.primary]} /> : undefined}
+        >
           {children}
         </ScrollView>
       ) : (

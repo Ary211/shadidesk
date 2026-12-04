@@ -8,6 +8,7 @@ import { View } from 'react-native';
 import { confirm } from '@/components/Dialog';
 import { ChipSelect, Field } from '@/components/form';
 import { Banner, Btn, Card, Note, Screen, Title, Txt } from '@/components/ui';
+import { SkeletonList } from '@/components/Motion';
 import { useTheme } from '@/hooks/useTheme';
 import { fmtShort, todayYMD } from '@/lib/dates';
 import { parseAdminLines, REGION_LABEL, REGIONS, type Region } from '@/lib/muhurat';
@@ -133,6 +134,7 @@ export default function AdminMuhurat() {
           <Btn small label="→" accessibilityLabel="Next year" onPress={() => setYear((y) => y + 1)} />
         </View>
         {state === 'error' ? <Banner tone="gold">Could not load. Check the internet.</Banner> : null}
+        {state === 'loading' && !rows.length ? <SkeletonList rows={2} /> : null}
         {state === 'ok' && !rows.length ? <Txt muted>No dates for {REGION_LABEL[region]} in {year} yet.</Txt> : null}
         {rows.map((r, i) => (
           <View

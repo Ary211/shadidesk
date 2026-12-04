@@ -9,6 +9,7 @@ import { confirm, showDialog } from '@/components/Dialog';
 import { ChipSelect, Field } from '@/components/form';
 import { Sheet, SheetActions } from '@/components/Sheet';
 import { Banner, Btn, Card, Chip, Note, Screen, Title, Txt } from '@/components/ui';
+import { SkeletonList } from '@/components/Motion';
 import { useTheme } from '@/hooks/useTheme';
 import { isEmail, type Role, ROLE_LABEL } from '@/lib/auth';
 import { INVITE_ROLES, type Invite, inviteState, needsCrew, ROLE_HELP, type TeamMember } from '@/lib/team';
@@ -76,7 +77,7 @@ export default function TeamScreen() {
 
       <Card>
         <Title size={20}>Members</Title>
-        {state === 'loading' && !team.length ? <Txt muted>Loading…</Txt> : null}
+        {state === 'loading' && !team.length ? <SkeletonList rows={2} /> : null}
         {team.map((m) => (
           <View key={m.memberId} style={{ gap: 4, paddingVertical: 8, borderTopWidth: 1, borderTopColor: c.line }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

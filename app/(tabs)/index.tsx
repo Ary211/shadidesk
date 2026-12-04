@@ -1,3 +1,4 @@
+import { usePullSync } from '@/hooks/usePullSync';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -30,6 +31,7 @@ export default function Today() {
   const [collect, setCollect] = useState<{ b: Booking; m: Milestone } | null>(null);
   const [qr, setQr] = useState<{ b: Booking; m: Milestone } | null>(null);
   const [showAllDue, setShowAllDue] = useState(false);
+  const pull = usePullSync();
 
   const v = useMemo(() => {
     const cl = clashes(data, today);
@@ -53,7 +55,7 @@ export default function Today() {
   const dueList = showAllDue ? v.due : v.due.slice(0, WASOOLI_SHOW);
 
   return (
-    <Screen>
+    <Screen refresh={pull}>
       <View style={{ gap: 10 }}>
         <View>
           <Title size={32}>Today</Title>

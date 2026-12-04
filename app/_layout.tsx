@@ -6,11 +6,14 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { isOffice } from '@/lib/auth';
 import { useAuth, useRole } from '@/store/useAuth';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DialogHost } from '@/components/Dialog';
 import { SyncChip, SyncHost } from '@/components/SyncChip';
-import { fonts, GOLD, MAROON } from '@/src/theme';
+import { fonts, MAROON } from '@/src/theme';
+import { PaidHost } from '@/components/Motion';
+import { Splash } from '@/components/Splash';
+import { useReduceMotion } from '@/src/motion';
 import { useTheme } from '@/hooks/useTheme';
 import { useStore } from '@/store/useStore';
 
@@ -25,6 +28,7 @@ export default function RootLayout() {
   const onboarding = useAuth((s) => s.onboarding);
   const recovering = useAuth((s) => s.recovering);
   const role = useRole();
+  const reduce = useReduceMotion();
 
   useEffect(() => {
     // Local data first (instant, offline), then the saved login (also works offline).
@@ -63,50 +67,57 @@ export default function RootLayout() {
     );
   }
 
-  if (!ready || !fontsDone || auth === 'loading') {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: MAROON }}>
-        <ActivityIndicator color={GOLD} size="large" />
-      </View>
-    );
-  }
+  const loading = !ready || !fontsDone || auth === 'loading';
 
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
-        <Stack.Protected guard={gate.signedOut}>
-          <Stack.Screen name="(auth)" />
-        </Stack.Protected>
-        <Stack.Protected guard={gate.recovering}>
-          <Stack.Screen name="reset-password" />
-        </Stack.Protected>
-        <Stack.Protected guard={gate.needsStudio}>
-          <Stack.Screen name="studio-setup" />
-        </Stack.Protected>
-        <Stack.Protected guard={gate.onboarding}>
-          <Stack.Screen name="onboarding" />
-        </Stack.Protected>
-        <Stack.Screen name="auth/callback" />
-        <Stack.Protected guard={gate.app}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="my-work" options={{ gestureEnabled: false }} />
-        {/* Office screens (owner/manager; local mode counts as owner). Crew/editors never get here; the server checks too. */}
-        <Stack.Protected guard={office}>
-          <Stack.Screen name="booking/[id]" options={{ ...headerOpts('Booking', true), headerBackTitle: 'Bookings' }} />
-          <Stack.Screen name="leads" options={headerOpts('Leads', true)} />
-          <Stack.Screen name="crew" options={headerOpts('Crew', true)} />
-          <Stack.Screen name="studio" options={headerOpts('Settings', true)} />
-          <Stack.Screen name="team" options={headerOpts('Team')} />
-          <Stack.Screen name="activity" options={headerOpts('Activity')} />
-          <Stack.Screen name="admin-muhurat" options={headerOpts('Muhurat admin')} />
-          <Stack.Screen name="passes" options={headerOpts('Booking pass')} />
-          <Stack.Screen name="reports" options={headerOpts('Reports')} />
-        </Stack.Protected>
-        </Stack.Protected>
-      </Stack>
+      {loading ? (
+        <View style={{ flex: 1, backgroundColor: MAROON }} />
+      ) : (
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: c.bg },
+            animation: reduce ? 'fade' : 'slide_from_right',
+            animationDuration: 250,
+          }}
+        >
+          <Stack.Protected guard={gate.signedOut}>
+            <Stack.Screen name="(auth)" />
+          </Stack.Protected>
+          <Stack.Protected guard={gate.recovering}>
+            <Stack.Screen name="reset-password" />
+          </Stack.Protected>
+          <Stack.Protected guard={gate.needsStudio}>
+            <Stack.Screen name="studio-setup" />
+          </Stack.Protected>
+          <Stack.Protected guard={gate.onboarding}>
+            <Stack.Screen name="onboarding" />
+          </Stack.Protected>
+          <Stack.Screen name="auth/callback" />
+          <Stack.Protected guard={gate.app}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="my-work" options={{ gestureEnabled: false }} />
+            {/* Office screens (owner/manager; local mode counts as owner). Crew/editors never get here; the server checks too. */}
+            <Stack.Protected guard={office}>
+              <Stack.Screen name="booking/[id]" options={{ ...headerOpts('Booking', true), headerBackTitle: 'Bookings' }} />
+              <Stack.Screen name="leads" options={headerOpts('Leads', true)} />
+              <Stack.Screen name="crew" options={headerOpts('Crew', true)} />
+              <Stack.Screen name="studio" options={headerOpts('Settings', true)} />
+              <Stack.Screen name="team" options={headerOpts('Team')} />
+              <Stack.Screen name="activity" options={headerOpts('Activity')} />
+              <Stack.Screen name="admin-muhurat" options={headerOpts('Muhurat admin')} />
+              <Stack.Screen name="passes" options={headerOpts('Booking pass')} />
+              <Stack.Screen name="reports" options={headerOpts('Reports')} />
+            </Stack.Protected>
+          </Stack.Protected>
+        </Stack>
+      )}
       <DialogHost />
       <SyncHost />
+      <PaidHost />
+      <Splash done={!loading} />
     </SafeAreaProvider>
   );
 }

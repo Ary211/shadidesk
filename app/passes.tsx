@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { confirm } from '@/components/Dialog';
 import { ChipSelect, Field } from '@/components/form';
 import { Banner, Btn, Card, Chip, Kpi, Note, Screen, Title, Txt } from '@/components/ui';
+import { SkeletonList } from '@/components/Motion';
 import { useTheme } from '@/hooks/useTheme';
 import { fmtShort } from '@/lib/dates';
 import { rs } from '@/lib/money';
@@ -116,6 +117,7 @@ export default function Passes() {
       {state === 'error' ? <Banner tone="gold">No internet. Booking pass needs internet.</Banner> : null}
       {msg ? <Txt w="semibold">{msg}</Txt> : null}
 
+      {state === 'loading' && !open.length && !mine.length ? <SkeletonList rows={2} /> : null}
       {tab === 'open' ? (
         open.length === 0 && state === 'ok' ? (
           <Card>

@@ -1,8 +1,10 @@
-/** Bottom sheet for forms: slides up, keyboard-aware, tap outside or back button to close. */
+/** Bottom sheet for forms: springs up (backdrop fades), keyboard-aware, tap outside or back button to close. */
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { SlideInDown } from 'react-native-reanimated';
 import { useTheme } from '@/hooks/useTheme';
+import { SPRING, useReduceMotion } from '@/src/motion';
 import { Title } from './ui';
 
 export function Sheet({
@@ -18,11 +20,13 @@ export function Sheet({
 }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  const reduce = useReduceMotion();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <Pressable style={{ flex: 1, backgroundColor: c.scrim }} onPress={onClose} accessibilityLabel="Close" />
-        <View
+        <Animated.View
+          entering={reduce ? undefined : SlideInDown.springify().damping(SPRING.damping).stiffness(SPRING.stiffness).mass(SPRING.mass)}
           style={{
             backgroundColor: c.bg,
             borderTopLeftRadius: 20,
@@ -42,7 +46,7 @@ export function Sheet({
             <Title size={24}>{title}</Title>
             {children}
           </ScrollView>
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );
