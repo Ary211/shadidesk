@@ -58,6 +58,9 @@ export interface Settings {
   invoiceNext: number;
   /** Google review link sent after delivery. */
   reviewLink: string;
+  // Phase 7
+  /** Contract terms with {placeholders}. '' = use the built-in default. */
+  contractTemplate: string;
 }
 
 export interface Booking {
@@ -80,6 +83,9 @@ export interface Booking {
   /** Set once the first invoice is generated; never changes after. */
   invoiceNo: string;
   packageId: string | null;
+  // Phase 7
+  /** Samaro / Kamero / Drive link. We only store the link, no photo hosting. */
+  galleryLink: string;
 }
 
 export interface WeddingEvent {
@@ -159,6 +165,47 @@ export interface Expense {
   note: string;
 }
 
+/** Album/print order sent to a lab. Dates '' until they happen. */
+export interface LabOrder {
+  id: string;
+  bookingId: string;
+  lab: string;
+  /** What was sent: "2 albums 12x36", "Canvas 24x36"... */
+  item: string;
+  sent: YMD;
+  expected: YMD | '';
+  received: YMD | '';
+  note: string;
+}
+
+/**
+ * A contract sent to a client. `id` doubles as the secret token in the accept link,
+ * so it must be a random UUID. Terms are frozen when the contract is created.
+ */
+export interface Contract {
+  id: string;
+  bookingId: string;
+  terms: string;
+  /** ISO timestamp (the latest one is the current contract). */
+  created: string;
+  /** ISO timestamp when the client accepted ('' = not yet). */
+  acceptedAt: string;
+  /** Name the client typed when accepting (or the owner, if marked by hand). */
+  acceptedName: string;
+}
+
+/** Studio's own shot list for an event type (one item per line). Missing = built-in default. */
+export interface ShotTemplate {
+  eventType: EventType;
+  items: string;
+}
+
+/** A ticked shot-list item on one event. */
+export interface ShotDone {
+  eventId: string;
+  item: string;
+}
+
 /** The whole studio's data, as loaded from SQLite. */
 export interface Data {
   settings: Settings;
@@ -171,15 +218,23 @@ export interface Data {
   muhurat: YMD[];
   packages: Package[];
   expenses: Expense[];
+  labOrders: LabOrder[];
+  contracts: Contract[];
+  shotTemplates: ShotTemplate[];
+  shotDone: ShotDone[];
 }
 
 export type IdGen = () => string;
 
 /** Defaults for the Phase 6 booking fields (keeps older code paths short). */
-export const BOOKING_EXTRAS = { gst: false, gstRate: 18, igst: false, invoiceNo: '', packageId: null } as const satisfies Pick<
-  Booking,
-  'gst' | 'gstRate' | 'igst' | 'invoiceNo' | 'packageId'
->;
+export const BOOKING_EXTRAS = {
+  gst: false,
+  gstRate: 18,
+  igst: false,
+  invoiceNo: '',
+  packageId: null,
+  galleryLink: '',
+} as const satisfies Pick<Booking, 'gst' | 'gstRate' | 'igst' | 'invoiceNo' | 'packageId' | 'galleryLink'>;
 
 export const SETTINGS_EXTRAS = {
   gstin: '',
@@ -189,4 +244,12 @@ export const SETTINGS_EXTRAS = {
   invoiceFy: '',
   invoiceNext: 1,
   reviewLink: '',
-} as const satisfies Pick<Settings, 'gstin' | 'address' | 'gstRate' | 'invoicePrefix' | 'invoiceFy' | 'invoiceNext' | 'reviewLink'>;
+  contractTemplate: '',
+} as const satisfies Pick<
+  Settings,
+  'gstin' | 'address' | 'gstRate' | 'invoicePrefix' | 'invoiceFy' | 'invoiceNext' | 'reviewLink' | 'contractTemplate'
+>;
+
+/** Team roles. Owner: everything. Photographer: only their assigned events, no money. */
+export const ROLES = ['owner', 'photographer'] as const;
+export type Role = (typeof ROLES)[number];

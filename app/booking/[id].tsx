@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { BookingForm } from '@/components/BookingForm';
 import { askReview, ExpensesCard, GstCard, makeInvoice, QrSheet } from '@/components/BookingExtras';
+import { ContractCard, GalleryCard, LabCard, ShotButton } from '@/components/Phase7';
 import { confirm, showDialog } from '@/components/Dialog';
 import { MsChip, PaySheet, Row, sendReminder } from '@/components/domain';
 import { ChipSelect, DateField, Field, TimeField, ToggleRow } from '@/components/form';
@@ -140,6 +141,7 @@ export default function BookingDetail() {
                     onPress={() => void A.unassignCrew(e.id, cid)}
                   />
                 ))}
+                <ShotButton e={e} />
                 {data.crew.some((x) => !e.crew.includes(x.id)) ? (
                   <Btn small kind="primary" label="+ Crew" onPress={() => setCrewFor(e)} />
                 ) : null}
@@ -266,6 +268,9 @@ export default function BookingDetail() {
 
       <GstCard b={b} />
       <ExpensesCard b={b} />
+      <ContractCard b={b} />
+      <LabCard b={b} />
+      <GalleryCard b={b} />
 
       <Card>
         <Title size={24}>Notes</Title>

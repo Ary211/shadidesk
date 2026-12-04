@@ -13,6 +13,7 @@ import {
   type Expense,
   type ExpenseCategory,
   type IdGen,
+  type LabOrder,
   type Lead,
   type Milestone,
   type Package,
@@ -88,7 +89,22 @@ export function defaultSettings(): Settings {
 }
 
 export function emptyData(settings: Settings = defaultSettings(), muhurat: YMD[] = DEFAULT_MUHURAT.slice()): Data {
-  return { settings, bookings: [], events: [], milestones: [], crew: [], payouts: [], leads: [], muhurat, packages: [], expenses: [] };
+  return {
+    settings,
+    bookings: [],
+    events: [],
+    milestones: [],
+    crew: [],
+    payouts: [],
+    leads: [],
+    muhurat,
+    packages: [],
+    expenses: [],
+    labOrders: [],
+    contracts: [],
+    shotTemplates: [],
+    shotDone: [],
+  };
 }
 
 export function buildSampleData(today: YMD, newId: IdGen): Data {
@@ -149,7 +165,7 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
     return id;
   };
 
-  add(
+  const b1 = add(
     {
       client: 'Ananya Mehra & Kabir Kapoor',
       phone: '9810011223',
@@ -269,6 +285,7 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
       total: 275000,
       createdDay: -120,
       notes: 'Album lab se aa gaya, delivery baaki.',
+      galleryLink: 'https://www.samaro.app/g/bansal-wedding',
       stage: 4,
       lock: true,
       gst: true,
@@ -304,6 +321,29 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
     date: d(day),
     note,
   }));
+
+  const labOrders: LabOrder[] = [
+    {
+      id: newId(),
+      bookingId: b6,
+      lab: 'Classic Album Lab, Ludhiana',
+      item: '2 albums 12x36',
+      sent: d(-20),
+      expected: d(-6),
+      received: d(-5),
+      note: '',
+    },
+    {
+      id: newId(),
+      bookingId: b6,
+      lab: 'Classic Album Lab, Ludhiana',
+      item: 'Canvas 24x36 (gift)',
+      sent: d(-15),
+      expected: d(-2),
+      received: '',
+      note: 'Call karke poochna',
+    },
+  ];
 
   // Lead dates: the first muhurat date on/after N days from today (like the prototype's nm()).
   const nm = (n: number) => DEFAULT_MUHURAT.find((x) => x >= d(n)) ?? d(n);
@@ -354,5 +394,18 @@ export function buildSampleData(today: YMD, newId: IdGen): Data {
     muhurat: DEFAULT_MUHURAT.slice(),
     packages,
     expenses,
+    labOrders,
+    contracts: [
+      {
+        id: newId(),
+        bookingId: b1,
+        terms: 'Lens & Lights Studio aur Ananya Mehra & Kabir Kapoor ke beech agreement. (Sample)',
+        created: d(-59) + 'T10:00:00.000Z',
+        acceptedAt: d(-58) + 'T15:30:00.000Z',
+        acceptedName: 'Ananya Mehra',
+      },
+    ],
+    shotTemplates: [],
+    shotDone: [],
   };
 }

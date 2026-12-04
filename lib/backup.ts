@@ -15,7 +15,11 @@ import {
   type Booking,
   type Crew,
   EXPENSE_CATEGORIES,
+  type Contract,
   type Expense,
+  type LabOrder,
+  type ShotDone,
+  type ShotTemplate,
   type ExpenseCategory,
   type Package,
   type CrewPayout,
@@ -95,6 +99,7 @@ function settingsFrom(o: unknown, legacy: boolean): Settings {
     invoiceFy: /^\d{4}-\d{2}$/.test(str(s.invoiceFy)) ? str(s.invoiceFy) : '',
     invoiceNext: Math.max(1, int(s.invoiceNext)),
     reviewLink: str(s.reviewLink).trim(),
+    contractTemplate: str(s.contractTemplate),
   };
 }
 
@@ -103,6 +108,7 @@ function clean(d: Data): Data {
   const bookingIds = new Set(d.bookings.map((b) => b.id));
   const crewIds = new Set(d.crew.map((c) => c.id));
   const pkgIds = new Set(d.packages.map((p) => p.id).filter(Boolean));
+  const eventIds = new Set(d.events.filter((e) => bookingIds.has(e.bookingId) && isValidYMD(e.date)).map((e) => e.id));
   const pkg = (id: string | null) => (id && pkgIds.has(id) ? id : null);
   const seen = new Set<string>();
   const uniq = <T extends { id: string }>(x: T) => (x.id && !seen.has(x.id) ? (seen.add(x.id), true) : false);
@@ -125,6 +131,20 @@ function clean(d: Data): Data {
         convertedBookingId: l.convertedBookingId && bookingIds.has(l.convertedBookingId) ? l.convertedBookingId : null,
         packageId: pkg(l.packageId),
       })),
+    labOrders: d.labOrders
+      .filter((x) => bookingIds.has(x.bookingId) && isValidYMD(x.sent) && uniq(x))
+      .map((x) => ({ ...x, expected: isValidYMD(x.expected) ? x.expected : '', received: isValidYMD(x.received) ? x.received : '' })),
+    contracts: d.contracts.filter((x) => bookingIds.has(x.bookingId) && x.terms.trim() !== '' && uniq(x)),
+    shotTemplates: [
+      ...new Map(
+        d.shotTemplates.filter((x) => (EVENT_TYPES as readonly string[]).includes(x.eventType)).map((x) => [x.eventType, x]),
+      ).values(),
+    ],
+    shotDone: [
+      ...new Map(
+        d.shotDone.filter((x) => eventIds.has(x.eventId) && x.item.trim()).map((x) => [x.eventId + '\u0000' + x.item, x]),
+      ).values(),
+    ],
     expenses: d.expenses.filter((x) => bookingIds.has(x.bookingId) && isValidYMD(x.date) && x.amount > 0 && uniq(x)),
     muhurat: [...new Set(d.muhurat.filter(isValidYMD))].sort(),
   };
@@ -147,6 +167,7 @@ function bookingFrom(o: Obj, today: YMD, legacy: boolean): Booking {
     igst: bool(o.igst),
     invoiceNo: str(o.invoiceNo),
     packageId: o.packageId == null || o.packageId === '' ? null : str(o.packageId),
+    galleryLink: str(o.galleryLink).trim(),
   };
 }
 
@@ -238,6 +259,38 @@ function fromOwn(o: Obj, today: YMD): Data {
           note: str(x.note),
         }),
       ),
+    labOrders: arr(d.labOrders)
+      .filter(isObj)
+      .map(
+        (x): LabOrder => ({
+          id: str(x.id),
+          bookingId: str(x.bookingId),
+          lab: str(x.lab).trim() || 'Lab',
+          item: str(x.item),
+          sent: str(x.sent),
+          expected: str(x.expected),
+          received: str(x.received),
+          note: str(x.note),
+        }),
+      ),
+    contracts: arr(d.contracts)
+      .filter(isObj)
+      .map(
+        (x): Contract => ({
+          id: str(x.id),
+          bookingId: str(x.bookingId),
+          terms: str(x.terms),
+          created: str(x.created),
+          acceptedAt: str(x.acceptedAt),
+          acceptedName: str(x.acceptedName),
+        }),
+      ),
+    shotTemplates: arr(d.shotTemplates)
+      .filter(isObj)
+      .map((x): ShotTemplate => ({ eventType: str(x.eventType) as EventType, items: str(x.items) })),
+    shotDone: arr(d.shotDone)
+      .filter(isObj)
+      .map((x): ShotDone => ({ eventId: str(x.eventId), item: str(x.item) })),
   };
 }
 
@@ -307,6 +360,10 @@ function fromPrototype(o: Obj, today: YMD, newId: IdGen): Data {
     muhurat: Array.isArray(o.muhurat) ? o.muhurat.map((x) => str(x)) : DEFAULT_MUHURAT.slice(),
     packages: [],
     expenses: [],
+    labOrders: [],
+    contracts: [],
+    shotTemplates: [],
+    shotDone: [],
   };
 }
 

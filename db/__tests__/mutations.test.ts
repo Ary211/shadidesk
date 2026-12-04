@@ -1,3 +1,4 @@
+import * as M7 from '../mutations';
 import { assignInvoiceNo, deleteBooking, deletePackage, patchBooking, upsertExpense } from '../mutations';
 import { loadAll, replaceAll } from '../repo';
 import { migrate } from '../schema';
@@ -58,5 +59,38 @@ describe('phase 6 mutations', () => {
     expect(d.bookings.some((b) => b.packageId === gold)).toBe(false);
     expect(d.leads.some((l) => l.packageId === gold)).toBe(false);
     expect(d.bookings.find((b) => b.client.startsWith('Ananya'))!.package).toContain('Gold');
+  });
+});
+
+describe('phase 7 mutations', () => {
+  test('shot template set/clear, shot ticks, cascades on event + booking delete', async () => {
+    const { db, sample } = await setup();
+    const e = sample.events[0]!;
+    await M7.setShotTemplate(db, e.type, 'A\nB');
+    await M7.setShotDone(db, e.id, 'A', true);
+    await M7.setShotDone(db, e.id, 'B', true);
+    await M7.setShotDone(db, e.id, 'B', false);
+    let d = (await loadAll(db))!;
+    expect(d.shotTemplates).toEqual([{ eventType: e.type, items: 'A\nB' }]);
+    expect(d.shotDone).toEqual([{ eventId: e.id, item: 'A' }]);
+    await M7.setShotTemplate(db, e.type, '  ');
+    await M7.deleteEvent(db, e.id);
+    d = (await loadAll(db))!;
+    expect(d.shotTemplates).toEqual([]);
+    expect(d.shotDone).toEqual([]);
+
+    const b6 = sample.labOrders[0]!.bookingId;
+    await M7.deleteBooking(db, b6);
+    d = (await loadAll(db))!;
+    expect(d.labOrders).toEqual([]);
+    await M7.deleteBooking(db, sample.contracts[0]!.bookingId);
+    expect((await loadAll(db))!.contracts).toEqual([]);
+  });
+
+  test('gallery link patch', async () => {
+    const { db, sample } = await setup();
+    const id = sample.bookings[0]!.id;
+    await patchBooking(db, id, { galleryLink: 'https://x.y/z' });
+    expect((await loadAll(db))!.bookings.find((b) => b.id === id)!.galleryLink).toBe('https://x.y/z');
   });
 });

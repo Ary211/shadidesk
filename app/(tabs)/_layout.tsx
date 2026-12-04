@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useMemo } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,6 +8,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { useToday } from '@/hooks/useToday';
 import { clashes, milestoneStatus, newLeadsCount } from '@/lib/calc';
 import { useStore } from '@/store/useStore';
+import { useSync } from '@/store/useSync';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -36,6 +38,10 @@ export default function TabsLayout() {
       crew: clashes(data, today).length ? '!' : undefined,
     };
   }, [data, today]);
+
+  // Team photographers never see the owner's tabs (or any money): only their own events.
+  const isMember = useSync((s) => !!s.member);
+  if (isMember) return <Redirect href="/team" />;
 
   return (
     <Tabs

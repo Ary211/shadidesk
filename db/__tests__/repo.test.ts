@@ -33,7 +33,7 @@ describe('db', () => {
     const got = (await loadAll(db))!;
     expect(got.settings).toEqual(sample.settings);
     expect(got.muhurat).toEqual(sample.muhurat);
-    for (const k of ['bookings', 'milestones', 'crew', 'payouts', 'leads', 'packages', 'expenses'] as const) {
+    for (const k of ['bookings', 'milestones', 'crew', 'payouts', 'leads', 'packages', 'expenses', 'labOrders', 'contracts'] as const) {
       expect(sorted(got[k] as { id: string }[])).toEqual(sorted(sample[k] as { id: string }[]));
     }
     // events: compare with crew order-insensitive

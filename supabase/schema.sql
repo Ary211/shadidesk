@@ -175,6 +175,135 @@ create table if not exists public.muhurat_dates (
   primary key (owner_id, date)
 );
 
+-- Phase 7 -----------------------------------------------------------------
+alter table public.settings add column if not exists contract_template text not null default '';
+alter table public.bookings add column if not exists gallery_link text not null default '';
+
+create table if not exists public.lab_orders (
+  owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  id text not null,
+  booking_id text not null,
+  lab text not null default '',
+  item text not null default '',
+  sent text not null default '',
+  expected text not null default '',
+  received text not null default '',
+  note text not null default '',
+  updated_at text not null,
+  deleted_at text,
+  server_updated_at timestamptz not null default clock_timestamp(),
+  primary key (owner_id, id)
+);
+
+create table if not exists public.contracts (
+  owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  id text not null, -- random UUID, also the secret token in the client's accept link
+  booking_id text not null,
+  terms text not null default '',
+  created text not null default '',
+  accepted_at text not null default '',
+  accepted_name text not null default '',
+  updated_at text not null,
+  deleted_at text,
+  server_updated_at timestamptz not null default clock_timestamp(),
+  primary key (owner_id, id)
+);
+create index if not exists contracts_token_idx on public.contracts (id);
+
+create table if not exists public.shot_templates (
+  owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  event_type text not null,
+  items text not null default '',
+  updated_at text not null,
+  deleted_at text,
+  server_updated_at timestamptz not null default clock_timestamp(),
+  primary key (owner_id, event_type)
+);
+
+create table if not exists public.shot_done (
+  owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  event_id text not null,
+  item text not null,
+  updated_at text not null,
+  deleted_at text,
+  server_updated_at timestamptz not null default clock_timestamp(),
+  primary key (owner_id, event_id, item)
+);
+
+-- Team: the owner adds a photographer by email and links them to a crew member.
+-- The photographer logs in with that email and can ONLY call my_assignments():
+-- they never get read access to the owner's tables, so no money ever reaches their phone.
+create table if not exists public.team_members (
+  owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  email text not null,
+  crew_id text not null,
+  role text not null default 'photographer' check (role in ('photographer')),
+  created_at timestamptz not null default now(),
+  primary key (owner_id, email)
+);
+alter table public.team_members enable row level security;
+grant select, insert, update, delete on public.team_members to authenticated;
+drop policy if exists owner_manages on public.team_members;
+create policy owner_manages on public.team_members for all to authenticated
+  using (owner_id = auth.uid()) with check (owner_id = auth.uid() and email = lower(email));
+
+create or replace function public.my_memberships()
+returns table (owner_id uuid, studio text, crew_id text, crew_name text, role text)
+language sql stable security definer set search_path = public as $$
+  select tm.owner_id, coalesce(s.studio, ''), tm.crew_id, coalesce(c.name, ''), tm.role
+  from team_members tm
+  left join settings s on s.owner_id = tm.owner_id and s.id = 1
+  left join crew c on c.owner_id = tm.owner_id and c.id = tm.crew_id
+  where tm.email = lower(coalesce(auth.jwt() ->> 'email', ''));
+$$;
+
+create or replace function public.my_assignments()
+returns table (event_id text, type text, date text, "time" text, venue text, client text, city text, phone text, crew text[], shots text[])
+language sql stable security definer set search_path = public as $$
+  select e.id, e.type, e.date, e.time, e.venue, b.client, b.city, b.phone,
+    array(select c2.name from event_crew x join crew c2 on c2.owner_id = x.owner_id and c2.id = x.crew_id and c2.deleted_at is null
+          where x.owner_id = e.owner_id and x.event_id = e.id and x.deleted_at is null and x.crew_id <> tm.crew_id order by c2.name),
+    coalesce((select array(select trim(l) from unnest(string_to_array(st.items, E'\n')) l where trim(l) <> '')
+              from shot_templates st where st.owner_id = e.owner_id and st.event_type = e.type and st.deleted_at is null), '{}')
+  from team_members tm
+  join event_crew ec on ec.owner_id = tm.owner_id and ec.crew_id = tm.crew_id and ec.deleted_at is null
+  join events e on e.owner_id = ec.owner_id and e.id = ec.event_id and e.deleted_at is null
+  join bookings b on b.owner_id = e.owner_id and b.id = e.booking_id and b.deleted_at is null
+  where tm.email = lower(coalesce(auth.jwt() ->> 'email', ''))
+    and e.date >= to_char(current_date - 1, 'YYYY-MM-DD')
+  order by e.date, e.time;
+$$;
+
+-- Contract accept page (docs/accept.html) runs without login, so these two take the secret token.
+create or replace function public.get_contract(token text)
+returns table (studio text, client text, terms text, accepted_at text, accepted_name text)
+language sql stable security definer set search_path = public as $$
+  select coalesce(s.studio, ''), b.client, k.terms, k.accepted_at, k.accepted_name
+  from contracts k
+  join bookings b on b.owner_id = k.owner_id and b.id = k.booking_id
+  left join settings s on s.owner_id = k.owner_id and s.id = 1
+  where k.id = token and k.deleted_at is null
+  limit 1;
+$$;
+
+create or replace function public.accept_contract(token text, name text)
+returns boolean
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if length(trim(coalesce(name, ''))) < 2 then return false; end if;
+  update contracts set accepted_at = to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+         accepted_name = left(trim(name), 120),
+         updated_at = to_char(clock_timestamp() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+   where id = token and deleted_at is null and accepted_at = '';
+  get diagnostics n = row_count;
+  return n > 0;
+end $$;
+
+revoke all on function public.get_contract(text), public.accept_contract(text, text) from public;
+grant execute on function public.get_contract(text), public.accept_contract(text, text) to anon, authenticated;
+grant execute on function public.my_memberships(), public.my_assignments() to authenticated;
+
 -- Last-write-wins + server clock.
 create or replace function public.shaadidesk_lww() returns trigger
 language plpgsql as $$
@@ -190,7 +319,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['settings','bookings','events','crew','event_crew','milestones','crew_payouts','leads','packages','expenses','muhurat_dates']
+  foreach t in array array['settings','bookings','events','crew','event_crew','milestones','crew_payouts','leads','packages','expenses','muhurat_dates','lab_orders','contracts','shot_templates','shot_done']
   loop
     execute format('alter table public.%I enable row level security', t);
     execute format('grant select, insert, update on public.%I to authenticated', t);

@@ -33,22 +33,29 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
   const st = await db.getFirstAsync<Row>('SELECT * FROM settings WHERE id = 1');
   if (!st) return null;
 
-  const [bookings, events, links, milestones, crew, payouts, leads, muhurat, packages, expenses] = await Promise.all([
-    db.getAllAsync<Row>(live('bookings')),
-    db.getAllAsync<Row>(live('events')),
-    db.getAllAsync<Row>(
-      `SELECT ec.event_id, ec.crew_id FROM event_crew ec
+  const [bookings, events, links, milestones, crew, payouts, leads, muhurat, packages, expenses, labs, contracts, shotT, shotD] =
+    await Promise.all([
+      db.getAllAsync<Row>(live('bookings')),
+      db.getAllAsync<Row>(live('events')),
+      db.getAllAsync<Row>(
+        `SELECT ec.event_id, ec.crew_id FROM event_crew ec
        JOIN crew c ON c.id = ec.crew_id AND c.deleted_at IS NULL
        WHERE ec.deleted_at IS NULL ORDER BY ec.updated_at`,
-    ),
-    db.getAllAsync<Row>(live('milestones', 'due, updated_at')),
-    db.getAllAsync<Row>(live('crew', 'name COLLATE NOCASE')),
-    db.getAllAsync<Row>(live('crew_payouts', 'date')),
-    db.getAllAsync<Row>(live('leads', 'date')),
-    db.getAllAsync<Row>(live('muhurat_dates', 'date')),
-    db.getAllAsync<Row>(live('packages', 'price')),
-    db.getAllAsync<Row>(live('expenses', 'date')),
-  ]);
+      ),
+      db.getAllAsync<Row>(live('milestones', 'due, updated_at')),
+      db.getAllAsync<Row>(live('crew', 'name COLLATE NOCASE')),
+      db.getAllAsync<Row>(live('crew_payouts', 'date')),
+      db.getAllAsync<Row>(live('leads', 'date')),
+      db.getAllAsync<Row>(live('muhurat_dates', 'date')),
+      db.getAllAsync<Row>(live('packages', 'price')),
+      db.getAllAsync<Row>(live('expenses', 'date')),
+      db.getAllAsync<Row>(live('lab_orders', 'sent')),
+      db.getAllAsync<Row>(live('contracts', 'created')),
+      db.getAllAsync<Row>(live('shot_templates', 'event_type')),
+      db.getAllAsync<Row>(
+        `SELECT sd.event_id, sd.item FROM shot_done sd JOIN events e ON e.id = sd.event_id AND e.deleted_at IS NULL WHERE sd.deleted_at IS NULL`,
+      ),
+    ]);
 
   const crewByEvent = new Map<string, string[]>();
   for (const l of links) {
@@ -74,6 +81,7 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
     invoiceFy: s(st.invoice_fy),
     invoiceNext: Math.max(1, n(st.invoice_next)),
     reviewLink: s(st.review_link),
+    contractTemplate: s(st.contract_template),
   };
 
   return {
@@ -94,6 +102,7 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
       igst: b(r.igst),
       invoiceNo: s(r.invoice_no),
       packageId: ns(r.package_id),
+      galleryLink: s(r.gallery_link),
     })),
     events: events.map((r) => ({
       id: s(r.id),
@@ -148,6 +157,26 @@ export async function loadAll(db: SQLiteDatabase): Promise<Data | null> {
       date: s(r.date),
       note: s(r.note),
     })),
+    labOrders: labs.map((r) => ({
+      id: s(r.id),
+      bookingId: s(r.booking_id),
+      lab: s(r.lab),
+      item: s(r.item),
+      sent: s(r.sent),
+      expected: s(r.expected),
+      received: s(r.received),
+      note: s(r.note),
+    })),
+    contracts: contracts.map((r) => ({
+      id: s(r.id),
+      bookingId: s(r.booking_id),
+      terms: s(r.terms),
+      created: s(r.created),
+      acceptedAt: s(r.accepted_at),
+      acceptedName: s(r.accepted_name),
+    })),
+    shotTemplates: shotT.map((r) => ({ eventType: s(r.event_type) as EventType, items: s(r.items) })),
+    shotDone: shotD.map((r) => ({ eventId: s(r.event_id), item: s(r.item) })),
   };
 }
 
@@ -189,6 +218,10 @@ export async function replaceAll(db: SQLiteDatabase, data: Data, opts: { keepMuh
     for (const x of data.payouts) await save(db, 'crew_payouts', x, t);
     for (const x of data.expenses) await save(db, 'expenses', x, t);
     for (const x of data.leads) await save(db, 'leads', x, t);
+    for (const x of data.labOrders) await save(db, 'lab_orders', x, t);
+    for (const x of data.contracts) await save(db, 'contracts', x, t);
+    for (const x of data.shotTemplates) await save(db, 'shot_templates', x, t);
+    for (const x of data.shotDone) await save(db, 'shot_done', x, t);
     if (!opts.keepMuhurat) for (const d of new Set(data.muhurat)) await upsertRow(db, 'muhurat_dates', { date: d }, t);
     await setMeta(db, 'data_loaded_at', t);
   });

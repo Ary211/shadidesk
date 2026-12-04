@@ -4,7 +4,20 @@
  */
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { nextInvoice } from '@/lib/gst';
-import type { Booking, Crew, CrewPayout, Expense, Lead, Milestone, Package, WeddingEvent, YMD } from '@/lib/types';
+import type {
+  Booking,
+  Contract,
+  Crew,
+  CrewPayout,
+  EventType,
+  Expense,
+  LabOrder,
+  Lead,
+  Milestone,
+  Package,
+  WeddingEvent,
+  YMD,
+} from '@/lib/types';
 import { now } from './repo';
 import { save } from './tables';
 
@@ -16,8 +29,36 @@ export const insertPayout = (db: SQLiteDatabase, x: CrewPayout) => save(db, 'cre
 export const upsertLead = (db: SQLiteDatabase, x: Lead) => save(db, 'leads', x, now());
 export const upsertPackage = (db: SQLiteDatabase, x: Package) => save(db, 'packages', x, now());
 export const upsertExpense = (db: SQLiteDatabase, x: Expense) => save(db, 'expenses', x, now());
+export const upsertLabOrder = (db: SQLiteDatabase, x: LabOrder) => save(db, 'lab_orders', x, now());
+export const upsertContract = (db: SQLiteDatabase, x: Contract) => save(db, 'contracts', x, now());
 
-type Patchable = Pick<Booking, 'notes' | 'stage' | 'lock' | 'total' | 'gst' | 'gstRate' | 'igst'>;
+/** Save the studio's shot list for an event type. Empty text = go back to the built-in default. */
+export async function setShotTemplate(db: SQLiteDatabase, eventType: EventType, items: string): Promise<void> {
+  const t = now();
+  if (items.trim()) await save(db, 'shot_templates', { eventType, items: items.trim() }, t);
+  else
+    await db.runAsync(
+      'UPDATE shot_templates SET deleted_at = ?, updated_at = ? WHERE event_type = ? AND deleted_at IS NULL',
+      t,
+      t,
+      eventType,
+    );
+}
+
+export async function setShotDone(db: SQLiteDatabase, eventId: string, item: string, done: boolean): Promise<void> {
+  const t = now();
+  if (done) await save(db, 'shot_done', { eventId, item }, t);
+  else
+    await db.runAsync(
+      'UPDATE shot_done SET deleted_at = ?, updated_at = ? WHERE event_id = ? AND item = ? AND deleted_at IS NULL',
+      t,
+      t,
+      eventId,
+      item,
+    );
+}
+
+type Patchable = Pick<Booking, 'notes' | 'stage' | 'lock' | 'total' | 'gst' | 'gstRate' | 'igst' | 'galleryLink'>;
 const PATCH_COLS: Record<keyof Patchable, string> = {
   notes: 'notes',
   stage: 'stage',
@@ -26,6 +67,7 @@ const PATCH_COLS: Record<keyof Patchable, string> = {
   gst: 'gst',
   gstRate: 'gst_rate',
   igst: 'igst',
+  galleryLink: 'gallery_link',
 };
 
 /** Partial update of booking columns (notes, stage, lock, GST...). */
@@ -55,7 +97,17 @@ export async function unassignCrew(db: SQLiteDatabase, eventId: string, crewId: 
   );
 }
 
-type SoftTable = 'bookings' | 'events' | 'milestones' | 'crew' | 'crew_payouts' | 'leads' | 'packages' | 'expenses';
+type SoftTable =
+  | 'bookings'
+  | 'events'
+  | 'milestones'
+  | 'crew'
+  | 'crew_payouts'
+  | 'leads'
+  | 'packages'
+  | 'expenses'
+  | 'lab_orders'
+  | 'contracts';
 
 export async function softDelete(db: SQLiteDatabase, table: SoftTable, id: string): Promise<void> {
   const t = now();
@@ -67,6 +119,7 @@ export async function deleteEvent(db: SQLiteDatabase, eventId: string): Promise<
   const t = now();
   await db.withTransactionAsync(async () => {
     await db.runAsync('UPDATE event_crew SET deleted_at = ?, updated_at = ? WHERE event_id = ? AND deleted_at IS NULL', t, t, eventId);
+    await db.runAsync('UPDATE shot_done SET deleted_at = ?, updated_at = ? WHERE event_id = ? AND deleted_at IS NULL', t, t, eventId);
     await db.runAsync('UPDATE events SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL', t, t, eventId);
   });
 }
@@ -82,7 +135,14 @@ export async function deleteBooking(db: SQLiteDatabase, bookingId: string): Prom
       t,
       bookingId,
     );
-    for (const table of ['events', 'milestones', 'expenses']) {
+    await db.runAsync(
+      `UPDATE shot_done SET deleted_at = ?, updated_at = ?
+       WHERE deleted_at IS NULL AND event_id IN (SELECT id FROM events WHERE booking_id = ?)`,
+      t,
+      t,
+      bookingId,
+    );
+    for (const table of ['events', 'milestones', 'expenses', 'lab_orders', 'contracts']) {
       await db.runAsync(`UPDATE ${table} SET deleted_at = ?, updated_at = ? WHERE booking_id = ? AND deleted_at IS NULL`, t, t, bookingId);
     }
     // The crew was still paid: keep the payout, just drop the link.

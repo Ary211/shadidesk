@@ -53,6 +53,21 @@ Kaise kaam karta hai: har row pe `updated_at`; jo naya, wahi jeetega (last-write
 
 Dhyaan: free Supabase project 7 din bina use ke "pause" ho jaata hai — dashboard se resume karna padta hai.
 
+## Team login aur online agreement (Phase 7)
+
+Dono ke liye Cloud sync set hona chahiye (upar wala section). `supabase/schema.sql` dobara Run karo — naye tables/functions aa jayenge, purana data safe.
+
+**Team (photographer) login**
+1. Crew tab mein photographer add karo.
+2. Studio → Team login → unka email + crew member chuno → "Access do".
+3. Photographer app install karke Studio → Cloud sync → wahi email → code. Unhe sirf apne assigned events dikhenge (client, venue, time, shot list). Paisa, baaki bookings, leads — kuch nahi. Yeh server pe enforce hota hai, sirf app mein chhupaya nahi.
+
+**Client se online agreement accept**
+1. GitHub repo → Settings → Pages → Branch `main`, folder `/docs` → Save.
+2. `.env` mein `EXPO_PUBLIC_CONTRACT_PAGE_URL=https://<github-username>.github.io/shadidesk/accept.html`.
+3. Booking → Agreement → "Accept link WhatsApp pe". Client naam likh ke accept karega; agle sync mein app mein ✔ dikhega.
+Bina cloud ke bhi: "PDF" bhejo aur "Haath se accept mark karo".
+
 ## Checks
 
 ```bash

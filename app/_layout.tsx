@@ -60,6 +60,7 @@ export default function RootLayout() {
             headerTitleStyle: { fontFamily: fonts.semibold },
           }}
         />
+        <Stack.Screen name="team" options={{ gestureEnabled: false }} />
         <Stack.Screen
           name="reports"
           options={{

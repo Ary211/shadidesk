@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Agreement</title>
+<style>
+  :root { --m: #6b0f2e; --g: #f2a900; --ink: #1d0d14; --mut: #6a535d; --line: #ecdfe2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Arial, sans-serif; color: var(--ink); background: #faf5f2; }
+  header { background: var(--m); color: #fff; padding: 18px 20px; border-bottom: 5px solid var(--g); }
+  header h1 { margin: 0; font: 26px Georgia, serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 18px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  pre { white-space: pre-wrap; font: inherit; margin: 0; }
+  label { font-weight: 600; color: var(--mut); font-size: 14px; display: block; margin-bottom: 4px; }
+  input[type=text] { width: 100%; min-height: 48px; font-size: 17px; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 10px; }
+  .row { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; }
+  .row input { width: 22px; height: 22px; margin-top: 3px; flex: none; }
+  button { width: 100%; min-height: 52px; font-size: 17px; font-weight: 700; color: #fff; background: var(--m); border: 0; border-radius: 10px; }
+  button:disabled { opacity: .5; }
+  .ok { background: #e6f5ec; color: #1d7447; border-radius: 12px; padding: 14px; font-weight: 600; }
+  .err { background: #fde8e8; color: #c0262d; border-radius: 12px; padding: 14px; font-weight: 600; }
+  .mut { color: var(--mut); font-size: 14px; }
+</style>
+</head>
+<body>
+<header><h1 id="studio">Agreement</h1><div id="sub" class="mut" style="color:#f3dfe5"></div></header>
+<main>
+  <div id="msg"></div>
+  <div class="card" id="termsCard" hidden><pre id="terms"></pre></div>
+  <div class="card" id="form" hidden>
+    <label for="name">Aapka poora naam</label>
+    <input id="name" type="text" autocomplete="name" maxlength="120" />
+    <div class="row"><input id="agree" type="checkbox" /><label for="agree" style="color:inherit;font-weight:400">Maine upar ki saari terms padh li hain aur main inse sehmat hoon.</label></div>
+    <button id="btn" disabled>Main accept karta/karti hoon</button>
+  </div>
+  <p class="mut">Yeh page ShaadiDesk ka hai. Aapka naam aur accept karne ka samay studio ke paas save hoga.</p>
+</main>
+<script>
+(function () {
+  var p = new URLSearchParams(location.hash.slice(1));
+  var t = p.get('t'), u = p.get('u'), k = p.get('k');
+  var $ = function (id) { return document.getElementById(id); };
+  function show(kind, text) { var d = document.createElement('div'); d.className = kind; d.textContent = text; $('msg').replaceChildren(d); }
+  if (!t || !u || !k || !/^https:\/\/[^/]+$/.test(u)) { show('err', 'Yeh link adhoora hai. Studio se dobara link maangiye.'); return; }
+  function rpc(fn, body) {
+    return fetch(u + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: { apikey: k, Authorization: 'Bearer ' + k, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+  function done(name, at) {
+    $('form').hidden = true;
+    show('ok', '✔ Accepted by ' + name + ' (' + new Date(at).toLocaleString('en-IN') + '). Shukriya! Yeh page band kar sakte hain.');
+  }
+  rpc('get_contract', { token: t }).then(function (rows) {
+    var c = rows && rows[0];
+    if (!c) { show('err', 'Yeh agreement nahi mila. Shayad studio ne hata diya ya naya bheja hai.'); return; }
+    document.title = c.studio + ' · Agreement';
+    $('studio').textContent = c.studio;
+    $('sub').textContent = 'Agreement · ' + c.client;
+    $('terms').textContent = c.terms;
+    $('termsCard').hidden = false;
+    if (c.accepted_at) { done(c.accepted_name, c.accepted_at); return; }
+    $('form').hidden = false;
+    var check = function () { $('btn').disabled = !($('agree').checked && $('name').value.trim().length >= 2); };
+    $('agree').onchange = check; $('name').oninput = check;
+    $('btn').onclick = function () {
+      $('btn').disabled = true;
+      var name = $('name').value.trim();
+      rpc('accept_contract', { token: t, name: name }).then(function (ok) {
+        if (ok) done(name, new Date().toISOString());
+        else { show('err', 'Accept nahi hua (shayad pehle hi ho chuka hai). Page refresh karke dekhiye.'); check(); }
+      }).catch(function () { show('err', 'Internet check karke dobara try kijiye.'); check(); });
+    };
+  }).catch(function () { show('err', 'Agreement load nahi hua. Internet check karke page refresh kijiye.'); });
+})();
+</script>
+</body>
+</html>

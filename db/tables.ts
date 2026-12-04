@@ -4,7 +4,21 @@
  * Column names are identical locally (SQLite) and in the cloud (Postgres).
  */
 import type { SQLiteDatabase } from 'expo-sqlite';
-import type { Booking, Crew, CrewPayout, Expense, Lead, Milestone, Package, Settings, WeddingEvent } from '@/lib/types';
+import type {
+  Booking,
+  Contract,
+  Crew,
+  CrewPayout,
+  Expense,
+  LabOrder,
+  Lead,
+  Milestone,
+  Package,
+  Settings,
+  ShotDone,
+  ShotTemplate,
+  WeddingEvent,
+} from '@/lib/types';
 
 export type Val = string | number | null;
 export type RowData = Record<string, Val>;
@@ -42,6 +56,7 @@ export const TABLES = {
       invoice_fy: x.invoiceFy,
       invoice_next: x.invoiceNext,
       review_link: x.reviewLink,
+      contract_template: x.contractTemplate,
     }),
     false,
   ),
@@ -61,6 +76,7 @@ export const TABLES = {
     igst: b(x.igst),
     invoice_no: x.invoiceNo,
     package_id: x.packageId,
+    gallery_link: x.galleryLink,
   })),
   events: def<WeddingEvent>('events', ['id'], (x) => ({
     id: x.id,
@@ -119,6 +135,26 @@ export const TABLES = {
     date: x.date,
     note: x.note,
   })),
+  lab_orders: def<LabOrder>('lab_orders', ['id'], (x) => ({
+    id: x.id,
+    booking_id: x.bookingId,
+    lab: x.lab,
+    item: x.item,
+    sent: x.sent,
+    expected: x.expected,
+    received: x.received,
+    note: x.note,
+  })),
+  contracts: def<Contract>('contracts', ['id'], (x) => ({
+    id: x.id,
+    booking_id: x.bookingId,
+    terms: x.terms,
+    created: x.created,
+    accepted_at: x.acceptedAt,
+    accepted_name: x.acceptedName,
+  })),
+  shot_templates: def<ShotTemplate>('shot_templates', ['event_type'], (x) => ({ event_type: x.eventType, items: x.items })),
+  shot_done: def<ShotDone>('shot_done', ['event_id', 'item'], (x) => ({ event_id: x.eventId, item: x.item })),
   muhurat_dates: def<{ date: string }>('muhurat_dates', ['date'], (x) => ({ date: x.date })),
 } as const;
 
@@ -136,6 +172,10 @@ export const DATA_TABLES = [
   'expenses',
   'leads',
   'muhurat_dates',
+  'lab_orders',
+  'contracts',
+  'shot_templates',
+  'shot_done',
 ] as const satisfies readonly TableName[];
 
 /**

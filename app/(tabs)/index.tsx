@@ -10,6 +10,7 @@ import { useToday } from '@/hooks/useToday';
 import { clashEventIds, clashes, lockedAlbums, newLeadsCount, season, upcomingEvents, wasooli } from '@/lib/calc';
 import { diffDays, fmtLong, fmtShort, fmtWeekday } from '@/lib/dates';
 import { rs } from '@/lib/money';
+import { lateLabOrders } from '@/lib/lab';
 import { peak } from '@/lib/peak';
 import type { Booking, Milestone } from '@/lib/types';
 import { firstName } from '@/lib/whatsapp';
@@ -35,6 +36,7 @@ export default function Aaj() {
       leads: newLeadsCount(data.leads),
       due: wasooli(data, today, 14),
       locked: lockedAlbums(data),
+      lab: lateLabOrders(data, today),
       muh: data.muhurat
         .filter((d) => d >= today && diffDays(d, today) <= 90)
         .slice(0, 8)
@@ -143,6 +145,11 @@ export default function Aaj() {
             )
             .join('; ')}
           . Crew tab mein badlo.
+        </Banner>
+      ) : null}
+      {v.lab.length ? (
+        <Banner tone="gold">
+          Lab se late: {v.lab.map((x) => `${firstName(x.booking.client)} ka ${x.order.item} (${x.days} din)`).join(', ')}. Lab ko call karo.
         </Banner>
       ) : null}
       {v.locked.length ? (

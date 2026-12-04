@@ -162,6 +162,52 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_expenses_booking ON expenses(booking_id);
   `,
+  // v3: contracts, lab orders, shot lists, gallery link
+  `
+  ALTER TABLE settings ADD COLUMN contract_template TEXT NOT NULL DEFAULT '';
+  ALTER TABLE bookings ADD COLUMN gallery_link TEXT NOT NULL DEFAULT '';
+
+  CREATE TABLE lab_orders (
+    id TEXT PRIMARY KEY NOT NULL,
+    booking_id TEXT NOT NULL REFERENCES bookings(id),
+    lab TEXT NOT NULL,
+    item TEXT NOT NULL DEFAULT '',
+    sent TEXT NOT NULL,
+    expected TEXT NOT NULL DEFAULT '',
+    received TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+  );
+  CREATE INDEX idx_lab_orders_booking ON lab_orders(booking_id);
+
+  CREATE TABLE contracts (
+    id TEXT PRIMARY KEY NOT NULL,
+    booking_id TEXT NOT NULL REFERENCES bookings(id),
+    terms TEXT NOT NULL,
+    created TEXT NOT NULL,
+    accepted_at TEXT NOT NULL DEFAULT '',
+    accepted_name TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+  );
+  CREATE INDEX idx_contracts_booking ON contracts(booking_id);
+
+  CREATE TABLE shot_templates (
+    event_type TEXT PRIMARY KEY NOT NULL,
+    items TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+  );
+
+  CREATE TABLE shot_done (
+    event_id TEXT NOT NULL REFERENCES events(id),
+    item TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    PRIMARY KEY (event_id, item)
+  );
+  `,
 ];
 
 export async function migrate(db: SQLiteDatabase): Promise<void> {

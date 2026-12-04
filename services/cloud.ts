@@ -93,3 +93,66 @@ export function supabaseRemote(userId: string): Remote {
     },
   };
 }
+
+/* ---------- Phase 7: team ---------- */
+
+export interface TeamMember {
+  email: string;
+  crewId: string;
+  role: string;
+}
+
+export interface Membership {
+  ownerId: string;
+  studio: string;
+  crewId: string;
+  crewName: string;
+  role: string;
+}
+
+export async function listTeam(): Promise<TeamMember[]> {
+  const { data, error } = await supabase().from('team_members').select('email, crew_id, role').order('email');
+  if (error) throw new Error(friendly(error.message));
+  return (data ?? []).map((r: Record<string, unknown>) => ({ email: String(r.email), crewId: String(r.crew_id), role: String(r.role) }));
+}
+
+export async function addTeamMember(ownerId: string, email: string, crewId: string): Promise<void> {
+  const { error } = await supabase()
+    .from('team_members')
+    .upsert(
+      { owner_id: ownerId, email: email.trim().toLowerCase(), crew_id: crewId, role: 'photographer' },
+      { onConflict: 'owner_id,email' },
+    );
+  if (error) throw new Error(friendly(error.message));
+}
+
+export async function removeTeamMember(email: string): Promise<void> {
+  const { error } = await supabase().from('team_members').delete().eq('email', email.toLowerCase());
+  if (error) throw new Error(friendly(error.message));
+}
+
+/** Studios this login is a photographer for (empty for owners). */
+export async function myMemberships(): Promise<Membership[]> {
+  const { data, error } = await supabase().rpc('my_memberships');
+  if (error) throw new Error(friendly(error.message));
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    ownerId: String(r.owner_id),
+    studio: String(r.studio ?? ''),
+    crewId: String(r.crew_id),
+    crewName: String(r.crew_name ?? ''),
+    role: String(r.role),
+  }));
+}
+
+/** Raw rows; lib/team.ts parseAssignments() shapes them. */
+export async function myAssignmentRows(): Promise<unknown> {
+  const { data, error } = await supabase().rpc('my_assignments');
+  if (error) throw new Error(friendly(error.message));
+  return data;
+}
+
+/* ---------- Phase 7: contract accept link ---------- */
+
+/** Where docs/accept.html is hosted (GitHub Pages). '' = not set up, contracts go as PDF only. */
+export const CONTRACT_PAGE_URL = process.env.EXPO_PUBLIC_CONTRACT_PAGE_URL ?? '';
+export const cloudKeys = () => ({ url: URL, key: KEY });

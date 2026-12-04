@@ -8,7 +8,21 @@ import { replaceAll, saveSettings as saveSettingsRow, setMuhurat as setMuhuratRo
 import { leadToBooking, newBookingRecords, type BookingInput } from '@/lib/builders';
 import { baakiAmount, msOf, stageAfterUnpay } from '@/lib/calc';
 import { todayYMD } from '@/lib/dates';
-import type { Booking, Crew, Data, EventType, Expense, Lead, Milestone, Package, PaymentMode, Settings, YMD } from '@/lib/types';
+import type {
+  Booking,
+  Contract,
+  Crew,
+  Data,
+  EventType,
+  Expense,
+  LabOrder,
+  Lead,
+  Milestone,
+  Package,
+  PaymentMode,
+  Settings,
+  YMD,
+} from '@/lib/types';
 import { useStore } from './useStore';
 
 const run = (fn: Parameters<ReturnType<typeof useStore.getState>['run']>[0]) => useStore.getState().run(fn);
@@ -124,6 +138,16 @@ export const deletePackage = (id: string) => run((db) => M.deletePackage(db, id)
 export const saveExpense = (x: Omit<Expense, 'id'> & { id?: string }) => run((db) => M.upsertExpense(db, { ...x, id: x.id ?? newId() }));
 export const deleteExpense = (id: string) => run((db) => M.softDelete(db, 'expenses', id));
 export const deletePayout = (id: string) => run((db) => M.softDelete(db, 'crew_payouts', id));
+
+/* Phase 7: gallery, lab orders, contracts, shot lists */
+
+export const setGallery = (id: string, galleryLink: string) => run((db) => M.patchBooking(db, id, { galleryLink: galleryLink.trim() }));
+export const saveLabOrder = (x: Omit<LabOrder, 'id'> & { id?: string }) => run((db) => M.upsertLabOrder(db, { ...x, id: x.id ?? newId() }));
+export const deleteLabOrder = (id: string) => run((db) => M.softDelete(db, 'lab_orders', id));
+export const saveContract = (c: Contract) => run((db) => M.upsertContract(db, c));
+export const deleteContract = (id: string) => run((db) => M.softDelete(db, 'contracts', id));
+export const setShotTemplate = (type: EventType, items: string) => run((db) => M.setShotTemplate(db, type, items));
+export const setShotDone = (eventId: string, item: string, done: boolean) => run((db) => M.setShotDone(db, eventId, item, done));
 
 /* studio */
 

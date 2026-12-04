@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { CloudCard } from '@/components/CloudCard';
 import { confirm, showDialog } from '@/components/Dialog';
 import { PackagesCard } from '@/components/Packages';
+import { ContractTemplateCard, ShotTemplatesCard, TeamCard } from '@/components/Phase7';
 import { ChipSelect, Field } from '@/components/form';
 import { Banner, Btn, Card, Note, Screen, Title, Txt } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
@@ -248,8 +249,11 @@ export default function Studio() {
       <Btn label="Save karo" kind="primary" disabled={busy} onPress={save} />
 
       <PackagesCard />
+      <ContractTemplateCard />
+      <ShotTemplatesCard />
 
       <CloudCard />
+      <TeamCard />
 
       <Card>
         <Title size={22}>Backup</Title>
