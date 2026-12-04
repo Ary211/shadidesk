@@ -36,7 +36,8 @@ npx supabase db push
 ## 3. Check the security rules
 
 SQL Editor → paste `supabase/tests/rls_test.sql` → **Run**. The last line must say **ALL RLS TESTS PASSED**.
-Then the same with `supabase/tests/muhurat_test.sql` (**ALL MUHURAT TESTS PASSED**).
+Then the same with `supabase/tests/muhurat_test.sql` (**ALL MUHURAT TESTS PASSED**), `payments_test.sql` and
+`booking_pass_test.sql`.
 It creates test users and studios inside a transaction and rolls everything back, so nothing is left behind.
 
 On a computer with PostgreSQL installed you can run the same tests without Supabase:

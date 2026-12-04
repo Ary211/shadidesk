@@ -7,6 +7,7 @@ import { ContractCard, EditorCard, GalleryCard, LabCard, ShotButton } from '@/co
 import { confirm, showDialog } from '@/components/Dialog';
 import { MsChip, PaySheet, Row, sendReminder } from '@/components/domain';
 import { CollectSheet } from '@/components/Payments';
+import { PassSheet, type PassPrefill } from '@/components/PassSheet';
 import { ChipSelect, DateField, Field, TimeField, ToggleRow } from '@/components/form';
 import { Sheet, SheetActions } from '@/components/Sheet';
 import { Banner, Btn, Card, Chip, Kpi, Screen, Title, Txt } from '@/components/ui';
@@ -48,6 +49,7 @@ export default function BookingDetail() {
   const [receipt, setReceipt] = useState(false);
   const [qr, setQr] = useState<{ b: Booking; m: Milestone } | null>(null);
   const [collect, setCollect] = useState<{ b: Booking; m: Milestone } | null>(null);
+  const [passFor, setPassFor] = useState<PassPrefill | null>(null);
 
   const v = useMemo(() => {
     if (!b) return null;
@@ -106,6 +108,19 @@ export default function BookingDetail() {
           <Btn label="Receipt" onPress={() => setReceipt(true)} />
           <Btn label="Invoice PDF" onPress={() => void makeInvoice(b)} />
           <Btn label="Edit" onPress={() => setEdit(true)} />
+          <Btn
+            label="Booking pass"
+            onPress={() =>
+              setPassFor({
+                dates: [...new Set(v.evs.map((e) => e.date))],
+                city: b.city,
+                events: [...new Set(v.evs.map((e) => e.type))].join(', '),
+                budget: b.total,
+                clientName: b.client,
+                clientPhone: b.phone,
+              })
+            }
+          />
           <Btn
             label="Delete"
             kind="danger"
@@ -310,6 +325,7 @@ export default function BookingDetail() {
       <BookingForm visible={edit} booking={b} onClose={() => setEdit(false)} />
       <PaySheet target={pay} onClose={() => setPay(null)} />
       <QrSheet target={qr} onClose={() => setQr(null)} />
+      <PassSheet prefill={passFor} onClose={() => setPassFor(null)} onDone={() => router.push('/passes')} />
       <CollectSheet target={collect} onClose={() => setCollect(null)} onMarkPaid={setPay} onQr={setQr} />
       <AddEventSheet visible={addEv} bookingId={b.id} defaultDate={lastEventDate(v.evs, b.created)} onClose={() => setAddEv(false)} />
       <AddMsSheet visible={addMs} bookingId={b.id} today={today} onClose={() => setAddMs(false)} />

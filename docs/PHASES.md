@@ -15,7 +15,7 @@ phases are committed one after another and decisions are written here instead of
 | 5 | Team in the app: invites (7 days), roles, crew/editor home, activity log | 5 | ✅ done |
 | 6 | Muhurat: central dates + admin screen, regions, studio overrides, demand day, city demand | 6 | ✅ done |
 | 7 | Payments: payments table (partial payments), UPI link, Razorpay links + webhook Edge Functions | 7 | ✅ done |
-| 8 | Booking pass (studio-to-studio referrals) | 8 | |
+| 8 | Booking pass (studio-to-studio referrals) | 8 | ✅ done |
 | 9 | UI clean-up: 4 tabs + More, theme in src/theme, empty states, forms | 9 | |
 | 10 | Splash animation, skeletons, transitions, haptics, reduce-motion | 10 | |
 
@@ -157,4 +157,26 @@ and sync (4) before team (5) because team members only see data once it syncs.
   `db/__tests__/payments.test.ts`, `lib/__tests__/payments.test.ts`.
 - Edge Functions are Deno code; this repo's checks type-test only their shared pure helpers. They were not run
   against real Razorpay here (needs the owner's keys): first try with test keys.
+
+### Phase 8: booking pass
+
+- **Server-only:** passes live in `booking_passes` with NO table access for phones; everything goes through
+  functions (`create_pass`, `available_passes`, `my_passes`, `accept_pass`, `share_pass`, `pass_booked`,
+  `pass_fee_paid`, `pass_fee_received`, `end_pass`). Client name/phone sit in `private.pass_contacts` and come
+  out only to the sending studio, or to the taker after the sender shares them.
+- **Rules enforced by the server:** owner/manager only; consent tick required; dates today or later; max 10 passes
+  per studio per 24 h; open for 48 h then Expired; you can't see or take your own pass; only studios in the same
+  city (case/space ignored) or with that city in their "nearby cities" see it, and only if they have no event on
+  any of its dates (checked again on accept).
+- **Flow:** Offered → Accepted (taker) → Client shared (sender confirms; the client arrives as a new lead in the
+  taker's studio, source "Booking pass") → Client booked (taker enters the final value; fee = % of it or the fixed
+  ₹) → Fee paid (taker) → Closed (sender confirms the money arrived). Also Cancelled (sender, before sharing),
+  "Client ne mana kiya" (either side, after accepting), Expired.
+- **Money is not moved by the app (v1):** the taker gets "Pay ₹X by UPI" (UPI link to the sender's UPI ID), the
+  sender gets "Remind fee" (Hinglish WhatsApp). **Referral hisaab:** earned (closed), to pay, pending to me.
+- Entry points: "Booking pass" on a lead (New / Quote sent) and on a booking, and Settings → Team → Booking pass
+  (moves to More in phase 9). Needs login + internet (the screens say so offline).
+- "Nearby cities" has no editing screen yet; the server column exists (`studios.nearby_cities`) and can be set in
+  SQL. Decision: keep v1 to same-city matching in the app UI.
+- Tests: `supabase/tests/booking_pass_test.sql` (28 checks), `lib/__tests__/passes.test.ts`.
 

@@ -256,6 +256,7 @@ export default function Studio() {
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
             <Btn label="Team & roles" kind="primary" onPress={() => router.push('/team')} />
             <Btn label="Activity log" onPress={() => router.push('/activity')} />
+            <Btn label="Booking pass" onPress={() => router.push('/passes')} />
           </View>
         </Card>
       ) : null}

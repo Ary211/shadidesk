@@ -101,6 +101,7 @@ export default function RootLayout() {
         <Stack.Screen name="team" options={headerOpts('Team')} />
         <Stack.Screen name="activity" options={headerOpts('Activity')} />
         <Stack.Screen name="admin-muhurat" options={headerOpts('Muhurat admin')} />
+        <Stack.Screen name="passes" options={headerOpts('Booking pass')} />
         <Stack.Screen
           name="reports"
           options={{

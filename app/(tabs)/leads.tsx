@@ -17,6 +17,8 @@ import { peak, suggestedPrice } from '@/lib/peak';
 import { type Lead, LEAD_SOURCES, LEAD_STAGES } from '@/lib/types';
 import { normalizeIndianMobile } from '@/lib/whatsapp';
 import * as A from '@/store/actions';
+import { PassSheet, type PassPrefill } from '@/components/PassSheet';
+import { useAuth } from '@/store/useAuth';
 import { useMuhurat } from '@/store/useMuhurat';
 import { useStore } from '@/store/useStore';
 import { sharePdf } from '@/utils/pdf';
@@ -83,6 +85,8 @@ function LeadCard({ l, onEdit }: { l: Lead; onEdit: () => void }) {
   const { c } = useTheme();
   const data = useStore((s) => s.data);
   const cityBusy = useMuhurat((s) => s.cityBusy);
+  const studioCity = useAuth((s) => s.studio?.city ?? '');
+  const [pass, setPass] = useState<PassPrefill | null>(null);
   const p = peak(data, l.date, cityBusy);
   const i = l.stage;
   const pkg = data.packages.find((x) => x.id === l.packageId) ?? null;
@@ -135,8 +139,18 @@ function LeadCard({ l, onEdit }: { l: Lead; onEdit: () => void }) {
             }}
           />
         ) : null}
+        {i < 2 && l.date ? (
+          <Btn
+            small
+            label="Booking pass"
+            onPress={() =>
+              setPass({ dates: [l.date], city: studioCity, events: l.events, budget: l.budget, clientName: l.name, clientPhone: l.phone })
+            }
+          />
+        ) : null}
         <Btn small kind="ghost" label="Delete" onPress={() => confirm(`Delete lead ${l.name}?`, () => A.deleteLead(l.id))} />
       </View>
+      <PassSheet prefill={pass} onClose={() => setPass(null)} onDone={() => router.push('/passes')} />
     </View>
   );
 }
