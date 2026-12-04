@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { AutopilotSwitch } from '@/components/Autopilot';
 import { HoldWarning } from '@/components/DateHold';
+import { StatusLinkCard } from '@/components/StatusLink';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { BookingForm } from '@/components/BookingForm';
@@ -320,6 +321,8 @@ export default function BookingDetail() {
         {b.stage === STAGE_DELIVERED ? <Btn label="⭐ Ask for Google review" kind="whatsapp" onPress={() => askReview(b)} /> : null}
         <DeliveryPlan b={b} />
       </Card>
+
+      <StatusLinkCard b={b} />
 
       <GstCard b={b} />
       <ExpensesCard b={b} />

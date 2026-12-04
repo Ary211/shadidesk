@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="referrer" content="no-referrer" />
+<title>Your wedding photos</title>
+<style>
+  :root { --m: #6b0f2e; --g: #f2a900; --ink: #1d0d14; --mut: #6a535d; --line: #ecdfe2; --ok: #1d7447; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Arial, sans-serif; color: var(--ink); background: #faf5f2; }
+  header { background: var(--m); color: #fff; padding: 18px 20px; border-bottom: 5px solid var(--g); }
+  header h1 { margin: 0; font: 26px Georgia, serif; }
+  header p { margin: 4px 0 0; color: #f3dfe5; }
+  main { max-width: 640px; margin: 0 auto; padding: 18px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  h2 { font: 20px Georgia, serif; margin: 0 0 10px; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; gap: 12px; align-items: flex-start; padding: 6px 0; }
+  .dot { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); margin-top: 2px; text-align: center; font-size: 13px; line-height: 18px; color: #fff; }
+  .done .dot { background: var(--ok); border-color: var(--ok); }
+  .now .dot { background: var(--g); border-color: var(--g); }
+  .now b { color: var(--m); }
+  .next { color: var(--mut); }
+  .date { color: var(--mut); font-size: 14px; }
+  a.btn { display: block; text-align: center; min-height: 52px; line-height: 52px; font-size: 17px; font-weight: 700; color: #fff; background: var(--m); border-radius: 10px; text-decoration: none; margin-top: 10px; }
+  a.wa { background: #1d7447; }
+  a.link { display: block; padding: 10px 0; color: var(--m); font-weight: 600; word-break: break-all; }
+  .big { font: 30px Georgia, serif; margin: 0; }
+  .err { background: #fde8e8; color: #c0262d; border-radius: 12px; padding: 14px; font-weight: 600; }
+  .mut { color: var(--mut); font-size: 14px; }
+</style>
+</head>
+<body>
+<header><h1 id="studio">Your wedding photos</h1><p id="hello"></p></header>
+<main id="main"><p class="mut">Loading…</p></main>
+<script>
+(function () {
+  // Link: status.html#t=<secret>&u=<https://project.supabase.co>&k=<public anon key>. The part after # never leaves
+  // this phone (not sent to GitHub Pages, not in referrers).
+  var p = new URLSearchParams(location.hash.slice(1));
+  var t = p.get('t'), u = p.get('u'), k = p.get('k');
+  var main = document.getElementById('main');
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function fail(text) { main.replaceChildren(el('div', 'err', text)); }
+  if (!t || !/^[0-9a-f]{64}$/.test(t) || !u || !k || !/^https:\/\/[^/]+$/.test(u)) { fail('This link is incomplete. Please ask the studio for the link again.'); return; }
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function day(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? Number(m[3]) + ' ' + MONTHS[Number(m[2]) - 1] + ' ' + m[1] : ''; }
+  function rupees(n) { n = Math.round(Math.max(0, Number(n) || 0)); var s = String(n), l = s.slice(-3), r = s.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ','); return '₹' + (r ? r + ',' + l : l); }
+  function safeUrl(x) { return /^(https:\/\/|upi:\/\/pay\?)/.test(x || '') ? x : ''; }
+
+  fetch(u + '/rest/v1/rpc/booking_status', {
+    method: 'POST',
+    headers: { apikey: k, Authorization: 'Bearer ' + k, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: t })
+  }).then(function (r) {
+    if (r.status === 404) throw new Error('404');
+    if (r.status === 429) throw new Error('429');
+    if (!r.ok) throw new Error('x');
+    return r.json();
+  }).then(function (d) {
+    if (!d) throw new Error('404');
+    document.getElementById('studio').textContent = d.studio || 'Your wedding photos';
+    document.getElementById('hello').textContent = 'Hi ' + (d.client || 'there') + ', here is how your photos are coming along.';
+    document.title = (d.studio || 'Studio') + ' · your photos';
+    var parts = [];
+
+    var tl = el('div', 'card'); tl.appendChild(el('h2', null, d.delivered ? 'Delivered! 🎉' : 'Progress'));
+    var ol = el('ol');
+    (d.stages || []).forEach(function (s) {
+      var li = el('li', s.state); var dot = el('span', 'dot', s.state === 'done' ? '✓' : ''); li.appendChild(dot);
+      var box = el('div'); box.appendChild(el(s.state === 'now' ? 'b' : 'span', null, s.name));
+      if (s.state === 'done') box.appendChild(el('div', 'date', 'Done'));
+      else if (s.date) box.appendChild(el('div', 'date', (s.state === 'now' ? 'Working on it · by ' : 'By ') + day(s.date)));
+      li.appendChild(box); ol.appendChild(li);
+    });
+    tl.appendChild(ol); parts.push(tl);
+
+    if ((d.links || []).length) {
+      var lk = el('div', 'card'); lk.appendChild(el('h2', null, 'Your photos & films'));
+      d.links.forEach(function (x) { var url = safeUrl(x.url); if (!url) return; var a = el('a', 'link', x.label + ' →'); a.href = url; a.rel = 'noopener noreferrer'; a.target = '_blank'; lk.appendChild(a); });
+      parts.push(lk);
+    }
+
+    if ((d.events || []).length) {
+      var ev = el('div', 'card'); ev.appendChild(el('h2', null, 'Your events'));
+      d.events.forEach(function (e) { ev.appendChild(el('div', null, e.type + ' · ' + day(e.date))); });
+      parts.push(ev);
+    }
+
+    var money = el('div', 'card');
+    if (Number(d.balance) > 0) {
+      money.appendChild(el('div', 'mut', 'Balance due'));
+      money.appendChild(el('p', 'big', rupees(d.balance)));
+      var pay = safeUrl(d.pay_url);
+      if (pay) { var a = el('a', 'btn', 'Pay ' + rupees(d.balance)); a.href = pay; a.rel = 'noopener noreferrer'; money.appendChild(a); }
+      else money.appendChild(el('div', 'mut', 'Please ask the studio how to pay.'));
+    } else {
+      money.appendChild(el('div', null, '✓ Nothing due. Thank you!'));
+    }
+    if (/^\d{10,13}$/.test(d.studio_phone || '')) {
+      var n = d.studio_phone.length === 10 ? '91' + d.studio_phone : d.studio_phone;
+      var w = el('a', 'btn wa', 'WhatsApp ' + (d.studio || 'the studio')); w.href = 'https://wa.me/' + n; w.rel = 'noopener noreferrer'; money.appendChild(w);
+    }
+    parts.push(money);
+    parts.push(el('p', 'mut', 'This private page is from your studio, made with Bayana. Please don\'t share the link.'));
+    main.replaceChildren.apply(main, parts);
+  }).catch(function (e) {
+    if (e.message === '404') fail('This link is not active any more. Please ask the studio for a new link.');
+    else if (e.message === '429') fail('Too many visits in a minute. Please try again shortly.');
+    else fail('Could not load. Check your internet and try again.');
+  });
+})();
+</script>
+</body>
+</html>

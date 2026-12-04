@@ -23,6 +23,7 @@ phases are committed one after another and decisions are written here instead of
 | 10a | Plans (Free/Pro) + Crew Network (freelancer marketplace) + server push | 12.0, 12.1 | ✅ done |
 | 10b | Wasooli Autopilot: auto payment reminders (tap-to-send or WhatsApp Cloud API) | 12.2 | ✅ done |
 | 10c | Date Hold Token: token link, "On hold" dates, paid → booking on the server, auto release | 12.3 | ✅ done |
+| 10d | Client status link: secret revocable page (GitHub Pages), progress, files, balance + Pay | 12.4 | ✅ done |
 
 The order puts the server (2) before login (3) because login needs the studios/members tables,
 and sync (4) before team (5) because team members only see data once it syncs.
@@ -502,6 +503,41 @@ also takes `notes.hold_id`; app `lib/holds.ts`, `services/holds.ts`, `store/useH
 Local DB **v12** (`settings.hold_refund_policy`). Tests: `supabase/tests/date_hold_test.sql` (64 checks: roles,
 Pro, one per date/lead, link context, webhook booking + idempotency, quote booking, UPI confirm, expiry + notify,
 late payment, cancel, no-price lead), `lib/__tests__/phase10c.test.ts` (7).
+
+### Phase 10d: Client status link (spec 12.4)
+
+- **Hosting: GitHub Pages (`docs/status.html`)**, the same free site as the agreement page. Supabase Edge Functions
+  on the free `*.supabase.co` domain return HTML as `text/plain` (Supabase's anti-phishing rule), so an Edge
+  Function page would show raw HTML unless the studio pays for a custom domain. An Expo web route would mean
+  hosting the whole web app. A static page + one database function is the simplest free option.
+- **Secret link.** One per booking: 64 hex chars from two random UUIDs (~244 random bits), stored server-side in
+  `public.status_links` that no phone can read directly; office gets it through `status_link()`. *New link*
+  replaces it (old link dies at once), *Turn off* deletes it. Not a Pro feature (plain client service).
+- **The token sits after `#`** (`status.html#t=…&u=…&k=…`): browsers never send it to GitHub Pages or in
+  referrers. The page uses the public anon key (already in the app) to call `booking_status(token)`.
+- **What the page shows (and only this):** studio name + WhatsApp number, client first name, event types + dates
+  (no venues/times), the 7 delivery stages with done / now / next and their dates (the booking's own stage dates,
+  else the default days after the last event), delivery links, balance + Pay button, WhatsApp button. Logo: the
+  app has no studio logo yet, so the page shows the name in the studio colours.
+- **Files only when allowed:** with "payment before delivery" on and money due, only the gallery link shows; the
+  final delivery links appear once paid (or the lock is off). Same rule as the app.
+- **Pay button:** an open Razorpay link for the next unpaid milestone at its exact balance, else the studio's UPI
+  link for the whole balance. Balance read from the database.
+- **404 / rate limit:** unknown, revoked or regenerated token, or a deleted booking → HTTP 404 (PostgREST
+  `response.status`). 30 lookups/minute per IP, 60 per link → 429. These return a status instead of raising an
+  error on purpose: an error would roll back the counters and let guessing go uncounted. `noindex, nofollow` and
+  `no-referrer` on the page; all text inserted with `textContent` (no HTML from data).
+- **Sharing:** "Hi <first>, track your photos here: <link>" (English). After a delivery stage change on the booking
+  screen, a one-tap "Tell the client on WhatsApp": "your album is now at the "Album print" stage. Track here: …".
+  This is the Mode A way; automatic sending through WhatsApp Cloud API would need a second approved template, so it
+  is not done here.
+- The card shows how many times the client opened the page.
+
+**Files / tests.** Migration `20261204000010_status_link.sql`; page `docs/status.html`; app `lib/statusLink.ts`,
+`services/statusLink.ts`, `components/StatusLink.tsx` (booking screen), `STATUS_PAGE_URL` in `services/cloud.ts`.
+Tests: `supabase/tests/status_link_test.sql` (36 checks: office-only, no private data in the JSON, stages/dates,
+balance, files held back, Razorpay/UPI pay link, regenerate/revoke/deleted → 404, per-IP limit),
+`lib/__tests__/phase10d.test.ts` (3). No local DB change.
 
 ### Plan ahead: 9b and the USP phases 10a–10e (spec section 12)
 

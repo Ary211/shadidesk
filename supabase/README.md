@@ -203,6 +203,22 @@ What the server does when the token arrives: booking + events + milestones from 
 token recorded against the advance with a receipt number, lead → Confirmed, quote → accepted, office notified
 "Token mila". Late token after the date went to another lead: nothing is booked, the office is told to refund.
 
+## 9. Client status link (free plan too)
+
+The client page is `docs/status.html`, served by the same **GitHub Pages** site as the agreement page (README:
+"Client se online agreement accept"). Nothing to deploy on Supabase except the migration.
+
+1. GitHub Pages on (`main`, folder `/docs`) if not already. Page: `https://<github-username>.github.io/shadidesk/status.html`.
+2. `.env`: nothing new if `EXPO_PUBLIC_CONTRACT_PAGE_URL` is set (the app uses `status.html` next to `accept.html`).
+   Different place? Set `EXPO_PUBLIC_STATUS_PAGE_URL=https://.../status.html`. Rebuild the APK after changing `.env`.
+3. Booking → **Client status link** → *Create + share link*. *New link* = old one dies; *Turn off* = 404.
+
+Why GitHub Pages and not an Edge Function: Supabase serves Edge Function HTML on the free `*.supabase.co` domain as
+plain text (anti-phishing rule), so a real web page there needs a paid custom domain. GitHub Pages is free, already
+used for the agreement page, and the secret sits after `#` in the link, so it never reaches GitHub's or
+Supabase's logs. The page only calls `booking_status(token)` with the public anon key; that function is the
+security boundary (no private fields, 404 when revoked, 30 lookups/minute per IP, 60 per link).
+
 ## How access works
 
 | Role | Sees | Can change |

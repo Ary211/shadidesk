@@ -70,6 +70,9 @@ Dono ke liye Cloud sync set hona chahiye (upar wala section). `supabase/schema.s
 3. Booking → Agreement → "Accept link WhatsApp pe". Client naam likh ke accept karega; agle sync mein app mein ✔ dikhega.
 Bina cloud ke bhi: "PDF" bhejo aur "Haath se accept mark karo".
 
+**Client status link (photos kahan tak pahunche)**
+Upar wala GitHub Pages hi `status.html` bhi serve karta hai. Booking → "Client status link" → "Create + share link". Details: `supabase/README.md` section 9.
+
 ## Checks
 
 ```bash
