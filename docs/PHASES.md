@@ -276,3 +276,22 @@ quote PDF and WhatsApp quote text.
 - A studio with packages starts a lead's quote empty (pick a package) instead of guessing from the budget.
 - Local DB v9; server migration `20261204000005_invoice_quotes.sql`; tests: `supabase/tests/invoice_quotes_test.sql`
   (21 checks), `lib/__tests__/quotes.test.ts`.
+
+### Plan ahead: 9b and the USP phases 10a–10e (spec section 12)
+
+Not built yet. Order and why:
+
+1. **9b first** (payouts per event, delivery stages with due dates + editor, reminders/notifications, expenses
+   report, terms acceptance). Section 12 builds on it: 10a creates a payout entry "using Phase 9 payouts",
+   10d shows "Phase 9 delivery stages", 10b reuses the notification plumbing, 10e uses payouts + expenses.
+2. **10a Crew Network** (+ 12.0 plans: `plans`/`studio_plan`, `hasFeature`, admin sets Pro by hand, upgrade
+   screen). Plans come first because 10a–10c are Pro-gated on the server.
+3. **10b Wasooli Autopilot** (Mode A in-app tasks + push; Mode B WhatsApp Cloud API with template steps).
+4. **10c Date Hold Token** (needs the Razorpay webhook from phase 7).
+5. **10d Client status link** (hosting choice to be decided and explained then).
+6. **10e Profit per booking** (partly exists: `bookingProfit` on the booking screen; adds estimates, warnings,
+   targets and profit reports).
+
+Stop after each sub-phase. Naming: the spec calls these "PHASE 10a–10e"; the earlier "Phase 10" in this file
+is the animations phase (spec section 10). They are different things — "10a–10e" always means section 12.
+Spec section 11 (parity) was given in chat and is now saved in SPEC.md too, word for word.

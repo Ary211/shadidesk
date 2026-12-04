@@ -96,6 +96,108 @@ FIRST: read the whole codebase. Then save this entire message as docs/SPEC.md (t
 
 ====================================================
 
+## 11. PARITY FEATURES (competitors have these; add without cluttering the UI)
+Keep the 4-tab layout. Put new things inside existing screens or under "More", never as new tabs.
+
+a) GST INVOICE
+- Studio settings: GSTIN (optional, validate format), business address, state, invoice prefix, HSN/SAC code (default 998383 for photography — let me confirm), GST rate (default 18%).
+- If GSTIN set: generate proper tax invoice PDF (English): invoice no (sequential per financial year), date, studio + client details (client GSTIN optional), SAC, taxable value, CGST+SGST (same state) or IGST (different state), total in words. If no GSTIN: plain "Bill of Supply"/receipt.
+- Share via WhatsApp/PDF. Owner/Manager only.
+
+b) PACKAGES
+- Package list: name, price, inclusions (e.g. "2 photographers, 1 cinematographer, drone, 40-page album, highlight film"), default events.
+- New booking: pick a package → auto-fills price, inclusions, events; editable.
+
+c) QUOTATION PDF
+- From a lead: "Quote banao" → pick package(s) / custom items, discount, validity date, payment terms → branded English PDF (logo, studio details, inclusions, total, terms).
+- Share on WhatsApp. "Quote accepted" converts the lead into a booking with one tap (no re-typing).
+
+d) CREW / FREELANCER PAYOUTS
+- Per event per crew member: agreed rate, paid amount, balance, payment mode/date.
+- Crew screen: "Kisko kitna dena hai" total. Crew members see ONLY their own earnings (not others, not client money).
+
+e) DELIVERY TRACKING
+- Per booking stages: Shoot done → Data backup → Photo selection → Editing → Album design → Album print → Delivered. Due date per stage, assigned Editor, overdue badge on Home.
+- Fields for delivery links (Google Drive/WeTransfer) — no photo hosting in v1.
+
+f) REMINDERS
+- Local/push notifications: payment due today/overdue, event tomorrow (to assigned crew), delivery stage overdue. One-tap WhatsApp from the notification.
+
+g) EXPENSES + SIMPLE REPORT
+- Expenses per booking (travel, crew, album print) and general.
+- Report (Owner only): month-wise income received, pending, expenses, profit, bookings count, top lead sources.
+
+h) TERMS ACCEPTANCE (instead of full e-sign)
+- Studio sets terms text. Quote/booking share includes a link where the client taps "I accept"; store name, time, and IP/device info.
+
+Put these in a new PHASE 9 (after Phase 8), and split into 9a (invoice, packages, quotation) and 9b (payouts, delivery, reminders, expenses, terms). Stop after each.
+
+====================================================
+
+## 12. USP FEATURES
+PHASE 10 (split into 10a–10e, stop after each). Do not start Phase 10 until Phases 1–6 are done. Keep the 4-tab layout; new things go inside existing screens or under "More".
+
+### 12.0 Plans (free vs paid)
+- Table `plans` + `studio_plan` (studio_id, plan 'free'|'pro', valid_until). Feature gating helper `hasFeature(studio, key)` used in UI AND enforced in RLS/Edge Functions.
+- FREE: bookings, calendar, crew, leads, manual WhatsApp, receipts, client status link, profit per booking.
+- PRO: Wasooli Autopilot (automatic sends), Date Hold Token, Crew Network booking requests (posting + booking freelancers), Booking Pass.
+- Freelancers: always free.
+- v1: I (app admin) set plan manually from the admin screen. Leave a TODO for subscription billing later.
+- "Pro" badge + simple upgrade screen showing what Pro gives (no fake numbers, no fake testimonials).
+
+### 12.1 CREW NETWORK (freelancer marketplace, per city)  — Phase 10a
+- New account type at sign up: "Main studio hoon" / "Main freelancer hoon".
+- Freelancer profile: name, city, roles (Photographer, Cinematographer, Drone, Candid, Editor, Assistant), experience years, day rate range, equipment list, portfolio links (Instagram/Drive/YouTube — links only, no uploads), languages, phone (hidden until booking confirmed).
+- Freelancer availability calendar: mark dates Free / Busy / Tentative. Dates auto-busy when they accept a booking.
+- Studio side: "Crew dhoondo" → pick date(s), city, role, budget → list of AVAILABLE freelancers (verified first, then rating). Send a booking request with date, venue area, event type, call time, offered rate.
+- Freelancer gets push notification → Accept / Decline / Counter rate. Request expires in 24h.
+- On accept: phone numbers shared both ways, freelancer added as crew on that event in the studio's booking, date marked busy, and a payout entry is created (agreed rate, paid, balance — uses Phase 9 payouts).
+- After the event: studio rates freelancer (1–5 + short note), freelancer rates studio (paid on time? 1–5). Show average + count only.
+- Privacy: freelancers never see the studio's client money or other bookings. Studios see only availability, not freelancers' other clients. Freelancer can hide profile.
+- Abuse: max 20 open requests per studio per day; report/block user; admin can verify (blue tick) or suspend profiles from admin screen.
+- RLS for all of the above; write tests (freelancer can't read studio bookings, studio can't read another studio's requests).
+
+### 12.2 WASOOLI AUTOPILOT (automatic payment reminders) — Phase 10b
+- Per booking toggle "Autopilot on" (default on for Pro). Schedule per milestone: 3 days before due, on due date, 3 days after, 7 days after (editable in Settings). Quiet hours: send only 10am–8pm IST.
+- Message (English, polite): "Hi <client>, a gentle reminder from <studio>: ₹<amt> for <milestone> is due on <date>. Pay here: <payment link>. Thank you!" — payment link = Razorpay link if connected, else UPI link.
+- Sending: Supabase scheduled Edge Function (cron) every 15 min picks due reminders.
+  - Mode A (default until set up): creates an in-app "Bhejna hai" task + push notification to Owner/Manager with one-tap wa.me send. Mark as sent when they tap.
+  - Mode B (when WhatsApp Business Platform / Meta Cloud API is configured): send via approved template messages automatically. Store WABA phone number id + access token server-side only. Give me exact steps to create the templates and get approval. Show per-message cost note in Settings.
+- Stop automatically when milestone is paid. Never send more than 1 message per client per day. Client reply "STOP" (Mode B) → disable for that booking.
+- Log every reminder (time, mode, status) in the booking's activity log.
+
+### 12.3 DATE HOLD TOKEN — Phase 10c
+- On a lead/quote: "Date hold karo" → token amount (default ₹5,000, editable) + hold time (default 48h).
+- Date shows as "On hold (tentative)" on the calendar; crew clash checks treat it as booked.
+- Send token payment link (Razorpay link with expiry = hold time, or UPI link + manual confirm).
+- Paid (webhook) → lead converts to booking automatically, token recorded as first payment against the advance milestone, date confirmed, client gets English confirmation + receipt.
+- Not paid by expiry → hold released automatically, Owner gets notification "Date khaali ho gayi", lead stays as lead.
+- If another enquiry comes for a held date, show "Date hold pe hai — <hours> ghante baaki".
+- Refund policy text (studio setting) shown on the payment message.
+
+### 12.4 CLIENT STATUS LINK — Phase 10d
+- Each booking gets a secret link (long random token, revocable, regenerate button).
+- Public page (Supabase Edge Function returning simple mobile HTML, or Expo web route — pick the simplest free hosting and tell me) shows ONLY: studio name/logo, client first name, event dates, delivery stage timeline (from Phase 9 delivery stages) with dates, delivery links when ready, balance due + Pay button (if balance > 0), studio WhatsApp button.
+- No crew details, no internal notes, no other bookings. noindex. Rate-limited.
+- Share via WhatsApp: "Track your photos here: <link>". When a stage changes, optional auto message (Autopilot rules) "Your album is now at printing stage".
+
+### 12.5 PROFIT PER BOOKING — Phase 10e
+- For each booking: Revenue (total) − Crew/freelancer payouts − Expenses (travel, album print, editing, other) = Profit and Profit %.
+- Booking screen card (Owner/Manager only): received so far, costs so far, expected profit. Red warning if profit % < 20% (setting).
+- Before saving a new quote/booking: estimate costs from package defaults (crew count × rates, album cost) → "Is price pe andaazan munafa ₹X (Y%)". Suggest minimum price for target margin (setting, default 35%).
+- Report: profit by month, by package, by lead source.
+- Crew/Editor/Freelancer never see any of this (UI + RLS).
+
+### Tests for Phase 10
+- Plan gating (free studio can't use Pro features via API).
+- Freelancer/studio data isolation.
+- Reminder scheduler: quiet hours, stop on paid, max 1/day.
+- Hold expiry and webhook conversion (idempotent).
+- Status link shows no private data; revoked token returns 404.
+- Profit numbers match a hand-calculated example.
+
+====================================================
+
 ## SECURITY RULES (always)
 - Never commit keys. .env in .gitignore.
 - No service_role key or Razorpay secrets in the app bundle, logs or client responses.
