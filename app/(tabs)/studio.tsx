@@ -19,7 +19,8 @@ import { normalizeIndianMobile } from '@/lib/whatsapp';
 import { newId } from '@/db';
 import * as A from '@/store/actions';
 import { useStore } from '@/store/useStore';
-import { useSync } from '@/store/useSync';
+import { CloudCard } from '@/components/CloudCard';
+import { useAuth } from '@/store/useAuth';
 import { exportBackup, pickBackupText } from '@/utils/backupIO';
 
 type Form = Omit<Settings, 'markup' | 'isSample' | 'gstRate' | 'invoiceNext' | 'invoiceFy'> & {
@@ -40,7 +41,7 @@ export default function Studio() {
   const data = useStore((s) => s.data);
   const clearAll = useStore((s) => s.clearAll);
   const loadSample = useStore((s) => s.loadSample);
-  const loggedIn = useSync((s) => !!s.userId);
+  const loggedIn = useAuth((s) => s.status === 'signedIn' && !!s.studio);
   const [f, setF] = useState<Form>(() => toForm(data.settings, data.muhurat));
   const [err, setErr] = useState<Partial<Record<keyof Form, string>>>({});
   const [msg, setMsg] = useState('');
@@ -253,6 +254,7 @@ export default function Studio() {
       <ShotTemplatesCard />
 
       <AccountCard />
+      <CloudCard />
       <TeamCard />
 
       <Card>

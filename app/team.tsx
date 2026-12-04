@@ -14,7 +14,7 @@ import { diffDays, fmtLong } from '@/lib/dates';
 import { DEFAULT_SHOTS } from '@/lib/shots';
 import { type Assignment, byDate, parseAssignments } from '@/lib/team';
 import { myAssignmentRows } from '@/services/cloud';
-import { useSync } from '@/store/useSync';
+import { useAuth } from '@/store/useAuth';
 import { callPhone, openWhatsApp } from '@/utils/share';
 
 const CACHE = 'sd_assignments';
@@ -23,9 +23,10 @@ const TICKS = 'sd_member_ticks';
 export default function TeamHome() {
   const { c } = useTheme();
   const today = useToday();
-  const member = useSync((s) => s.member);
-  const email = useSync((s) => s.email);
-  const logout = useSync((s) => s.logout);
+  const studio = useAuth((s) => s.studio);
+  const member = studio ? { studio: studio.name, crewName: '' } : null;
+  const email = useAuth((s) => s.user?.email ?? '');
+  const logout = useAuth((s) => s.signOut);
   const [list, setList] = useState<Assignment[] | null>(null);
   const [state, setState] = useState<'loading' | 'ok' | 'offline'>('loading');
   const [ticks, setTicks] = useState<Record<string, true>>({});

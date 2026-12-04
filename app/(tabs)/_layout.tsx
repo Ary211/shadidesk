@@ -8,7 +8,9 @@ import { useTheme } from '@/hooks/useTheme';
 import { useToday } from '@/hooks/useToday';
 import { clashes, milestoneStatus, newLeadsCount } from '@/lib/calc';
 import { useStore } from '@/store/useStore';
-import { useSync } from '@/store/useSync';
+import { SyncChip } from '@/components/SyncChip';
+import { isOffice } from '@/lib/auth';
+import { useRole } from '@/store/useAuth';
 import { BRAND } from '@/src/config/brand';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -40,9 +42,9 @@ export default function TabsLayout() {
     };
   }, [data, today]);
 
-  // Team photographers never see the owner's tabs (or any money): only their own events.
-  const isMember = useSync((s) => !!s.member);
-  if (isMember) return <Redirect href="/team" />;
+  // Crew and editors never see the office tabs (or any money): only their own work. The server enforces this too.
+  const role = useRole();
+  if (!isOffice(role)) return <Redirect href="/team" />;
 
   return (
     <Tabs
@@ -50,6 +52,7 @@ export default function TabsLayout() {
         headerStyle: { backgroundColor: c.rail },
         headerTintColor: c.onRail,
         headerTitleStyle: { fontFamily: fonts.title, fontSize: 24 },
+        headerRight: () => <SyncChip />,
         tabBarStyle: {
           backgroundColor: c.rail,
           borderTopColor: 'rgba(255,255,255,0.12)',

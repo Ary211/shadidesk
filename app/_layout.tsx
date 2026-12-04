@@ -8,6 +8,7 @@ import { useAuth } from '@/store/useAuth';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DialogHost } from '@/components/Dialog';
+import { SyncHost } from '@/components/SyncChip';
 import { fonts, MAROON } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { useStore } from '@/store/useStore';
@@ -103,6 +104,7 @@ export default function RootLayout() {
         </Stack.Protected>
       </Stack>
       <DialogHost />
+      <SyncHost />
     </SafeAreaProvider>
   );
 }

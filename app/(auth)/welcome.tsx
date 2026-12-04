@@ -10,7 +10,11 @@ import { useStore } from '@/store/useStore';
 export default function Welcome() {
   const useOffline = useAuth((s) => s.useOffline);
   // An existing ShaadiDesk user must never be locked out of the data already on this phone.
-  const hasLocalData = useStore((s) => !s.data.settings.isSample && (s.data.bookings.length > 0 || s.data.leads.length > 0));
+  const hasLocalData = useStore(
+    (s) =>
+      !s.data.settings.isSample &&
+      [s.data.bookings, s.data.leads, s.data.crew, s.data.packages, s.data.expenses].some((l) => l.length > 0),
+  );
   return (
     <AuthShell title="Welcome" subtitle="Bookings, crew and payments for your studio, on every phone of your team.">
       <View style={{ gap: 12 }}>

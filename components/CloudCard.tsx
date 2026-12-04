@@ -1,135 +1,64 @@
-/** Studio > Cloud sync: login with an emailed 6-digit code, see sync status, sync now, logout. */
+/** Settings → Cloud sync: status, changes waiting, sync now, repair, safety copies. */
 import { formatDistanceToNow } from 'date-fns';
 import { useState } from 'react';
-import { View } from 'react-native';
-import { useTheme } from '@/hooks/useTheme';
-import { useStore } from '@/store/useStore';
+import { Platform, View } from 'react-native';
+import { isOffice } from '@/lib/auth';
+import { useAuth } from '@/store/useAuth';
 import { useSync } from '@/store/useSync';
+import { listSafetyCopies, shareSafetyCopy } from '@/utils/backupIO';
 import { confirm } from './Dialog';
-import { Field } from './form';
+import { askUploadDialog, SYNC_TEXT } from './SyncChip';
 import { Banner, Btn, Card, Note, Title, Txt } from './ui';
 
 export function CloudCard() {
-  const { c } = useTheme();
   const s = useSync();
-  const isSample = useStore((x) => x.data.settings.isSample);
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [step, setStep] = useState<'email' | 'code'>('email');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-
-  if (!s.configured) {
-    return (
-      <Card>
-        <Title size={22}>Cloud sync</Title>
-        <Txt muted>
-          Cloud is not set up in this build. Data is only on this phone, so keep taking backups. (Setup: see "Cloud sync" in the README.)
-        </Txt>
-      </Card>
-    );
-  }
-
-  const go = async (fn: () => Promise<void>) => {
-    setBusy(true);
-    setErr('');
-    try {
-      await fn();
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (!s.userId) {
-    return (
-      <Card>
-        <Title size={22}>Cloud sync</Title>
-        <Txt>
-          Log in to keep your data in the cloud too: switch phones or use two phones and everything stays the same. The app still works
-          without internet.
-        </Txt>
-        {step === 'email' ? (
-          <>
-            <Field
-              label="Email"
-              autoCapitalize="none"
-              keyboardType="email-address"
-              autoComplete="email"
-              value={email}
-              onChangeText={setEmail}
-              placeholder="studio@gmail.com"
-            />
-            <Btn
-              label="Send code"
-              kind="primary"
-              disabled={busy || !/^\S+@\S+\.\S+$/.test(email.trim())}
-              onPress={() =>
-                go(async () => {
-                  await s.sendCode(email);
-                  setStep('code');
-                })
-              }
-            />
-          </>
-        ) : (
-          <>
-            <Txt>{email.trim()} — we sent a 6-digit code there. (Check the spam folder too.)</Txt>
-            <Field label="Code" keyboardType="number-pad" autoComplete="one-time-code" maxLength={8} value={code} onChangeText={setCode} />
-            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-              <Btn
-                label="Log in"
-                kind="primary"
-                disabled={busy || code.trim().length < 6}
-                onPress={() => go(() => s.verify(email, code))}
-              />
-              <Btn
-                label="Change email"
-                onPress={() => {
-                  setStep('email');
-                  setCode('');
-                }}
-              />
-            </View>
-          </>
-        )}
-        {isSample ? (
-          <Note>You have sample data now: it won't go to the cloud. If this email already has data, it will come to this phone.</Note>
-        ) : null}
-        {err ? <Txt color={c.red}>{err}</Txt> : null}
-      </Card>
-    );
-  }
+  const studio = useAuth((a) => (a.status === 'signedIn' ? a.studio : null));
+  const [copies] = useState(() => (Platform.OS === 'web' ? [] : safeList()));
+  if (!studio || !isOffice(studio.role)) return null;
 
   const last = s.lastSync ? formatDistanceToNow(new Date(s.lastSync), { addSuffix: true }) : 'never';
   return (
     <Card>
       <Title size={22}>Cloud sync</Title>
       <Txt>
-        Login: <Txt w="bold">{s.email}</Txt>
+        {s.status === 'off' ? 'Not syncing yet' : SYNC_TEXT[s.status]} · last sync {last}
       </Txt>
-      <Txt muted>{s.status === 'syncing' ? 'Syncing…' : `Last sync: ${last}`}</Txt>
-      {s.message ? (
-        <Banner tone={s.status === 'error' ? 'red' : 'green'}>{s.status === 'error' ? 'Sync failed: ' + s.message : s.message}</Banner>
+      {s.pending > 0 ? <Txt muted>{s.pending} change(s) on this phone waiting to upload.</Txt> : null}
+      {s.status === 'error' && s.message ? <Banner tone="red">{s.message}</Banner> : null}
+      {s.askUpload ? (
+        <Banner tone="gold">This phone has old data. Decide whether to upload it to {studio.name}.</Banner>
       ) : null}
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        <Btn label="Sync now" kind="primary" disabled={s.status === 'syncing'} onPress={() => void s.syncNow()} />
+        {s.askUpload ? (
+          <Btn label="Upload old data?" kind="primary" onPress={() => askUploadDialog(studio.name)} />
+        ) : (
+          <Btn label="Sync now" kind="primary" loading={s.status === 'syncing'} onPress={() => void s.syncNow()} />
+        )}
         <Btn
           small
           kind="ghost"
           label="Full re-sync"
-          onPress={() =>
-            confirm('All data will be re-matched with the cloud (nothing is deleted). This may take a while.', () => s.fullResync(), 'Yes')
-          }
-        />
-        <Btn
-          small
-          kind="ghost"
-          label="Logout"
-          onPress={() => confirm('Log out? Data stays on this phone; only sync stops.', () => s.logout(), 'Logout')}
+          onPress={() => confirm('Re-match all data with the cloud? Nothing is deleted. May take a minute.', () => s.fullResync(), 'Yes')}
         />
       </View>
+      <Note>Works offline: changes wait on this phone and upload when internet is back. Other phones update live.</Note>
+      {copies.length ? (
+        <View style={{ gap: 6 }}>
+          <Txt w="semibold">Safety copies on this phone</Txt>
+          <Note>Saved automatically before the app ever clears data here. Share one to keep it, or restore it with "Restore from backup file".</Note>
+          {copies.slice(0, 3).map((name) => (
+            <Btn key={name} small label={`Share ${name.replace(/\.json$/, '')}`} onPress={() => void shareSafetyCopy(name)} />
+          ))}
+        </View>
+      ) : null}
     </Card>
   );
+}
+
+function safeList(): string[] {
+  try {
+    return listSafetyCopies();
+  } catch {
+    return [];
+  }
 }

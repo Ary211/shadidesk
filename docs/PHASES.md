@@ -11,7 +11,7 @@ phases are committed one after another and decisions are written here instead of
 | 1 | Rename to Bayana (one brand file, icon, splash, headers) + English receipts/documents, receipt numbers BAY-YYYY-NNNN | 1, 2 | ✅ done |
 | 2 | Supabase backend v2: migrations folder, studios + members + roles, RLS on every table, money-safe views/RPCs for Crew/Editor, policy test script | 3 (schema), 5 (server side) | ✅ done |
 | 3 | Accounts: welcome, sign up, email verify, login, password reset, session in secure store, onboarding | 4 | ✅ done |
-| 4 | Sync v2: offline write queue, realtime, sync status chip, "Purana data upload karein?" | 3 (sync) | |
+| 4 | Sync v2: offline write queue, realtime, sync status chip, "Purana data upload karein?" | 3 (sync) | ✅ done |
 | 5 | Team in the app: invites (7 days), roles, crew/editor home, activity log | 5 | |
 | 6 | Muhurat: central dates + admin screen, regions, studio overrides, demand day, city demand | 6 | |
 | 7 | Payments: payments table (partial payments), UPI link, Razorpay links + webhook Edge Functions | 7 | |
@@ -68,3 +68,23 @@ and sync (4) before team (5) because team members only see data once it syncs.
 - **Onboarding** (3 skippable steps) shows only for the owner whose studio was just created.
 - **One active studio at a time**; if someone belongs to several, Settings → Account switches. The choice
   (and the studio list) is cached so the app opens offline.
+- **Only owners and managers sync tables.** Crew and editors have no table access on the server, so their
+  phones never download studio data; they get their own home screens (phase 5).
+- **Sync status chip texts are English** ("Synced", "Syncing…", "Offline — will sync later",
+  "Sync problem — tap to retry"), matching the English UI decision. Tapping it syncs now.
+- **Offline queue = SQLite itself**: every row newer than the last upload is waiting; the chip shows how many.
+  Sync runs on start, on foreground, 3 s after a change, on realtime events and every minute while offline.
+  Requests give up after 30 s (shown as offline) and the client's own retries are off (our loop retries).
+- **Realtime** listens to bookings, events, milestones, leads (payments/referrals join in phases 7–8) and
+  pulls changes; RLS also applies to realtime, so other studios' changes never arrive.
+- **Which studio a phone's data belongs to is remembered** (`sync_studio`). First login decides:
+  empty or sample phone → start fresh (sample is cleared, never uploaded); phone with real data →
+  **"Upload old data?"** (Yes: upload and merge; No: start empty). A different studio later → the phone's
+  data is replaced by that studio's.
+- **Nothing is cleared without a safety copy**: before "No, start empty" or a studio switch (and before an
+  upload too), the full data is saved as a backup file inside the app (Settings → Cloud sync → Share).
+- **Old ids are converted** (e.g. `b1` from prototype backups) to uuids everywhere they're used, before the
+  first upload. Uploads are upserts by id, so pressing upload twice can't duplicate anything.
+- **Deletes made before the phone ever synced are not uploaded** (no dead rows in the cloud).
+- **Muhurat dates typed on the phone stay on the phone** (not synced): phase 6 brings central dates.
+- A test (`db/__tests__/serverParity.test.ts`) fails if a phone column is missing on the server table.

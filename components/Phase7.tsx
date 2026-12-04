@@ -22,6 +22,7 @@ import { firstName } from '@/lib/whatsapp';
 import { addTeamMember, cloudKeys, CONTRACT_PAGE_URL, listTeam, removeTeamMember, type TeamMember } from '@/services/cloud';
 import * as A from '@/store/actions';
 import { useStore } from '@/store/useStore';
+import { useAuth } from '@/store/useAuth';
 import { useSync } from '@/store/useSync';
 import { sharePdf } from '@/utils/pdf';
 import { openWhatsApp } from '@/utils/share';
@@ -208,7 +209,7 @@ function LabSheet({ target, bookingId, onClose }: { target: LabOrder | 'new' | n
 export function ContractCard({ b }: { b: Booking }) {
   const { c } = useTheme();
   const data = useStore((s) => s.data);
-  const loggedIn = useSync((s) => !!s.userId);
+  const loggedIn = useAuth((s) => s.status === 'signedIn' && !!s.studio);
   const k = latestContract(data.contracts, b.id);
   const st = contractStatus(k);
   const [manual, setManual] = useState(false);
@@ -440,7 +441,7 @@ export function ContractTemplateCard() {
 
 export function TeamCard() {
   const { c } = useTheme();
-  const userId = useSync((s) => s.userId);
+  const userId = useAuth((s) => s.user?.id ?? null);
   const crew = useStore((s) => s.data.crew);
   const [list, setList] = useState<TeamMember[] | null>(null);
   const [err, setErr] = useState('');

@@ -1,168 +1,212 @@
 /**
- * Cloud sync state + triggers. Sync runs: on app start, when the app comes back to the foreground,
- * and a few seconds after any local change. Every failure is quiet and retried later:
- * the app keeps working offline, SQLite has everything.
+ * Cloud sync for the active studio (owner / manager only: crew and editors have no table access and
+ * use their own screens). SQLite stays the app's database; the cloud is the shared copy.
+ *
+ * When it runs: on start, when the app comes back to the foreground, ~3 s after a local change,
+ * when another phone changes something (realtime), and every minute while offline or failing.
+ * Offline writes simply wait in SQLite (rows newer than the last push) and go up on the next run.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppState } from 'react-native';
+import { AppState, type NativeEventSubscription } from 'react-native';
 import { create } from 'zustand';
-import { getDb } from '@/db';
-import { getMeta } from '@/db/repo';
-import { planFirstSync, prepareForUser, resetSyncState, syncOnce, wipeLocal } from '@/db/sync';
+import { getDb, newId } from '@/db';
+import { getMeta, loadAll } from '@/db/repo';
 import {
-  cloudConfigured,
-  currentSession,
-  type Membership,
-  myMemberships,
-  sendCode,
-  signOut,
-  supabaseRemote,
-  verifyCode,
-} from '@/services/cloud';
+  bindStudio,
+  boundStudio,
+  clearForStudio,
+  dropTombstones,
+  hasRealData,
+  normalizeIds,
+  pendingCount,
+  planStudioSync,
+  resetSyncState,
+  syncOnce,
+} from '@/db/sync';
+import { TABLES } from '@/db/tables';
+import { isOffice } from '@/lib/auth';
+import { emptyData } from '@/lib/sample';
+import { isOfflineError, SyncError, studioRemote, watchStudio } from '@/services/syncRemote';
+import { saveSafetyCopy } from '@/utils/backupIO';
+import { useAuth } from './useAuth';
 import { useStore } from './useStore';
 
-type Status = 'off' | 'idle' | 'syncing' | 'error';
+export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline' | 'error';
 
 interface SyncState {
-  configured: boolean;
-  email: string | null;
-  userId: string | null;
-  status: Status;
-  /** Last successful sync (ISO). */
+  status: SyncStatus;
+  /** Changes on this phone not in the cloud yet. */
+  pending: number;
   lastSync: string | null;
-  /** Short message for the Studio card. */
+  /** Short English reason when status is 'error' (no personal data). */
   message: string;
-  /** Set when this login is a team photographer (not an owner): the app shows only their events. */
-  member: Membership | null;
-  init: () => Promise<void>;
-  sendCode: (email: string) => Promise<void>;
-  verify: (email: string, code: string) => Promise<void>;
-  logout: () => Promise<void>;
+  /** First login with old data on this phone: waiting for "Upload old data?" */
+  askUpload: boolean;
+  /** Name of the safety copy saved before the phone was cleared (shown once). */
+  safetyCopy: string | null;
+  start: () => void;
+  stop: () => void;
   syncNow: () => Promise<void>;
-  /** Forget cursors and exchange everything again (repair button). */
+  answerUpload: (upload: boolean) => Promise<void>;
   fullResync: () => Promise<void>;
-  /** Owner or team photographer? A login with its own studio data is always the owner. */
-  detectRole: () => Promise<void>;
 }
 
-let timer: ReturnType<typeof setTimeout> | null = null;
+let debounce: ReturnType<typeof setTimeout> | null = null;
+let retry: ReturnType<typeof setInterval> | null = null;
+let appState: NativeEventSubscription | null = null;
+let unwatch: (() => void) | null = null;
+let unsubStore: (() => void) | null = null;
 let quiet = false; // true while the store reloads because of a pull (that's not a local change)
-let wired = false;
-const MEMBER_KEY = 'sd_member';
+let running: Promise<void> | null = null;
+let again = false;
+
+/** The studio this phone syncs with right now, or null (logged out, local mode, crew/editor). */
+function activeStudio(): string | null {
+  const a = useAuth.getState();
+  return a.status === 'signedIn' && a.studio && isOffice(a.studio.role) ? a.studio.id : null;
+}
+
+function schedule(ms: number) {
+  if (debounce) clearTimeout(debounce);
+  debounce = setTimeout(() => void useSync.getState().syncNow(), ms);
+}
+
+const defaultSettingsRow = () => TABLES.settings.toRow({ ...emptyData().settings, isSample: false });
+
+function explain(e: unknown): string {
+  const m = (e instanceof Error ? e.message : String(e)).toLowerCase();
+  const where = e instanceof SyncError ? ` (${e.table.replace(/_/g, ' ')})` : '';
+  if (m.includes('row-level security') || m.includes('permission denied') || m.includes('jwt'))
+    return `Not allowed for your login${where}. Log out and in again.`;
+  return `Could not sync${where}. Will retry.`;
+}
+
+async function reloadQuietly() {
+  quiet = true;
+  try {
+    await useStore.getState().reload();
+  } finally {
+    quiet = false;
+  }
+}
 
 export const useSync = create<SyncState>((set, get) => ({
-  configured: cloudConfigured(),
-  email: null,
-  userId: null,
   status: 'off',
+  pending: 0,
   lastSync: null,
   message: '',
-  member: null,
+  askUpload: false,
+  safetyCopy: null,
 
-  init: async () => {
-    if (!cloudConfigured()) return;
-    if (!wired) {
-      wired = true;
-      AppState.addEventListener('change', (s) => s === 'active' && void get().syncNow());
-      // Debounced sync after local edits.
-      useStore.subscribe((st, prev) => {
-        if (st.data === prev.data || quiet || !get().userId) return;
-        if (timer) clearTimeout(timer);
-        timer = setTimeout(() => void get().syncNow(), 4000);
-      });
-    }
+  start: () => {
+    get().stop();
+    const studio = activeStudio();
+    if (!studio) return;
+    appState = AppState.addEventListener('change', (s) => s === 'active' && void get().syncNow());
+    unsubStore = useStore.subscribe((st, prev) => {
+      if (st.data === prev.data || quiet) return;
+      set({ pending: get().pending + 1 });
+      schedule(3000);
+    });
     try {
-      const s = await currentSession();
-      if (!s) return;
-      const db = await getDb();
-      // Last known role first, so an offline start never treats a photographer as an owner.
-      const cached = await AsyncStorage.getItem(MEMBER_KEY).catch(() => null);
-      const member = cached ? (JSON.parse(cached) as Membership) : null;
-      set({ email: s.user.email ?? null, userId: s.user.id, status: 'idle', lastSync: await getMeta(db, 'sync_last_ok'), member });
-      await get().detectRole();
-      await get().syncNow();
+      unwatch = watchStudio(studio, () => schedule(1500));
     } catch {
-      // offline at start: fine, we'll try again on foreground / next change
+      unwatch = null; // realtime is a nice-to-have; the timer and foreground sync still run
     }
+    retry = setInterval(() => {
+      const s = get().status;
+      if (s === 'offline' || s === 'error' || get().pending > 0) void get().syncNow();
+    }, 60_000);
+    void (async () => {
+      const db = await getDb();
+      set({ lastSync: await getMeta(db, 'sync_last_ok'), pending: await pendingCount(db) });
+      await get().syncNow();
+    })();
   },
 
-  sendCode: (email) => sendCode(email),
-
-  verify: async (email, code) => {
-    const s = await verifyCode(email, code);
-    set({ email: s.user.email ?? email, userId: s.user.id, status: 'idle', message: '' });
-    await get().detectRole();
-    await get().syncNow();
-  },
-
-  logout: async () => {
-    if (timer) clearTimeout(timer);
-    await signOut();
-    await AsyncStorage.multiRemove([MEMBER_KEY, 'sd_assignments', 'sd_member_ticks']).catch(() => undefined);
-    set({ email: null, userId: null, status: 'off', message: '', lastSync: null, member: null });
+  stop: () => {
+    if (debounce) clearTimeout(debounce);
+    if (retry) clearInterval(retry);
+    appState?.remove();
+    unwatch?.();
+    unsubStore?.();
+    debounce = retry = null;
+    appState = null;
+    unwatch = unsubStore = null;
+    set({ status: 'off', askUpload: false });
   },
 
   syncNow: async () => {
-    const { userId, status } = get();
-    if (!userId || status === 'syncing' || get().member) return;
-    set({ status: 'syncing' });
-    try {
-      const db = await getDb();
-      const remote = supabaseRemote(userId);
-      await prepareForUser(db, userId);
-      const plan = planFirstSync(
-        useStore.getState().data.settings.isSample,
-        useStore.getState().data.settings.isSample && (await remote.hasData()),
-      );
-      if (plan === 'keep-sample') {
-        set({
-          status: 'idle',
-          message:
-            'You have sample data, which does not go to the cloud. Use Studio > "Clear all data", add your own data, then it will sync.',
-        });
-        return;
-      }
-      if (plan === 'replace-sample') {
-        await wipeLocal(db);
-        await prepareForUser(db, userId);
-      }
-      const r = await syncOnce(db, remote);
-      const t = new Date().toISOString();
-      await db.runAsync(
-        "INSERT INTO app_meta (key, value) VALUES ('sync_last_ok', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        t,
-      );
-      if (r.pulled > 0 || plan === 'replace-sample') {
-        quiet = true;
-        try {
-          await useStore.getState().reload();
-        } finally {
-          quiet = false;
+    // One run at a time; a request during a run triggers one more run after it.
+    if (running) {
+      again = true;
+      return running;
+    }
+    running = (async () => {
+      do {
+        again = false;
+        await runOnce();
+      } while (again);
+    })().finally(() => (running = null));
+    return running;
+
+    async function runOnce() {
+      const studio = activeStudio();
+      if (!studio || get().askUpload) return;
+      set({ status: 'syncing' });
+      try {
+        const db = await getDb();
+        const plan = planStudioSync(await boundStudio(db), studio, await hasRealData(db));
+        if (plan === 'ask') {
+          set({ askUpload: true, status: 'off' });
+          return;
         }
+        if (plan === 'fresh' || plan === 'switch') {
+          const data = await loadAll(db);
+          if (plan === 'switch' && data) set({ safetyCopy: await saveSafetyCopy(data, 'before-switch') }); // never clear without a copy
+          if (plan === 'switch' || data?.settings.isSample) await clearForStudio(db, defaultSettingsRow());
+          else await dropTombstones(db); // never synced: nobody needs to hear about old deletes
+          await bindStudio(db, studio);
+        }
+        const r = await syncOnce(db, studioRemote(studio));
+        const t = new Date().toISOString();
+        await db.runAsync(
+          "INSERT INTO app_meta (key, value) VALUES ('sync_last_ok', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+          t,
+        );
+        if (r.pulled > 0 || plan !== 'sync') await reloadQuietly();
+        set({ status: 'synced', lastSync: t, message: '', pending: await pendingCount(db) });
+      } catch (e) {
+        const db = await getDb().catch(() => null);
+        const pending = db ? await pendingCount(db).catch(() => get().pending) : get().pending;
+        set(isOfflineError(e) ? { status: 'offline', message: '', pending } : { status: 'error', message: explain(e), pending });
       }
-      set({ status: 'idle', lastSync: t, message: r.pulled || r.pushed ? `${r.pushed} sent, ${r.pulled} received` : 'All synced ✓' });
-    } catch (e) {
-      set({ status: 'error', message: e instanceof Error ? e.message : String(e) });
     }
   },
 
-  detectRole: async () => {
-    const { userId } = get();
-    if (!userId) return;
-    try {
-      const [mine, owns] = await Promise.all([myMemberships(), supabaseRemote(userId).hasData()]);
-      const member = !owns && mine[0] ? mine[0] : null;
-      set({ member });
-      if (member) await AsyncStorage.setItem(MEMBER_KEY, JSON.stringify(member));
-      else await AsyncStorage.removeItem(MEMBER_KEY);
-    } catch {
-      // offline: keep whatever we knew
+  answerUpload: async (upload) => {
+    const studio = activeStudio();
+    if (!studio) return;
+    const db = await getDb();
+    const data = await loadAll(db);
+    if (!data) return;
+    // A safety copy either way: uploading merges with the studio's cloud data, "No" clears this phone.
+    set({ safetyCopy: await saveSafetyCopy(data, upload ? 'before-upload' : 'before-clear') });
+    if (upload) {
+      await dropTombstones(db);
+      await normalizeIds(db, newId, new Date().toISOString());
+    } else {
+      await clearForStudio(db, defaultSettingsRow());
     }
+    await bindStudio(db, studio);
+    await reloadQuietly();
+    set({ askUpload: false });
+    await get().syncNow();
   },
 
   fullResync: async () => {
     const db = await getDb();
     await resetSyncState(db);
+    set({ pending: await pendingCount(db) });
     await get().syncNow();
   },
 }));
